@@ -10,6 +10,9 @@ export { EXAMPLES } from '../net/examples.ts';
 export type { Example } from '../net/examples.ts';
 // Labs of an extension (0.99.0): a lab and its mission, built with the classes below.
 export { registerLab } from '../labs/extension-labs.ts';
+// A PC's system and terminals (0.100.0): Linux, Windows, or both (MultiOS), as the question when placing one.
+export { choosePcSystem, hasSystem } from '../net/device-apps.ts';
+export type { PcSystem } from '../net/device-apps.ts';
 export type { ExtensionLab } from '../labs/extension-labs.ts';
 export { missionById } from '../labs/missions.ts';
 export type { Mission } from '../labs/missions.ts';
