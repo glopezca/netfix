@@ -3,7 +3,7 @@ import type { DocBlock, DocPage } from './types.ts';
 import { code, exercise, h, list, note, p, steps, table, term, tip, warn } from './types.ts';
 import { BUILTIN_DOCS } from './bash-builtins.ts';
 
-const MD = 'https://github.com/infogerman/netfix/blob/main/';
+const MD = 'https://github.com/glopezca/netfix/blob/main/';
 
 function builtinBlocks(): DocBlock[] {
   const names = Object.keys(BUILTIN_DOCS).sort((a, b) => a.localeCompare(b));

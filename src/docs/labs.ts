@@ -12,7 +12,7 @@ import { LAB_GROUPS } from '../labs/lab-groups.ts';
 import { HINT_LEVELS, MISSION_PLANS } from '../labs/mission-plans.ts';
 import type { MissionPlan } from '../labs/mission-plans.ts';
 
-const MD = 'https://github.com/infogerman/netfix/blob/main/';
+const MD = 'https://github.com/glopezca/netfix/blob/main/';
 /** Steps of «A mission, step by step» (mission.doc.step.N). */
 const STEPS = 5;
 
