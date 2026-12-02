@@ -2,7 +2,7 @@
 import type { DocPage } from '../types.ts';
 import { check, code, exercise, figure, h, list, p, table, term, tip, warn } from '../types.ts';
 
-const MD = 'https://github.com/infogerman/netfix/blob/main/';
+const MD = 'https://github.com/glopezca/netfix/blob/main/';
 
 export const NAMES_DOCS: readonly DocPage[] = [
   {

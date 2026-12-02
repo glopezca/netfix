@@ -45,7 +45,7 @@ test('markdown blocks: headings, paragraphs, lists, tables, code and quotes', ()
 });
 
 test('inline markdown: links (http/https and relative to the repository), bold, code; nothing else is markup', () => {
-  const base = 'https://github.com/infogerman/netfix/blob/main/';
+  const base = 'https://github.com/glopezca/netfix/blob/main/';
   assert.deepEqual(inlineMarkdown('Ver [`LICENSE`](LICENSE) y <https://x.org/a> con **negrita**.', base), [
     { text: 'Ver ' }, { text: 'LICENSE', href: `${base}LICENSE`, code: true }, { text: ' y ' }, { text: 'https://x.org/a', href: 'https://x.org/a' },
     { text: ' con ' }, { text: 'negrita', bold: true }, { text: '.' },
