@@ -61,6 +61,8 @@ export interface ProgramDef {
   readonly systems: readonly ProgramSystem[];
   /** Its folder on C:\ (default: Program Files/<name>), added to %PATH%. */
   readonly windowsDir?: string;
+  /** Its file's extension on Windows (0.102.0): <name>.exe (default) or <name>.com, as C:\Windows\win.com. */
+  readonly windowsExt?: 'exe' | 'com';
   readonly doc: { readonly es: ProgramDoc; readonly en: ProgramDoc };
   /**
    * A file editor (`code FILE`): Midnight Commander opens text files with it (F4, and Enter on one that is not a
