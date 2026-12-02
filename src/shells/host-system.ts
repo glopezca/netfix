@@ -48,6 +48,8 @@ interface Entry extends HostSystem {
   usersKey: string;
   /** C:\ laid out (once the device has Windows, even if it got it after the system was built). */
   winDisk: boolean;
+  /** A MultiOS device's ~/Windows link made (once it has both systems). */
+  winLink: boolean;
 }
 
 const FIRST_UID = 1000;
@@ -274,7 +276,7 @@ function createSystem(host: Host): Entry {
   restoreRecords(fs, pendingFiles.get(host) ?? []);
   pendingFiles.delete(host);
   bootResolvedFrom(host, fs);
-  return { fs, env, mounted: new Set(), usersKey: users.map((u) => u.name).join(','), winDisk: false };
+  return { fs, env, mounted: new Set(), usersKey: users.map((u) => u.name).join(','), winDisk: false, winLink: false };
 }
 
 /** A device with Windows has C:\ at /mnt/c (GNU/Linux sees it there too), after the saved files: they win. */
@@ -285,6 +287,20 @@ function refreshWindowsDisk(host: Host, e: Entry): void {
   seedWindowsDisk(e.fs, user, windowsAccount(hostUsers(host), user, defaultLinuxUser(host)), server !== undefined && unitActive(server.services, 'ssh'));
   seedWindowsPrograms(e.fs, host);
   e.winDisk = true;
+}
+
+/**
+ * A MultiOS device (0.101.0): its GNU/Linux user finds the Windows user's folder at ~/Windows, a link to
+ * /mnt/c/Users/<user>, as WSL users keep one. Made once, and never over something already there (a saved file wins).
+ */
+function refreshWindowsLink(host: Host, e: Entry): void {
+  if (e.winLink || !e.winDisk || !hasSystem(host, 'linux')) return;
+  e.winLink = true;
+  const account = hostUsers(host).find((u) => u.name === defaultLinuxUser(host));
+  if (!account?.home) return;
+  const link = `${account.home}/Windows`;
+  if (e.fs.tryLookup(link, undefined, false) || !e.fs.tryLookup(account.home)) return;
+  e.fs.symlink(`/mnt/c/Users/${defaultWindowsUser(host.kind)}`, link, { uid: account.uid, gid: account.gid, groups: account.groups ?? [] });
 }
 
 /** The (lazily created) system of a host, with its generated files and accounts brought up to date. */
@@ -300,6 +316,7 @@ export function hostSystem(host: Host): HostSystem {
   refreshUsers(host, e);
   refreshMounts(host, e);
   refreshWindowsDisk(host, e);
+  refreshWindowsLink(host, e);
   return e;
 }
 
