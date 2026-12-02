@@ -11,7 +11,8 @@ import type { WinFs } from './win-fsctx.ts';
 import { exitOf, programsOn, userFiles, windowsDirOf, type ProgramDef } from './programs.ts';
 
 const dirOf = (def: ProgramDef): string => `${WIN_ROOT}/${windowsDirOf(def)}`;
-const exeOf = (def: ProgramDef, name = def.name): string => `${dirOf(def)}/${name}.exe`;
+const extOf = (def: ProgramDef): string => def.windowsExt ?? 'exe';
+const exeOf = (def: ProgramDef, name = def.name): string => `${dirOf(def)}/${name}.${extOf(def)}`;
 
 /** Each program the host has: its folders and its .exe (what is there already is kept). */
 export function seedWindowsPrograms(fs: Vfs, host: Host): void {
@@ -29,15 +30,17 @@ export function seedWindowsPrograms(fs: Vfs, host: Host): void {
 
 /** %PATH%: Windows' and Git's folders, then each program's. */
 export function windowsPathFor(host: Host): string {
-  const extra = programsOn(host, 'windows').map((d) => `C:\\${windowsDirOf(d).replace(/\//g, '\\')}`);
-  return [WIN_PATH, ...extra].join(';');
+  const known = new Set(WIN_PATH.toLowerCase().split(';'));
+  const extra = programsOn(host, 'windows').map((d) => `C:\\${windowsDirOf(d).replace(/\//g, '\\')}`).filter((p) => !known.has(p.toLowerCase()));
+  return [WIN_PATH, ...new Set(extra)].join(';');
 }
 
 /** Runs `name` (or name.exe) when the host has it and its .exe is there; null when it is not one of them. */
 export function runWindowsProgram(host: Host, name: string, args: readonly string[], w: WinFs, user: string, home: string): string[] | null {
-  const called = name.replace(/\.exe$/i, '');
+  const [, called = name, ext] = /^(.*?)(?:\.(exe|com))?$/i.exec(name) ?? [];
   const def = programsOn(host, 'windows').find((d) => called === d.name || (d.aliases ?? []).includes(called));
-  if (!def || w.kindOf(exeOf(def, called)) !== 'file') return null;
+  // Typed with its extension, only its own (win.com, not win.exe).
+  if (!def || (ext !== undefined && ext.toLowerCase() !== extOf(def)) || w.kindOf(exeOf(def, called)) !== 'file') return null;
   let text = '';
   const files = userFiles(w.fs, w.cred, 'windows', home, w.cwd);
   exitOf(def, { host, system: 'windows', argv: [name, ...args], user, cwd: files.cwd, files, out: (t) => { text += t; }, err: (t) => { text += t; } });

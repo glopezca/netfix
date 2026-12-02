@@ -35,7 +35,7 @@ import { tracert } from './trace-cmds.ts';
 import { formatIp, parseIp } from '../core/ip.ts';
 import { formatMacCisco } from '../core/mac.ts';
 import { hostSystem, hostUsers, defaultLinuxUser } from './host-system.ts';
-import { GIT_BIN, WIN_EDITORS, seedWindowsDisk, usersDir, windowsAccount } from './win-system.ts';
+import { DOSSHELL, GIT_BIN, WIN_EDITORS, seedWindowsDisk, usersDir, windowsAccount } from './win-system.ts';
 import { runWindowsProgram, seedWindowsPrograms, windowsPathFor } from './win-programs.ts';
 import { editorProgram } from './programs.ts';
 import { WinFiles } from './win-files.ts';
@@ -194,11 +194,15 @@ export class WindowsShell extends BaseShell {
     };
   }
 
-  /** mc / mc.exe, from Git's usr\bin while it is there: the full-screen file manager on Windows paths. */
+  /**
+   * mc / mc.exe, from Git's usr\bin while it is there: the full-screen file manager on Windows paths. 0.102.0: also
+   * dosshell / dosshell.exe (C:\Windows\Command\DOSSHELL.EXE), while both are there: the DOS Shell's name for it.
+   */
   private mc(name: string, args: string[]): string[] | null {
-    if (name !== 'mc' && name !== 'mc.exe') return null;
+    const dosshell = /^dosshell(\.exe)?$/i.test(name);
+    if (name !== 'mc' && name !== 'mc.exe' && !dosshell) return null;
     const w = this.files().winFs;
-    if (w.kindOf(`${GIT_BIN}/mc.exe`) !== 'file') return null;
+    if (w.kindOf(`${GIT_BIN}/mc.exe`) !== 'file' || (dosshell && w.kindOf(DOSSHELL) !== 'file')) return null;
     const editor = editorProgram(this.host, 'windows');
     const edit = editor ? (path: string): string | null =>
       runWindowsProgram(this.host, editor.name, [path], w, this.user, usersDir(this.user)) === null ? `${editor.name}.exe: not found` : null : undefined;

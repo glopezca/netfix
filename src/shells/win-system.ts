@@ -13,7 +13,9 @@ import { seedWindowsHosts } from './hosts-file.ts';
 
 export const GIT_BIN = `${WIN_ROOT}/Program Files/Git/usr/bin`;
 /** %PATH% of the terminal: Windows' folders, then Git's usr\bin (nano.exe, vim.exe, mc.exe). */
-export const WIN_PATH = 'C:\\Windows\\system32;C:\\Windows;C:\\Program Files\\Git\\usr\\bin';
+export const WIN_PATH = 'C:\\Windows\\system32;C:\\Windows;C:\\Windows\\Command;C:\\Program Files\\Git\\usr\\bin';
+/** 0.102.0: C:\\Windows\\Command\\DOSSHELL.EXE, the DOS Shell's name for Midnight Commander (windows.ts runs mc for it). */
+export const DOSSHELL = `${WIN_ROOT}/Windows/Command/DOSSHELL.EXE`;
 /** The programs of Git's usr\bin: the editors GNU/Linux has, on Windows paths. */
 export const WIN_EDITORS: readonly ('nano' | 'vim')[] = ['nano', 'vim'];
 /** Everything in Git's usr\bin: the editors and Midnight Commander (mc.exe). */
@@ -43,6 +45,9 @@ export function seedWindowsDisk(fs: Vfs, user: string, owner: UserInfo | undefin
   folder(fs, usersDir(user), 0o755, owner);
   if (sshService) folder(fs, `${usersDir(user)}/.ssh`, 0o700, owner);
   folder(fs, GIT_BIN, 0o755);
+  folder(fs, `${WIN_ROOT}/Windows`, 0o755);
+  folder(fs, `${WIN_ROOT}/Windows/Command`, 0o755);
+  if (!fs.tryLookup(DOSSHELL, undefined, false)) fs.seed(DOSSHELL, { kind: 'file', content: `${BINARY_MARK}dosshell\n` }, 0o755);
   for (const e of GIT_PROGRAMS) {
     const exe = `${GIT_BIN}/${e}.exe`;
     // The same program as GNU/Linux's (bash runs it from /mnt/c too).
