@@ -12,7 +12,8 @@ export interface ConsoleAccount { readonly user: string; readonly password?: str
 /** A user name both systems take: lower case, as useradd's default NAME_REGEX; not root. */
 const USER_RE = /^[a-z_][a-z0-9_-]{0,31}$/;
 const PASSWORD_MAX = 64;
-const RESERVED = new Set(['root', 'admin', 'administrator', 'guest', 'nobody']);
+// Also the system's own accounts and groups (rootfs.ts): a user named sudo or shadow would share a group's name.
+const RESERVED = new Set(['root', 'admin', 'administrator', 'guest', 'nobody', 'nogroup', 'daemon', 'bin', 'sys', 'adm', 'sudo', 'shadow', 'users', 'www-data', 'staff', 'syslog', 'systemd-network', 'messagebus', 'sshd']);
 
 /** Why `a` cannot be a console account, or null when it can. */
 export function consoleAccountError(a: ConsoleAccount): string | null {

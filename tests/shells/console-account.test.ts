@@ -43,7 +43,7 @@ test('without one, alumno and user as before (no password: sudo does not ask); s
 });
 
 test('names and passwords both systems take; saved with the network, and a bad one in a file is dropped', () => {
-  for (const user of ['Developer', 'root', 'admin', '1dev', 'a b', 'x'.repeat(33)]) assert.ok(consoleAccountError({ user }), user);
+  for (const user of ['Developer', 'root', 'admin', 'sudo', 'www-data', '1dev', 'a b', 'x'.repeat(33)]) assert.ok(consoleAccountError({ user }), user);
   for (const password of ['', 'x'.repeat(65), 'tab\there']) assert.ok(consoleAccountError({ user: 'dev', password }), JSON.stringify(password));
   assert.equal(consoleAccountError({ user: 'dev_1', password: 'C0defix!' }), null);
   const { t, p } = pc('linux');
