@@ -81,6 +81,8 @@ export interface PcRecord {
   /** Static host name (when it differs from the label) and hostnamectl's pretty name. */
   readonly hostname?: string;
   readonly prettyHostname?: string;
+  /** A PC's console account in place of alumno and user (0.103.0, shells/console-account.ts). */
+  readonly console?: { readonly user?: unknown; readonly password?: unknown };
   /** Before v0.24.1 the timestamp prompt was saved per device; it is global now and the field is ignored. */
   readonly timestampPrompt?: boolean;
   /** PC apps: e-mail account, inbox and last browser URL. */

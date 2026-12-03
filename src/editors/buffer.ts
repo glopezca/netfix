@@ -39,6 +39,10 @@ export interface Editor {
   frame(width: number, height: number): Frame;
   /** The editor was closed: the terminal returns to the shell. */
   readonly closed: boolean;
+  /** A file manager's folder (mc's active panel, 0.103.0): a host page follows it. */
+  readonly folder?: string;
+  /** Moves the file manager there; false when it cannot list it. */
+  goToFolder?(dir: string): boolean;
 }
 
 export const TAB_WIDTH = 8;

@@ -1,4 +1,6 @@
 /** The PC and server part of a saved device: what a Host writes to the file and how it is read back. */
+import { consoleAccountError, setConsoleAccount } from '../shells/console-account.ts';
+import { runsServices } from '../devices/kinds.ts';
 import type { PcRecord, ServerRecord } from './topology.ts';
 import { nicsToJson, routesToJson, restoreNics, restoreRoutes } from './topology-nics.ts';
 import { savedFiles, restoreFiles, bootKernel, adoptSavedFiles } from '../shells/host-system.ts';
@@ -32,7 +34,7 @@ export function hostRecord(d: Host): PcRecord {
   const units = pkgUnitsRecord(d);
   const wins = windowsWinsManual(d);
   const winShare = winSharesRecord(d);
-  const names = { ...(wins !== undefined ? { wins: formatIp(wins) } : {}), ...(winShare ? { winShare } : {}),...(enabled ? { enabled } : {}), ...(packages.length ? { packages } : {}), ...(autoPackages.length ? { autoPackages } : {}), ...(units ? { units } : {}), hostname: d.name, prettyHostname: d.prettyName, nics: nicsToJson(d), routes: routesToJson(d.staticRoutes), ...(d.dnsSearch.length ? { search: d.dnsSearch } : {}) };
+  const names = { ...(wins !== undefined ? { wins: formatIp(wins) } : {}), ...(winShare ? { winShare } : {}),...(enabled ? { enabled } : {}), ...(packages.length ? { packages } : {}), ...(autoPackages.length ? { autoPackages } : {}), ...(units ? { units } : {}), hostname: d.name, prettyHostname: d.prettyName, ...(d.console ? { console: d.console } : {}), nics: nicsToJson(d), routes: routesToJson(d.staticRoutes), ...(d.dnsSearch.length ? { search: d.dnsSearch } : {}) };
   if (c.mode === 'dhcp') return { mode: 'dhcp', sendClientId: d.sendClientId, clientId, os, files, ...names };
   const opt = (n: number | undefined): string | undefined => (n === undefined ? undefined : formatIp(n));
   return { mode: 'static', ip: opt(c.ip), mask: c.prefix !== undefined ? `/${c.prefix}` : undefined, gateway: opt(c.gateway), dns: opt(c.dns), sendClientId: d.sendClientId, clientId, os, files, ...names };
@@ -51,6 +53,12 @@ export function restoreHost(device: Host, pc: PcRecord, server: ServerRecord | u
   restorePkgUnits(device, pc.units);
   // The host name is not read back: it always comes from the device name (net/device-names.ts).
   if (typeof pc.prettyHostname === 'string') device.prettyName = pc.prettyHostname.slice(0, MAX_PRETTY);
+  // 0.103.0: a PC's console account, checked as when it was given (an invalid one is dropped: alumno and user).
+  const account = pc.console;
+  if (account && typeof account.user === 'string' && (account.password === undefined || typeof account.password === 'string')) {
+    const a = { user: account.user, ...(account.password === undefined ? {} : { password: account.password as string }) };
+    if (!runsServices(device.kind) && consoleAccountError(a) === null) setConsoleAccount(device, a);
+  }
   if (pc.files !== undefined) restoreFiles(device, validFileRecords(pc.files));
   if (pc.mode === 'dhcp') device.config = { mode: 'dhcp' };
   else device.setStatic(parseStatic(pc));
