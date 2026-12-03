@@ -64,6 +64,11 @@ export abstract class Host implements NetDevice, StackHost {
   transientName: string | undefined = undefined;
   /** hostnamectl's pretty host name (free text). */
   prettyName: string | undefined = undefined;
+  /**
+   * A PC's console account in place of alumno (GNU/Linux) and user (Windows), with its password for sudo and su
+   * (0.103.0, for a host page such as Codefix). Set before the PC's system is first used: shells/console-account.ts.
+   */
+  console: { readonly user: string; readonly password?: string } | undefined = undefined;
   readonly mac: string;
   hooks: DeviceHooks = DETACHED;
   config: HostIpConfig = { mode: 'static' };

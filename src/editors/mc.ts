@@ -90,6 +90,18 @@ export class McApp implements Editor {
     return this.panels[this.active];
   }
 
+  /** The active panel's folder (0.103.0: a host page, Codefix, follows it). */
+  get folder(): string {
+    return this.panel.dir;
+  }
+
+  /** Moves the active panel to `dir`; false when it cannot be listed (not there, or not this user's to read). */
+  goToFolder(dir: string): boolean {
+    if (typeof this.fs.list(dir) === 'string') return false;
+    this.panel.go(this.fs, dir);
+    return true;
+  }
+
   get other(): Panel {
     return this.panels[this.active === 0 ? 1 : 0];
   }

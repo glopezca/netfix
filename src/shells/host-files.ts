@@ -6,7 +6,8 @@
 import type { Host } from '../devices/host.ts';
 import { hasSystem } from '../net/device-apps.ts';
 import { defaultLinuxUser, hostSystem, hostUsers } from './host-system.ts';
-import { defaultWindowsUser, usersDir, windowsAccount } from './win-system.ts';
+import { usersDir, windowsAccount } from './win-system.ts';
+import { windowsConsoleUser } from './console-account.ts';
 import { userFiles, type HostFiles, type ProgramSystem } from './programs.ts';
 
 /** `system`: which of its systems (default: GNU/Linux when it has it, else Windows). */
@@ -20,7 +21,7 @@ export function hostFiles(host: Host, system?: ProgramSystem): HostFiles {
     const home = u?.home ?? '/';
     return userFiles(fs, cred, 'linux', home, home);
   }
-  const user = defaultWindowsUser(host.kind);
+  const user = windowsConsoleUser(host);
   const a = windowsAccount(users, user, defaultLinuxUser(host));
   const cred = { uid: a?.uid ?? 0, gid: a?.gid ?? 0, groups: a?.groups ?? [] };
   return userFiles(fs, cred, 'windows', usersDir(user), usersDir(user));

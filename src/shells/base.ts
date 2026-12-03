@@ -39,6 +39,14 @@ export interface ShellSession {
   screenFrame?(width: number, height: number): Frame | null;
   /** A key for the full-screen program; returns the shell output when the program ends. */
   screenKey?(key: KeyInput): string[];
+  /** 0.103.0: the folder the shell is in, as it writes it (C:\\… on Windows); undefined in an ssh session. */
+  workingDirectory?(): string | undefined;
+  /** 0.103.0: `cd` without typing it (a host page's file browser); false when the folder cannot be entered. */
+  changeDirectory?(path: string): boolean;
+  /** 0.103.0: the folder of the file manager on screen (mc's active panel), as the shell writes it; null with none. */
+  screenDirectory?(): string | null;
+  /** 0.103.0: moves that file manager (mc) to `path`; false when there is none or it cannot list it. */
+  setScreenDirectory?(path: string): boolean;
   /** A command waiting live for a reply (0.92.0): the output it prints when the wait ends, once; null: none. */
   later?(): Promise<string[]> | null;
   /** Set by an interactive terminal that calls later() (0.92.0); other callers (checks, ssh, scripts) stay synchronous. */
@@ -235,6 +243,11 @@ export abstract class BaseShell implements ShellSession {
   screenKey(key: KeyInput): string[] {
     if (this.state.kind !== 'remote') return this.localScreenKey(key);
     return this.live(this.remoteSteps({ kind: 'screen', key, ...this.state.size }));
+  }
+
+  /** Not in an ssh session (nor logging in): the folder methods act on this host. */
+  protected isLocal(): boolean {
+    return this.state.kind === 'local';
   }
 
   protected localScreenFrame(_width: number, _height: number): Frame | null {

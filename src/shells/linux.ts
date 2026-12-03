@@ -3,6 +3,7 @@ import { BaseShell } from './base.ts';
 import type { Completion } from './base.ts';
 import { splitArgs } from './net-tools.ts';
 import { hostSystem } from './host-system.ts';
+import { changeDir } from '../bash/builtins/dirs.ts';
 import { linuxSshStore } from './ssh-stores.ts';
 import type { SshClientStore } from './ssh-client.ts';
 import { BashSession } from '../bash/shell.ts';
@@ -131,6 +132,24 @@ export class LinuxShell extends BaseShell {
   protected override localSaveEdit(path: string, content: string): string | null {
     const p = this.session.pending();
     return p?.kind === 'edit' ? p.save(path, content) : 'No hay ningún editor abierto';
+  }
+
+  workingDirectory(): string | undefined {
+    return this.isLocal() ? this.session.sh.cwd : undefined;
+  }
+
+  changeDirectory(path: string): boolean {
+    // As `cd` (its permission checks, OLDPWD and PWD), without a line in the terminal.
+    return this.isLocal() && changeDir(this.session.sh, path, false) === null;
+  }
+
+  screenDirectory(): string | null {
+    return this.isLocal() ? this.session.screen()?.folder ?? null : null;
+  }
+
+  setScreenDirectory(path: string): boolean {
+    const app = this.isLocal() ? this.session.screen() : null;
+    return app?.goToFolder?.(this.session.sh.resolvePath(path)) ?? false;
   }
 
   protected override localScreenFrame(width: number, height: number): Frame | null {

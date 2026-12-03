@@ -33,7 +33,8 @@ import { exportFiles, importFiles } from '../bash/vfs-persist.ts';
 import { seedApache } from '../services/apache/defaults.ts';
 import { hasSystem } from '../net/device-apps.ts';
 import { unitActive } from '../services/units.ts';
-import { defaultWindowsUser, seedWindowsDisk, windowsAccount } from './win-system.ts';
+import { seedWindowsDisk, windowsAccount } from './win-system.ts';
+import { consolePassword, linuxConsoleUser, windowsConsoleUser } from './console-account.ts';
 import { registerHostFs, registerHostFileReader } from '../devices/host-fs.ts';
 import { seedKernel, sysctlFiles, applySysctlFile } from './kernel-files.ts';
 import type { FileRecord } from '../bash/vfs-persist.ts';
@@ -65,9 +66,9 @@ const pendingFiles = new WeakMap<Host, readonly FileRecord[]>();
 
 const asServer = (host: Host): Server | undefined => (runsServices(host.kind) ? host as Server : undefined);
 
-/** The default console account of a host (alumno on PCs, admin on servers). */
+/** The default console account of a host (alumno on PCs, admin on servers; a PC's own account, 0.103.0). */
 export function defaultLinuxUser(host: Host): string {
-  return runsServices(host.kind) ? 'admin' : 'alumno';
+  return linuxConsoleUser(host);
 }
 
 /** UID derived from the account name, so that it does not change when other accounts are added or removed. */
@@ -267,7 +268,7 @@ function createSystem(host: Host): Entry {
     now: () => host.clock.now(),
     wait: (ms) => { host.hooks.runUntil(() => false, ms); },
     ipAddress: () => (host.config.ip !== undefined ? formatIp(host.config.ip) : ''),
-    password: (name) => asServer(host)?.services.ssh.users.find((a) => a.name === name)?.password,
+    password: (name) => asServer(host)?.services.ssh.users.find((a) => a.name === name)?.password ?? consolePassword(host, name),
     hostnames: () => ({ static: host.name, transient: host.runtimeName(), pretty: host.prettyName }),
     setHostname: (kind, value) => setName(host, kind, value),
     // Only one laid out in /usr/bin (asked when the system was laid out): mc runs it as a command.
@@ -282,7 +283,7 @@ function createSystem(host: Host): Entry {
 /** A device with Windows has C:\ at /mnt/c (GNU/Linux sees it there too), after the saved files: they win. */
 function refreshWindowsDisk(host: Host, e: Entry): void {
   if (e.winDisk || !hasSystem(host, 'windows')) return;
-  const user = defaultWindowsUser(host.kind);
+  const user = windowsConsoleUser(host);
   const server = asServer(host);
   seedWindowsDisk(e.fs, user, windowsAccount(hostUsers(host), user, defaultLinuxUser(host)), server !== undefined && unitActive(server.services, 'ssh'));
   seedWindowsPrograms(e.fs, host);
@@ -300,7 +301,7 @@ function refreshWindowsLink(host: Host, e: Entry): void {
   if (!account?.home) return;
   const link = `${account.home}/Windows`;
   if (e.fs.tryLookup(link, undefined, false) || !e.fs.tryLookup(account.home)) return;
-  e.fs.symlink(`/mnt/c/Users/${defaultWindowsUser(host.kind)}`, link, { uid: account.uid, gid: account.gid, groups: account.groups ?? [] });
+  e.fs.symlink(`/mnt/c/Users/${windowsConsoleUser(host)}`, link, { uid: account.uid, gid: account.gid, groups: account.groups ?? [] });
 }
 
 /** The (lazily created) system of a host, with its generated files and accounts brought up to date. */

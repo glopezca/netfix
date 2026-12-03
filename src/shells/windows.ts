@@ -224,6 +224,28 @@ export class WindowsShell extends BaseShell {
     return [];
   }
 
+  workingDirectory(): string | undefined {
+    return this.isLocal() ? toWindowsPath(this.files().winFs.cwd) : undefined;
+  }
+
+  changeDirectory(path: string): boolean {
+    const w = this.files().winFs;
+    const to = w.path(path);
+    if (!this.isLocal() || to === null || w.kindOf(to) !== 'dir') return false;
+    w.cwd = to;
+    return true;
+  }
+
+  screenDirectory(): string | null {
+    const dir = this.isLocal() ? this.screen?.folder : undefined;
+    return dir === undefined ? null : toWindowsPath(dir);
+  }
+
+  setScreenDirectory(path: string): boolean {
+    const to = this.files().winFs.path(path);
+    return this.isLocal() && to !== null && (this.screen?.goToFolder(to) ?? false);
+  }
+
   protected override localScreenFrame(width: number, height: number): Frame | null {
     return this.screen?.frame(width, height) ?? null;
   }

@@ -47,4 +47,6 @@ export { registerProgram } from '../shells/programs.ts';
 export type { FileEntry, HostFiles, ProgramCall, ProgramDef, ProgramDoc, ProgramSystem } from '../shells/programs.ts';
 export { hostFiles } from '../shells/host-files.ts';
 export { defaultLinuxUser, hostSystem, hostUsers } from '../shells/host-system.ts';
+export { consoleAccountError, setConsoleAccount } from '../shells/console-account.ts';
+export type { ConsoleAccount } from '../shells/console-account.ts';
 export { windowsAccount } from '../shells/win-system.ts';
