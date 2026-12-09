@@ -91,7 +91,64 @@ export function* callFunction(sh: Interp, def: FunctionDef, argv: readonly strin
   }
 }
 
-/** `./script`, `bash script`: a non-interactive child shell (shebang lines honoured). */
+/** Linux reads this much of a file for its `#!` line (BINPRM_BUF_SIZE). */
+const SHEBANG_BYTES = 256;
+/** Interpreters that are scripts themselves, followed at most this deep (BINPRM_MAX_RECURSION), as Linux does. */
+const MAX_INTERPRETERS = 4;
+/**
+ * Scripts running scripts (`#!/usr/bin/env ./self`), per host: on Linux each round's argv grows until execve fails with
+ * E2BIG; here the JavaScript stack would overflow first, so the nesting stops long before, with that error.
+ */
+const MAX_SCRIPT_DEPTH = 40;
+const scriptDepth = new WeakMap<object, number>();
+
+export interface Shebang {
+  readonly interp: string;
+  /** The rest of the line, one argument (Linux does not split it: `env -S` does). */
+  readonly arg: string | undefined;
+}
+
+/**
+ * A `#!` line as the kernel reads it (binfmt_script): spaces and tabs around the interpreter, at most one argument, and
+ * a `\r` (a file saved on Windows) kept, so `#!/bin/bash\r` names no interpreter. Null for no `#!` or an empty one.
+ */
+export function shebangOf(content: string): Shebang | null {
+  if (!content.startsWith('#!')) return null;
+  const line = (content.slice(2, SHEBANG_BYTES).split('\n')[0] ?? '').replace(/^[ \t]+|[ \t]+$/g, '');
+  const m = /^([^ \t]+)(?:[ \t]+(.*))?$/.exec(line);
+  return m ? { interp: m[1] ?? '', arg: m[2] || undefined } : null;
+}
+
+type Plan =
+  | { readonly kind: 'shell' }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'bad'; readonly why: string }
+  | { readonly kind: 'run'; readonly r: Resolved; readonly argv: readonly string[] };
+
+/** What execve does with a script: run it with the interpreter of its `#!` (following scripts as interpreters), or not. */
+function execPlan(sh: Interp, content: string, script: string, args: readonly string[]): Plan {
+  const first = shebangOf(content);
+  if (!first) return { kind: 'shell' }; // ENOEXEC: bash runs the file itself
+  let bang = first;
+  let argv = [script, ...args];
+  for (let depth = 0; depth < MAX_INTERPRETERS; depth++) {
+    argv = [bang.interp, ...(bang.arg === undefined ? [] : [bang.arg]), ...argv];
+    // No PATH lookup: a relative interpreter is from the current directory, as for the kernel.
+    const r = resolveCommand(sh, bang.interp.includes('/') ? bang.interp : `./${bang.interp}`);
+    if (r.kind === 'error' && r.status === 127) return { kind: 'missing' }; // ENOENT (also `#!/bin/bash\r`)
+    // ENOEXEC (a file that is no program): bash then runs the script itself, as without #!
+    if (r.kind === 'error') return /Exec format/.test(r.message) ? { kind: 'shell' } : { kind: 'bad', why: 'Permission denied' };
+    if (r.kind !== 'script') return { kind: 'run', r, argv };
+    let text: string;
+    try { text = sh.env.fs.readFile(r.path, sh.cred); } catch { return { kind: 'bad', why: 'Permission denied' }; }
+    const next = shebangOf(text);
+    if (!next) return { kind: 'shell' };
+    bang = next;
+  }
+  return { kind: 'bad', why: 'Too many levels of symbolic links' }; // ELOOP
+}
+
+/** `./script`, `/path/script`: its `#!` interpreter, as execve runs it; without one, a non-interactive child shell. */
 export function* runScript(sh: Interp, path: string, arg0: string, args: readonly string[], fds: Fds, env: ReadonlyMap<string, string>): Gen<number> {
   let content: string;
   try {
@@ -101,11 +158,28 @@ export function* runScript(sh: Interp, path: string, arg0: string, args: readonl
     writeSink(sh, fds.get(2)?.write, `${sh.errPrefix()}${arg0}: ${msg}\n`);
     return 126;
   }
-  const shebang = /^#!\s*(\S+)(?:\s+(\S+))?/.exec(content);
-  const interp = shebang ? (shebang[1]?.endsWith('/env') ? shebang[2] ?? '' : shebang[1] ?? '').split('/').pop() ?? '' : 'bash';
-  if (!['bash', 'sh', 'dash', ''].includes(interp)) {
-    writeSink(sh, fds.get(2)?.write, `${sh.errPrefix()}${arg0}: ${shebang?.[1] ?? interp}: bad interpreter: No such file or directory\n`);
-    return 126;
+  // The interpreter gets the name execve got: as typed with a slash, else where PATH found it.
+  const plan = execPlan(sh, content, arg0.includes('/') ? arg0 : path, args);
+  if (plan.kind === 'shell' || plan.kind === 'run') {
+    const depth = scriptDepth.get(sh.env) ?? 0;
+    if (depth >= MAX_SCRIPT_DEPTH) {
+      writeSink(sh, fds.get(2)?.write, `${sh.errPrefix()}${arg0}: Argument list too long\n`);
+      return 126;
+    }
+    scriptDepth.set(sh.env, depth + 1);
+    try {
+      if (plan.kind === 'shell') return yield* sh.spawn(arg0, args, env).runScriptText(content, fds);
+      return yield* runResolved(sh, plan.r, plan.argv, fds, env);
+    } finally {
+      scriptDepth.set(sh.env, depth);
+    }
   }
-  return yield* sh.spawn(arg0, args, env).runScriptText(content, fds);
+  // bash 5's words: the line number for a missing interpreter, the shell's name alone for a bad one
+  if (plan.kind === 'missing') {
+    writeSink(sh, fds.get(2)?.write, `${sh.errPrefix()}${arg0}: cannot execute: required file not found\n`);
+    return 127;
+  }
+  const interp = shebangOf(content)?.interp ?? '';
+  writeSink(sh, fds.get(2)?.write, `${sh.interactive ? 'bash' : sh.arg0}: ${arg0}: ${interp}: bad interpreter: ${plan.why}\n`);
+  return 126;
 }
