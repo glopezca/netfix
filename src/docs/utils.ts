@@ -81,7 +81,7 @@ export const UTIL_DOCS: Readonly<Record<string, UtilDoc>> = {
   nproc: { group: 'sistema', synopsis: 'nproc', summary: 'Número de CPU.' },
   arch: { group: 'sistema', synopsis: 'arch', summary: 'Arquitectura (x86_64).' },
   lsb_release: { group: 'sistema', synopsis: 'lsb_release [-a]', summary: 'Versión de Ubuntu (26.04 LTS).' },
-  env: { group: 'sistema', synopsis: 'env [-i] [VAR=VALOR]... [ORDEN]', summary: 'Muestra el entorno o ejecuta una orden con otro.' },
+  env: { group: 'sistema', synopsis: 'env [-i] [-S CADENA] [VAR=VALOR]... [ORDEN]', summary: 'Muestra el entorno o ejecuta una orden con otro; -S parte CADENA en palabras (para #!/usr/bin/env -S).' },
   printenv: { group: 'sistema', synopsis: 'printenv [VAR]...', summary: 'Variables de entorno.' },
   which: { group: 'sistema', synopsis: 'which [-a] ORDEN...', summary: 'Ruta del programa en $PATH.' },
   tty: { group: 'sistema', synopsis: 'tty', summary: 'Terminal de la entrada (/dev/pts/0 o «not a tty»).' },

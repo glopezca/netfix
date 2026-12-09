@@ -108,8 +108,42 @@ function free(ctx: Ctx): number {
   return 0;
 }
 
+/** `env -S STRING` (GNU): STRING split into words, with '…', "…" and backslash escapes, for `#!/usr/bin/env -S cmd args`. */
+export function splitString(text: string): string[] {
+  const words: string[] = [];
+  let word: string | null = null;
+  let quote = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i] ?? '';
+    if (quote) {
+      if (c === quote) quote = '';
+      else word = (word ?? '') + (c === '\\' && quote === '"' && i + 1 < text.length ? text[++i] : c);
+    } else if (c === ' ' || c === '\t' || c === '\n') {
+      if (word !== null) words.push(word);
+      word = null;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      word ??= '';
+    } else word = (word ?? '') + (c === '\\' && i + 1 < text.length ? text[++i] : c);
+  }
+  if (word !== null) words.push(word);
+  return words;
+}
+
+/** Leading `-S STRING` / `-SSTRING` replaced by its words (the kernel hands a `#!` line's rest to env as one). */
+function expandSplit(args: readonly string[]): string[] {
+  const at = args.findIndex((a) => a.startsWith('-S'));
+  // GNU env reads -S among its options only, before any VAR=VALUE.
+  // shortcut: ${VAR} inside STRING stays literal (GNU expands it); rare in #! lines
+  const leading = at >= 0 && args.slice(0, at).every((a) => a === '-i');
+  if (!leading) return [...args];
+  const own = (args[at] ?? '').slice(2);
+  const words = splitString(own === '' ? args[at + 1] ?? '' : own);
+  return [...args.slice(0, at), ...words, ...args.slice(at + (own === '' ? 2 : 1))];
+}
+
 function env(ctx: Ctx): Gen<number> | number {
-  const args = ctx.argv.slice(1);
+  const args = expandSplit(ctx.argv.slice(1));
   const vars = new Map(args[0] === '-i' ? [] : ctx.env);
   let i = args[0] === '-i' ? 1 : 0;
   for (; i < args.length && /^[A-Za-z_]\w*=/.test(args[i] ?? ''); i++) { const [k, ...v] = (args[i] ?? '').split('='); vars.set(k ?? '', v.join('=')); }

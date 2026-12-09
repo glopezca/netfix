@@ -74,7 +74,7 @@ export const UTIL_DOCS: Readonly<Record<string, UtilDoc>> = {
   nproc: { group: 'sistema', synopsis: 'nproc', summary: 'Number of CPUs.' },
   arch: { group: 'sistema', synopsis: 'arch', summary: 'Architecture (x86_64).' },
   lsb_release: { group: 'sistema', synopsis: 'lsb_release [-a]', summary: 'Ubuntu version (26.04 LTS).' },
-  env: { group: 'sistema', synopsis: 'env [-i] [VAR=VALUE]... [COMMAND]', summary: 'Shows the environment or runs a command with a different one.' },
+  env: { group: 'sistema', synopsis: 'env [-i] [-S STRING] [VAR=VALUE]... [COMMAND]', summary: 'Shows the environment or runs a command with a different one; -S splits STRING into words (for #!/usr/bin/env -S).' },
   printenv: { group: 'sistema', synopsis: 'printenv [VAR]...', summary: 'Environment variables.' },
   which: { group: 'sistema', synopsis: 'which [-a] COMMAND...', summary: 'Path of the program in $PATH.' },
   tty: { group: 'sistema', synopsis: 'tty', summary: 'Terminal of the input (/dev/pts/0 or “not a tty”).' },
