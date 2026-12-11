@@ -203,6 +203,11 @@ Con `editor: true` (0.81.0) el programa es además el editor de Midnight Command
 (`argv[1]`, la ruta tal como la escribe el sistema) y mc sigue en sus paneles. Sin uno, mc usa nano y su visor.
 Con `aliases: ['otro']` (0.85.0) el programa tiene más nombres: `/usr/bin/otro` es un enlace simbólico a `<name>` y en
 Windows hay un `otro.exe` junto a `<name>.exe`; `argv[0]` es el nombre escrito y un alias tampoco puede pisar otro nombre.
+Con `run` como función generadora (0.106.0, `ProgramRun`) el programa lee su entrada estándar línea a línea: cada
+`yield { prompt?, secret? }` espera una línea —del terminal, con ese indicador, como `read -p`, o de una tubería
+(`echo 5 | prog`, `prog < archivo`)— y la recibe sin su salto de línea, o `null` al final de la entrada (Ctrl+D, el
+final de la tubería). Lo que escribe con `out` antes de esperar ya se ve. En Windows los programas se ejecutan de una
+vez: su entrada está siempre al final (`null`).
 
 **Cambios desde fuera (0.73.0).** `handle.changed()` (de `netfix.embed` y `netfix.lab`): la página cambió la red sin
 pasar por Netfix (el editor de una extensión escribió archivos de un equipo con `hostFiles`); se guarda como una edición

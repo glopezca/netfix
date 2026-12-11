@@ -54,6 +54,20 @@ export interface ProgramCall {
   err(text: string): void;
 }
 
+/** 0.106.0: what a program that reads its input waits for: one line of its standard input. */
+export interface ProgramInput {
+  /** Shown before the line is typed (as `read -p`); a pipe's input shows nothing. */
+  readonly prompt?: string;
+  /** Typed without echo (a password). */
+  readonly secret?: boolean;
+}
+
+/**
+ * 0.106.0: a program that reads its standard input — the terminal or a pipe (`echo 5 | prog`). It yields each line it
+ * waits for and gets it back without its newline, or null at the end of the input (Ctrl+D, the pipe's end).
+ */
+export type ProgramRun = Generator<ProgramInput, number | void, string | null>;
+
 export interface ProgramDef {
   readonly name: string;
   /** Other names for it: a symlink to it in /usr/bin on GNU/Linux, another <alias>.exe beside it on Windows. */
@@ -72,8 +86,11 @@ export interface ProgramDef {
   readonly editor?: boolean;
   /** Whether a host has it; asked when its system is laid out (GNU/Linux) and on each use (Windows). */
   readonly applies: (host: Host) => boolean;
-  /** Its exit status (0 when nothing is returned). */
-  readonly run: (call: ProgramCall) => number | void;
+  /**
+   * Its exit status (0 when nothing is returned). 0.106.0: a generator function reads its input line by line
+   * (ProgramRun); on Windows, where programs run to the end at once, its input is always at its end (null).
+   */
+  readonly run: (call: ProgramCall) => number | void | ProgramRun;
 }
 
 const NAME_RE = /^[a-z][a-z0-9-]{0,31}$/;
@@ -107,10 +124,26 @@ export function windowsDirOf(def: ProgramDef): string {
   return def.windowsDir ?? `Program Files/${def.name}`;
 }
 
-/** Runs a program and turns what it returns into an exit status. */
-export function exitOf(def: ProgramDef, call: ProgramCall): number {
+const isRun = (v: unknown): v is ProgramRun => typeof v === 'object' && v !== null && typeof (v as { next?: unknown }).next === 'function';
+
+/**
+ * Runs a program and turns what it returns into an exit status; one that reads its input gets each line from `read`
+ * (absent: none, its input is at its end).
+ */
+export function* runProgram<Y>(def: ProgramDef, call: ProgramCall, read?: (input: ProgramInput) => Generator<Y, string | null, string | null>): Generator<Y, number, string | null> {
   const status = def.run(call);
-  return typeof status === 'number' ? status : 0;
+  if (!isRun(status)) return typeof status === 'number' ? status : 0;
+  let step = status.next();
+  while (!step.done) step = status.next(read ? yield* read(step.value) : null);
+  return typeof step.value === 'number' ? step.value : 0;
+}
+
+/** Runs a program to the end at once (Windows): a program that reads its input finds it at its end. */
+export function exitOf(def: ProgramDef, call: ProgramCall): number {
+  const run = runProgram(def, call);
+  let step = run.next();
+  while (!step.done) step = run.next(null);
+  return step.value;
 }
 
 const readOrNull = (fs: Vfs, path: string, cred: Cred): string | null => {
