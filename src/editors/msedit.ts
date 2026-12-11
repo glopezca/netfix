@@ -46,6 +46,11 @@ export class MsEditEditor implements Editor {
     this.message = spec.readOnly ? 'This file is read-only.' : null;
   }
 
+  /** In its text, Ctrl+C/Ctrl+V copy and paste, as Microsoft Edit does; in a menu or prompt Ctrl+C closes it. */
+  get ctrlClipboard(): boolean {
+    return this.mode.kind === 'edit';
+  }
+
   private get name(): string {
     return this.spec.path.split('/').pop() || 'Untitled-1.txt';
   }

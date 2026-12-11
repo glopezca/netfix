@@ -25,6 +25,7 @@ export const UNDO_EN: Readonly<Record<UndoKey, string>> = {
   'clip.copied': 'Copied: {n} devices and {d} drawings.',
   'clip.pasted': 'Pasted: {n} devices and {d} drawings (now selected).',
   'clip.nothing': 'Select devices or drawings first: click them or drag a box over the background.',
+  'clip.locked': 'Copying and pasting are turned off in this activity.',
   'clip.empty': 'Nothing has been copied.',
   'clip.selected': 'Selected: {n} devices and {d} drawings. Drag them together; Del deletes them, Ctrl+C copies and Ctrl+D duplicates them.',
   'clip.tooMany': 'The workspace holds at most {n} devices: nothing was pasted.',

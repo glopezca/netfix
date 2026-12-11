@@ -93,3 +93,10 @@ test('Alt shortcuts go by the physical key (Option+F types ƒ on a Mac); Cmd+V i
   e.key({ key: 'k' });
   assert.match(e.frame(80, 10).rows[9]?.map((s) => s.text).join('') ?? '', /\^Z\/\^Y undo/, 'the whole help fits an 80-column bar');
 });
+
+test('in its text Ctrl+C/Ctrl+V are the clipboard\'s (the terminal lets them through); in a menu they are not', () => {
+  const e = new MsEditEditor({ editor: 'msedit', path: '/home/alumno/a.txt', content: '', exists: false, readOnly: false }, { save: () => null });
+  assert.equal(e.ctrlClipboard, true);
+  e.key({ key: 'F10' });
+  assert.equal(e.ctrlClipboard, false);
+});

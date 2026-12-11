@@ -95,6 +95,7 @@ Todo lo que no se indica queda permitido.
 | `missionCheck` | `true` / `false` | Botón **Comprobar** del panel Misión (la nota de clase sigue siendo `evaluate` en el servidor) |
 | `hints` | `true` / `false` | Botones de pistas del panel Misión (las ya vistas se siguen mostrando) |
 | `solution` | `true` / `false` | Botón **Ver solución** del panel Misión |
+| `clipboard` | `true` / `false` | Copiar, cortar y pegar en todo el laboratorio: terminales, editores (nano, vim, Microsoft Edit) y formularios (0.105.0; `false` para un examen) |
 | `fileNew`, `fileOpen`, `fileSave` | `true` / `false` | Botones Nuevo, Abrir y Guardar (y Ctrl+S) |
 | `simulation` | `true` / `false` | Modo simulación |
 | `clock` | `true` / `false` | Adelantar el reloj |
