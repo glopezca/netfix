@@ -112,3 +112,31 @@ test('aliases: a symlink in /usr/bin on GNU/Linux, another .exe on Windows; argv
   assert.throws(() => registerProgram({ name: 'xprog-other', aliases: ['ls'], systems: ['linux'], doc: doc('x'), applies: () => true, run: () => 0 }), /ya existe/);
   assert.throws(() => registerProgram({ name: 'xprog-other2', aliases: ['xprog-alias'], systems: ['linux'], doc: doc('x'), applies: () => true, run: () => 0 }), /ya existe/);
 });
+
+test('0.106.0: a program that reads its input: the terminal\'s lines with its prompt, a pipe\'s, the end of input; on Windows, none', () => {
+  const { a } = twoPcs();
+  registerProgram({
+    name: 'xprog-read', systems: ['linux', 'windows'], windowsDir: 'Program Files/Sample', doc: doc('xprog-read'),
+    applies: (host) => host === a,
+    *run(call) {
+      let n = 0;
+      for (let line = yield { prompt: 'Dato: ' }; line !== null; line = yield { prompt: 'Dato: ' }) {
+        n++;
+        call.out(`<${line}>\n`);
+      }
+      call.out(`${n} líneas\n`);
+      return n === 0 ? 3 : 0;
+    },
+  });
+  const sh = createShell(a, 'linux');
+  assert.deepEqual(sh.run('xprog-read').map(plain), []);
+  assert.equal(sh.prompt(), 'Dato: ', 'it waits with its prompt');
+  assert.deepEqual(sh.run('uno').map(plain), ['<uno>']);
+  assert.equal(sh.prompt(), 'Dato: ');
+  assert.deepEqual(sh.run('dos').map(plain), ['<dos>']);
+  sh.interrupt?.();
+  assert.deepEqual(sh.run('printf "a\\nb\\n" | xprog-read; echo $?').map(plain), ['<a>', '<b>', '2 líneas', '0'], 'a pipe: no prompt, its lines, then its end');
+  assert.deepEqual(sh.run('xprog-read < /dev/null; echo $?').map(plain), ['0 líneas', '3']);
+  const win = createShell(a, 'windows');
+  assert.deepEqual(win.run('xprog-read').map(plain).filter(Boolean), ['0 líneas'], 'Windows: its input at its end');
+});
