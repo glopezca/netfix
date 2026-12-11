@@ -66,3 +66,10 @@ test('guided labs: Check, hints and View solution are on unless the teacher turn
   assert.deepEqual([exam.missionCheck, exam.hints, exam.solution], [false, false, false]);
   assert.throws(() => parseRestrictions({ hints: 'no' }), /hints/);
 });
+
+test('clipboard (0.105.0): on by default; a host turns it off for an exam', () => {
+  assert.equal(NO_RESTRICTIONS.clipboard, true);
+  assert.equal(parseRestrictions({}).clipboard, true);
+  assert.equal(parseRestrictions({ clipboard: false }).clipboard, false);
+  assert.throws(() => parseRestrictions({ clipboard: 'no' }), /clipboard debe ser true o false/);
+});

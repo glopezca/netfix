@@ -43,6 +43,8 @@ export interface Editor {
   readonly folder?: string;
   /** Moves the file manager there; false when it cannot list it. */
   goToFolder?(dir: string): boolean;
+  /** Ctrl+C and Ctrl+V are the clipboard's here (Microsoft Edit's text), not the program's keys. */
+  readonly ctrlClipboard?: boolean;
 }
 
 export const TAB_WIDTH = 8;

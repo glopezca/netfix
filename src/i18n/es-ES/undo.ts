@@ -23,6 +23,7 @@ export const UNDO_ES = {
   'clip.copied': 'Copiado: {n} equipos y {d} dibujos.',
   'clip.pasted': 'Pegado: {n} equipos y {d} dibujos (quedan seleccionados).',
   'clip.nothing': 'Selecciona antes equipos o dibujos: haz clic en ellos o arrastra un recuadro sobre el fondo.',
+  'clip.locked': 'Copiar y pegar están desactivados en esta actividad.',
   'clip.empty': 'No hay nada copiado.',
   'clip.selected': 'Seleccionados: {n} equipos y {d} dibujos. Arrástralos juntos, Supr los borra, Ctrl+C los copia y Ctrl+D los duplica.',
   'clip.tooMany': 'El área de trabajo admite como mucho {n} equipos: no se ha pegado nada.',

@@ -172,6 +172,10 @@ class App {
     this.barEl = this.topbar(this.hosted);
     hostBar?.replaceChildren(this.barEl);
     root.replaceChildren(...(hostBar ? [] : [this.barEl]), this.stageEl, this.pageHost, this.paletteEl, winLayer, this.fileInput);
+    // Restrictions: no clipboard (an exam). Copy, cut and paste stop anywhere in the lab, and the hint says why.
+    if (!this.session.policy.clipboard) for (const type of ['copy', 'cut', 'paste'] as const) {
+      root.addEventListener(type, (e) => { e.preventDefault(); e.stopPropagation(); this.hintEl.textContent = t('clip.locked'); }, true);
+    }
     this.canvas.setTool({ kind: 'select' });
     this.canvas.render();
     this.canvas.frameContent();

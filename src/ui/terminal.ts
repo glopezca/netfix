@@ -9,8 +9,21 @@ import { keybar } from './keybar.ts';
 import type { Frame, KeyInput } from '../editors/index.ts';
 
 /** A full-screen program shown instead of the scrollback. */
+/**
+ * The keys a terminal leaves to the browser's clipboard, as GNOME Terminal and the macOS one do: Ctrl+Shift+C/V,
+ * Ctrl+Insert / Shift+Insert, and ⌘C/⌘V. Ctrl+C and Ctrl+V stay the program's (nano's ^V, vim's visual block).
+ */
+export function clipboardKey(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'metaKey' | 'altKey'>): 'copy' | 'paste' | null {
+  const k = e.key.toLowerCase();
+  if (e.altKey) return null;
+  if ((e.ctrlKey && e.shiftKey && k === 'v') || (e.shiftKey && !e.ctrlKey && k === 'insert') || (e.metaKey && !e.ctrlKey && k === 'v')) return 'paste';
+  if ((e.ctrlKey && e.shiftKey && k === 'c') || (e.ctrlKey && !e.shiftKey && k === 'insert') || (e.metaKey && !e.ctrlKey && k === 'c')) return 'copy';
+  return null;
+}
+
 interface FullScreen {
   key(k: KeyInput): void;
+  readonly ctrlClipboard?: boolean;
   /** The frame to draw, or null when the program has ended. */
   frame(width: number, height: number): Frame | null;
   /** Output to print when it ends (the shell continues). */
@@ -316,7 +329,10 @@ export class Terminal {
     const backend = this.backend;
     if (spec) {
       const editor = createEditor(spec, { save: (path, content) => (backend.saveEdit ? backend.saveEdit(path, content) : t('term.cantSave')) });
-      this.full = { key: (k) => editor.key(k), frame: (w, h) => (editor.closed ? null : editor.frame(w, h)), finish: () => backend.closeEdit?.() ?? [] };
+      this.full = {
+        key: (k) => editor.key(k), frame: (w, h) => (editor.closed ? null : editor.frame(w, h)), finish: () => backend.closeEdit?.() ?? [],
+        get ctrlClipboard() { return editor.ctrlClipboard === true; },
+      };
     } else if (backend.screenFrame?.(DEFAULT_COLS, DEFAULT_ROWS)) {
       let pending: string[] = [];
       this.full = { key: (k) => { pending = [...pending, ...(backend.screenKey?.(k) ?? [])]; }, frame: (w, h) => backend.screenFrame?.(w, h) ?? null, finish: () => pending };
@@ -368,7 +384,12 @@ export class Terminal {
     const k = editorKey(e);
     // Virtual keyboards report "Unidentified"/"Process": their text arrives through the input event.
     if (!k || !this.full || k.key === 'Unidentified' || k.key === 'Process') return;
-    if (k.ctrl && ['v', 'c'].includes(k.key.toLowerCase()) && window.getSelection()?.toString()) return;
+    // The browser's copy and paste (the paste event types the text): its keys, Ctrl+C/V where the program has none, or with text selected.
+    const ctrlCV = k.ctrl && !k.shift && !k.alt && ['v', 'c'].includes(k.key.toLowerCase());
+    const clip = clipboardKey(e);
+    // Browsers have no Ctrl+Shift+C (it opens the developer tools): copy the selection here (the copy event still fires).
+    if (clip === 'copy' && window.getSelection()?.toString()) { e.preventDefault(); document.execCommand('copy'); return; }
+    if (clip || (ctrlCV && (this.full.ctrlClipboard || window.getSelection()?.toString()))) return;
     e.preventDefault();
     e.stopPropagation();
     this.feed([this.ctrl ? { ...k, ctrl: true } : k]);
