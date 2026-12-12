@@ -9,6 +9,7 @@ import { WIN_ROOT } from './win-path.ts';
 import { WIN_PATH } from './win-system.ts';
 import type { WinFs } from './win-fsctx.ts';
 import { exitOf, programsOn, userFiles, windowsDirOf, type ProgramDef } from './programs.ts';
+import { programNet } from './program-net.ts';
 
 const dirOf = (def: ProgramDef): string => `${WIN_ROOT}/${windowsDirOf(def)}`;
 const extOf = (def: ProgramDef): string => def.windowsExt ?? 'exe';
@@ -43,7 +44,7 @@ export function runWindowsProgram(host: Host, name: string, args: readonly strin
   if (!def || (ext !== undefined && ext.toLowerCase() !== extOf(def)) || w.kindOf(exeOf(def, called)) !== 'file') return null;
   let text = '';
   const files = userFiles(w.fs, w.cred, 'windows', home, w.cwd);
-  exitOf(def, { host, system: 'windows', argv: [name, ...args], user, cwd: files.cwd, files, out: (t) => { text += t; }, err: (t) => { text += t; } });
+  exitOf(def, { host, system: 'windows', argv: [name, ...args], user, cwd: files.cwd, files, net: programNet(host, def.name), out: (t) => { text += t; }, err: (t) => { text += t; } });
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
   return lines;

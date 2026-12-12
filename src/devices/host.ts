@@ -31,6 +31,8 @@ export const HOST_LINUX_IF = 'eth0';
 const APIPA_NET = 0xa9fe0000;
 const APIPA_PREFIX = 16;
 const APIPA_HOST_SPACE = 0xfe00;
+/** lo: 127.0.0.0/8, and the source address the kernel gives it (127.0.0.1). */
+const LOOPBACK_NET = 127, LOOPBACK_SOURCE = 0x7f000001;
 
 export type IpMode = 'static' | 'dhcp';
 export type DhcpStatus = 'idle' | 'requesting' | 'ok' | 'failed';
@@ -134,8 +136,10 @@ export abstract class Host implements NetDevice, StackHost {
     });
   }
 
-  /** Source address towards `dst`: the address of the egress interface (routers with several NICs, wg0). */
+  /** Source address towards `dst`: the egress interface's (routers, wg0); 0.108.0: to itself, lo's or that address. */
   sourceFor(dst: number): number | undefined {
+    if (dst >>> 24 === LOOPBACK_NET) return LOOPBACK_SOURCE;
+    if (this.l3Ifaces().some((i) => i.addrs.some((a) => a.ip === dst))) return dst;
     const egress = this.route(dst);
     if (!egress) return undefined;
     return this.l3Iface(egress.iface)?.addrs[0]?.ip ?? this.config.ip;

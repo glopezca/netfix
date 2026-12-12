@@ -3,9 +3,13 @@ import type { DeviceHooks } from '../devices/hooks.ts';
 import type { Gen } from '../bash/types.ts';
 import { runSteps, waitLive, waitsLive, type Steps } from '../net/live-wait.ts';
 
-/** `live`: the session is an interactive terminal's (Interp#liveWaits); scripts run by other callers stay synchronous. */
-export function* stepsIn<T>(hooks: Pick<DeviceHooks, 'runUntil' | 'outside'>, steps: Steps<T>, live: boolean): Gen<T> {
-  if (!live || !waitsLive(hooks)) return runSteps(hooks, steps);
+/**
+ * `live`: the session is an interactive terminal's (Interp#liveWaits); scripts run by other callers stay synchronous.
+ * `always` (0.108.0): live in a terminal even when the network is all in this page — a wait for what another terminal
+ * does (a connection) cannot be fast-forwarded.
+ */
+export function* stepsIn<T>(hooks: Pick<DeviceHooks, 'runUntil' | 'outside'>, steps: Steps<T>, live: boolean, always = false): Gen<T> {
+  if (!live || (!always && !waitsLive(hooks))) return runSteps(hooks, steps);
   try {
     for (let r = steps.next(); ; r = steps.next()) {
       if (r.done) return r.value;

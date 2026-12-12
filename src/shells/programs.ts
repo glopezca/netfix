@@ -6,6 +6,7 @@
  * The core's programs always win: an extension cannot replace or shadow one.
  */
 import type { Host } from '../devices/host.ts';
+import type { ProgramNet } from './program-net.ts';
 import type { Cred, Vfs } from '../bash/vfs.ts';
 import { FsError, normalize } from '../bash/vfs.ts';
 import { COREUTILS } from '../bash/coreutils/index.ts';
@@ -57,6 +58,8 @@ export interface ProgramCall {
   readonly user: string;
   readonly cwd: string;
   readonly files: HostFiles;
+  /** 0.108.0: its TCP sockets on the host's network (shells/program-net.ts). */
+  readonly net: ProgramNet;
   out(text: string): void;
   err(text: string): void;
 }
@@ -70,10 +73,20 @@ export interface ProgramInput {
 }
 
 /**
+ * 0.108.0: what a program waits for without reading its input — a connection to a port it listens on, say: until
+ * `until()` holds (back with '') or `ms` pass (back with null). The terminal stays busy meanwhile; Ctrl+C ends it.
+ */
+export interface ProgramWait {
+  readonly until: () => boolean;
+  readonly ms: number;
+}
+
+/**
  * 0.106.0: a program that reads its standard input — the terminal or a pipe (`echo 5 | prog`). It yields each line it
  * waits for and gets it back without its newline, or null at the end of the input (Ctrl+D, the pipe's end).
+ * 0.108.0: or a ProgramWait.
  */
-export type ProgramRun = Generator<ProgramInput, number | void, string | null>;
+export type ProgramRun = Generator<ProgramInput | ProgramWait, number | void, string | null>;
 
 export interface ProgramDef {
   readonly name: string;
@@ -137,12 +150,25 @@ const isRun = (v: unknown): v is ProgramRun => typeof v === 'object' && v !== nu
  * Runs a program and turns what it returns into an exit status; one that reads its input gets each line from `read`
  * (absent: none, its input is at its end).
  */
-export function* runProgram<Y>(def: ProgramDef, call: ProgramCall, read?: (input: ProgramInput) => Generator<Y, string | null, string | null>): Generator<Y, number, string | null> {
+export function* runProgram<Y>(def: ProgramDef, call: ProgramCall, read?: (input: ProgramInput | ProgramWait) => Generator<Y, string | null, string | null>): Generator<Y, number, string | null> {
   const status = def.run(call);
   if (!isRun(status)) return typeof status === 'number' ? status : 0;
-  let step = status.next();
-  while (!step.done) step = status.next(read ? yield* read(step.value) : null);
-  return typeof step.value === 'number' ? step.value : 0;
+  try {
+    let step = status.next();
+    while (!step.done) step = status.next(read ? yield* read(step.value) : waitAtOnce(call, step.value));
+    return typeof step.value === 'number' ? step.value : 0;
+  } finally {
+    status.return(undefined); // Ctrl+C: the program's own cleanup (a port it listens on) still runs
+  }
+}
+
+export const isWait = (v: ProgramInput | ProgramWait): v is ProgramWait => 'until' in v;
+
+/** Without a terminal: input is at its end; a wait fast-forwards the page's network until it holds or times out. */
+function waitAtOnce(call: ProgramCall, v: ProgramInput | ProgramWait): string | null {
+  if (!isWait(v)) return null;
+  call.host.hooks.runUntil(v.until, v.ms);
+  return v.until() ? '' : null;
 }
 
 /** Runs a program to the end at once (Windows): a program that reads its input finds it at its end. */
