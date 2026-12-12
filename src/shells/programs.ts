@@ -153,14 +153,25 @@ const isRun = (v: unknown): v is ProgramRun => typeof v === 'object' && v !== nu
 export function* runProgram<Y>(def: ProgramDef, call: ProgramCall, read?: (input: ProgramInput | ProgramWait) => Generator<Y, string | null, string | null>): Generator<Y, number, string | null> {
   const status = def.run(call);
   if (!isRun(status)) return typeof status === 'number' ? status : 0;
+  let timeouts = 0;
   try {
     let step = status.next();
-    while (!step.done) step = status.next(read ? yield* read(step.value) : waitAtOnce(call, step.value));
+    while (!step.done) {
+      const wait = isWait(step.value);
+      const got: string | null = read ? yield* read(step.value) : waitAtOnce(call, step.value);
+      // a pipe has no Ctrl+C: a program that keeps waiting in vain is stopped, as timeout(1) would
+      if (wait && got === null && ++timeouts > MAX_TIMEOUTS) return TIMEOUT_STATUS;
+      step = status.next(got);
+    }
     return typeof step.value === 'number' ? step.value : 0;
   } finally {
     status.return(undefined); // Ctrl+C: the program's own cleanup (a port it listens on) still runs
   }
 }
+
+/** Waits that timed out in one run before it is stopped (hours of waiting in a terminal; a moment in a pipe). */
+const MAX_TIMEOUTS = 1000;
+const TIMEOUT_STATUS = 124;
 
 export const isWait = (v: ProgramInput | ProgramWait): v is ProgramWait => 'until' in v;
 

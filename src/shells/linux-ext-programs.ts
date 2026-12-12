@@ -15,7 +15,7 @@ export function extensionPrograms(host: Host): [string, CommandFn][] {
     const env = ctx.sh.env;
     const user = env.users().find((u) => u.uid === ctx.cred.uid);
     const files = userFiles(env.fs, ctx.cred, 'linux', user?.home ?? '/', ctx.cwd);
-    const call = { host, system: 'linux' as const, argv: ctx.argv, user: user?.name ?? String(ctx.cred.uid), cwd: ctx.cwd, files, net: programNet(host, def.name), out: (t: string) => ctx.out(t), err: (t: string) => ctx.err(t) };
+    const call = { host, system: 'linux' as const, argv: ctx.argv, user: user?.name ?? String(ctx.cred.uid), cwd: ctx.cwd, files, net: programNet(host, def.name, 'linux'), out: (t: string) => ctx.out(t), err: (t: string) => ctx.err(t) };
     // 0.106.0: a program that reads its input gets the terminal's lines (with its prompt) or the pipe's.
     return yield* runProgram(def, call, function* (input) {
       // 0.108.0: a wait (a connection to its port) runs live in a terminal, else fast-forwarded.

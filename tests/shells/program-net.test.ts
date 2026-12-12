@@ -11,6 +11,7 @@ import { createShell } from '../../src/shells/factory.ts';
 import { choosePcSystem } from '../../src/net/device-apps.ts';
 import { registerProgram, type ProgramCall, type ProgramRun } from '../../src/shells/programs.ts';
 import { parseIp } from '../../src/core/ip.ts';
+import { programNet } from '../../src/shells/program-net.ts';
 
 const ip = (s: string): number => parseIp(s) ?? 0;
 const doc = { es: { synopsis: 'x', summary: 'x' }, en: { synopsis: 'x', summary: 'x' } };
@@ -38,6 +39,8 @@ function manda(call: ProgramCall): number {
 
 registerProgram({ name: 'escucha', systems: ['linux'], doc, applies: () => true, run: escucha });
 registerProgram({ name: 'manda', systems: ['linux'], doc, applies: () => true, run: manda });
+/** siempre: waits for ever (a buggy program). */
+registerProgram({ name: 'siempre', systems: ['linux'], doc, applies: () => true, run: function* siempre(): ProgramRun { for (;;) yield { until: () => false, ms: 1 }; } });
 
 function lab(): { a: Pc; b: Pc } {
   const t = new Topology();
@@ -74,4 +77,18 @@ test('without a terminal the wait is fast-forwarded and times out; Ctrl+C closes
   server.interrupt();
   assert.deepEqual(createShell(a, 'linux').run('manda 127.0.0.1 7002 x'), ['error: refused']);
   assert.deepEqual(createShell(a, 'linux').run('manda nohay.lab 7002 x'), ['error: unresolved']);
+});
+
+test('the well-known ports stay the services\'; a run closes only its own port; a wait with no terminal ends', () => {
+  const { a } = lab();
+  assert.deepEqual(createShell(a, 'linux').run('escucha 80 10 2>&1'), ['en uso'], 'below 1024: the services\'');
+  const server = createShell(a, 'linux');
+  server.liveWaits = true;
+  server.run('escucha 7100');
+  const other = programNet(a, 'otro');
+  assert.equal(other.listen(7100, () => ''), false, 'taken');
+  other.unlisten(7100);
+  assert.match(createShell(a, 'linux').run('ss -tlnp').join('\n'), /:7100 .*"escucha"/, 'another run cannot close it');
+  server.interrupt?.();
+  assert.deepEqual(createShell(a, 'linux').run('siempre | cat; echo "${PIPESTATUS[0]}"'), ['124'], 'stopped, as timeout(1) would');
 });

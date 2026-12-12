@@ -32,7 +32,9 @@ export interface ProgramNet {
 
 const errorOf = (r: TcpResult): NetError | null => (r.kind === 'ok' ? null : r.kind === 'refused' ? 'refused' : r.kind === 'timeout' ? 'timeout' : 'unreachable');
 
-/** The ports programs listen on, per host, with the program's name: only theirs may be closed by unlisten. */
+/** The ports programs listen on, per host, with the program's name (each run may close only its own). */
+const FIRST_FREE_PORT = 1024;
+const MAX_PORT = 65535;
 const opened = new WeakMap<Host, Map<number, string>>();
 
 /** For ss: the ports programs listen on and who (sorted by port). */
@@ -41,11 +43,12 @@ export function programPorts(host: Host): { readonly port: number; readonly proc
 }
 
 /** `process`: the program's name, as ss -p shows it. */
-export function programNet(host: Host, process = 'program'): ProgramNet {
-  const mine = opened.get(host) ?? new Map<number, string>();
-  opened.set(host, mine);
+export function programNet(host: Host, process = 'program', system: 'linux' | 'windows' = 'linux'): ProgramNet {
+  const ports = opened.get(host) ?? new Map<number, string>();
+  opened.set(host, ports);
+  const mine = new Set<number>();
   const address = (name: string): number | null => {
-    const r = runSteps(host.hooks, resolveHostSteps(host, name, 'linux'));
+    const r = runSteps(host.hooks, resolveHostSteps(host, name, system));
     return r.kind === 'ip' ? r.ip : null;
   };
   return {
@@ -68,8 +71,11 @@ export function programNet(host: Host, process = 'program'): ProgramNet {
       return { reply: r.kind === 'ok' && r.reply.app === 'TCP' ? r.reply.text : '' };
     },
     listen: (port, handler) => {
-      if (host.tcp.isListening(port)) return false;
-      mine.set(port, process);
+      // shortcut: the well-known ports (below 1024) stay the services' (a Server turns them on and off itself); a program
+      // there would clash with them. Upgrade if a lab needs a program on one.
+      if (port < FIRST_FREE_PORT || port > MAX_PORT || host.tcp.isListening(port)) return false;
+      ports.set(port, process);
+      mine.add(port);
       host.tcp.listen(port, (req, peer) => {
         const reply = handler(req.app === 'TCP' ? req.text : '', { ip: formatIp(peer.ip), port: peer.port });
         return reply === null ? null : { app: 'TCP', kind: 'data', text: reply };
@@ -78,6 +84,7 @@ export function programNet(host: Host, process = 'program'): ProgramNet {
     },
     unlisten: (port) => {
       if (!mine.delete(port)) return;
+      ports.delete(port);
       host.tcp.unlisten(port);
     },
   };

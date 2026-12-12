@@ -44,7 +44,7 @@ export function runWindowsProgram(host: Host, name: string, args: readonly strin
   if (!def || (ext !== undefined && ext.toLowerCase() !== extOf(def)) || w.kindOf(exeOf(def, called)) !== 'file') return null;
   let text = '';
   const files = userFiles(w.fs, w.cred, 'windows', home, w.cwd);
-  exitOf(def, { host, system: 'windows', argv: [name, ...args], user, cwd: files.cwd, files, net: programNet(host, def.name), out: (t) => { text += t; }, err: (t) => { text += t; } });
+  exitOf(def, { host, system: 'windows', argv: [name, ...args], user, cwd: files.cwd, files, net: programNet(host, def.name, 'windows'), out: (t) => { text += t; }, err: (t) => { text += t; } });
   const lines = text.split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
   return lines;
