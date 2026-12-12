@@ -183,11 +183,17 @@ export class SimPanel {
   }
 }
 
+const CLIP_SUMMARY = 40;
+const CLIP_FIELD = 200;
+/** A program's own data (0.108.0), cut to fit the panel. */
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text);
+
 function appSummary(p: AppPayload): string {
   switch (p.app) {
     case 'HTTP': return p.kind === 'request' ? `${p.method} ${p.path}` : `${p.status} ${p.reason}`;
     case 'SSH': return p.kind === 'auth' ? 'auth' : p.kind === 'output' ? t('sim.encIn') : t('sim.encOut');
     case 'SMB': return p.kind === 'smb-request' ? `${p.smb.req.op} \\${p.smb.share}` : p.smb.status;
+    case 'TCP': return clip(p.text.split('\n')[0] ?? '', CLIP_SUMMARY);
     default: return p.kind === 'reply' ? p.code : p.kind === 'request' && 'mail' in p ? 'MAIL/RCPT/DATA' : 'USER/PASS';
   }
 }
@@ -199,6 +205,7 @@ function appFields(p: AppPayload): [string, string | undefined][] {
     case 'SMB': return p.kind === 'smb-request'
       ? [['Command', p.smb.req.op], ['Tree', `\\${p.smb.share}`], ['User', p.smb.user || '(anonymous)'], ['NTLM', p.smb.hash ? '•'.repeat(8) : undefined]]
       : [['NT Status', p.smb.status], [t('pdu.size'), p.smb.data !== undefined ? `${p.smb.data.length} bytes` : undefined]];
+    case 'TCP': return [[t('pdu.content'), clip(p.text, CLIP_FIELD)], [t('pdu.size'), `${p.text.length} bytes`]];
     default:
       if (p.kind === 'reply') return [[t('pdu.reply'), `${p.code} ${p.text}`], [t('pdu.messages'), p.messages ? String(p.messages.length) : undefined]];
       if ('mail' in p) return [['HELO', p.helo], ['MAIL FROM', p.mail.from], ['RCPT TO', p.mail.to.join(', ')], ['Subject', p.mail.subject]];

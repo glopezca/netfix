@@ -5,16 +5,24 @@
 import type { CommandFn } from '../bash/types.ts';
 import type { Host } from '../devices/host.ts';
 import type { Vfs } from '../bash/vfs.ts';
-import { programsOn, runProgram, userFiles } from './programs.ts';
+import { isWait, programsOn, runProgram, userFiles } from './programs.ts';
+import { programNet } from './program-net.ts';
+import { stepsIn } from './live-steps.ts';
+import { waitFor } from '../net/live-wait.ts';
 
 export function extensionPrograms(host: Host): [string, CommandFn][] {
   return programsOn(host, 'linux').map((def): [string, CommandFn] => [def.name, function* (ctx) {
     const env = ctx.sh.env;
     const user = env.users().find((u) => u.uid === ctx.cred.uid);
     const files = userFiles(env.fs, ctx.cred, 'linux', user?.home ?? '/', ctx.cwd);
-    const call = { host, system: 'linux' as const, argv: ctx.argv, user: user?.name ?? String(ctx.cred.uid), cwd: ctx.cwd, files, out: (t: string) => ctx.out(t), err: (t: string) => ctx.err(t) };
+    const call = { host, system: 'linux' as const, argv: ctx.argv, user: user?.name ?? String(ctx.cred.uid), cwd: ctx.cwd, files, net: programNet(host, def.name, 'linux'), out: (t: string) => ctx.out(t), err: (t: string) => ctx.err(t) };
     // 0.106.0: a program that reads its input gets the terminal's lines (with its prompt) or the pipe's.
     return yield* runProgram(def, call, function* (input) {
+      // 0.108.0: a wait (a connection to its port) runs live in a terminal, else fast-forwarded.
+      if (isWait(input)) {
+        yield* stepsIn(host.hooks, waitFor(input.until, input.ms), ctx.sh.liveWaits, true);
+        return input.until() ? '' : null;
+      }
       const line = yield* ctx.readLine(input.prompt, input.secret);
       return line === null || (line.eof && line.text === '') ? null : line.text;
     });

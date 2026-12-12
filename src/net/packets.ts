@@ -246,6 +246,8 @@ export type AppPayload =
   | { readonly app: 'SSH'; readonly kind: 'sftp'; readonly session: string; readonly req: SftpOp }
   /** Ctrl+C / Ctrl+D typed in the remote terminal. */
   | { readonly app: 'SSH'; readonly kind: 'key'; readonly session: string; readonly key: 'int' | 'eof' }
+  /** 0.108.0: a program's own text over TCP (shells/program-net.ts): one message, and the reply the same way. */
+  | { readonly app: 'TCP'; readonly kind: 'data'; readonly text: string }
   /** Remote editor: save the buffer, or close the editor (the remote command continues). */
   | { readonly app: 'SSH'; readonly kind: 'edit'; readonly session: string; readonly action: 'save' | 'close'; readonly path?: string; readonly content?: string }
   /** Full-screen remote program (mc): a key (or only a redraw) and the terminal size. */

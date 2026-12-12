@@ -14,6 +14,7 @@ import type { UnitRow, UnitView } from './systemctl-status.ts';
 import { paintMessage, plain } from './systemd-colors.ts';
 import type { Paint } from './systemd-colors.ts';
 import type { LogPriority } from '../devices/server.ts';
+import { programPorts } from './program-net.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STATUS_LOG_LINES = 5;
@@ -318,15 +319,21 @@ export function ssOptions(argv: readonly string[]): SsOptions {
  * listed): without -l or -a only the header is left. The Netid column appears when more than one socket type is
  * shown; the process only with -p.
  */
+/** A pid for a program's socket (Netfix runs no processes): stable per port. */
+const PROGRAM_PID = 4000;
+
 export function ss(host: Host, o: SsOptions = { tcp: true, udp: true, listening: true, all: false, processes: true }): string[] {
   const types = o.tcp || o.udp ? { tcp: o.tcp, udp: o.udp } : { tcp: true, udp: true };
   const netid = types.tcp && types.udp;
   const header = `${netid ? 'Netid ' : ''}State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process`;
   const server = asServer(host);
-  if (!server || !(o.listening || o.all)) return [header];
+  if (!(o.listening || o.all)) return [header];
   const v4 = host.config.ip !== undefined ? '0.0.0.0' : '*';
+  // 0.108.0: what programs listen on (a PHP server), on any host.
+  const own = types.tcp ? programPorts(host).map((p) => `${netid ? 'tcp   ' : ''}LISTEN 0      5      ${`0.0.0.0:${p.port}`.padStart(18)}  ${'0.0.0.0:*'.padStart(15)}${o.processes ? `   users:(("${p.process}",pid=${PROGRAM_PID + p.port},fd=3))` : ''}`) : [];
+  if (!server) return [header, ...own];
   const ports = openPorts(server.services, { http: server.web.httpPorts(), admin: server.web.adminPorts() }).filter((p) => types[p.proto]);
-  return [header, ...ports.flatMap((p) => {
+  return [header, ...own, ...ports.flatMap((p) => {
     // Apache and the web GUI bind the IPv6 wildcard (dual stack): Ubuntu's ss shows them as *:port, *:*.
     const dual = p.unit.id === 'http';
     const locals = (p.proto === 'udp' ? boundAddresses(server, p.unit.id) : undefined) ?? [dual ? '*' : v4];

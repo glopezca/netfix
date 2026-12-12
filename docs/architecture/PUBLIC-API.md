@@ -203,6 +203,16 @@ Con `editor: true` (0.81.0) el programa es además el editor de Midnight Command
 (`argv[1]`, la ruta tal como la escribe el sistema) y mc sigue en sus paneles. Sin uno, mc usa nano y su visor.
 Con `aliases: ['otro']` (0.85.0) el programa tiene más nombres: `/usr/bin/otro` es un enlace simbólico a `<name>` y en
 Windows hay un `otro.exe` junto a `<name>.exe`; `argv[0]` es el nombre escrito y un alias tampoco puede pisar otro nombre.
+**Red y esperas de un programa (0.108.0).** `call.net` (`ProgramNet`) da al programa el TCP del equipo:
+`resolve(nombre)` (DNS e `/etc/hosts` del equipo), `connect(ip, puerto, ms)` (`null` o un `NetError`: `refused`,
+`unreachable`, `timeout`, `unresolved`), `send(ip, puerto, texto, ms)` (una conexión con un mensaje y su respuesta, el TCP
+de Netfix: `{ reply }` o `{ error }`) y `listen(puerto, manejador)`/`unlisten(puerto)`: el manejador recibe el texto y
+quién lo manda y devuelve la respuesta (o `null`); `ss -tlnp` lista el puerto con el nombre del programa. Las tramas
+llevan una carga `{ app: 'TCP', kind: 'data', text }` que el panel de simulación muestra. Además de `ProgramInput`, un
+programa generador puede ceder un `ProgramWait` (`{ until, ms }`): espera, con el reloj de la página, hasta que
+`until()` se cumpla (recibe `''`) o pasen `ms` (recibe `null`); en una terminal, Ctrl+C la corta. Desde 0.108.0 la
+dirección 127.0.0.1 (lo) llega al propio equipo. Tipos `ProgramNet`, `NetError`, `ProgramRun`, `ProgramInput`,
+`ProgramWait` en `netfix/topology`.
 Cuentas del sistema (0.107.0): una vez preparado el sistema de un equipo, sus usuarios son los de `/etc/passwd` y
 `/etc/group` tal como los deje root (o un programa que corre como root): `hostUsers`, `id`, `su`, `sudo` y el servidor
 SSH los conocen. `/etc/shadow` guarda la contraseña con `hashPassword(contraseña)` (forma de yescrypt, `$y$j9T$…`,
