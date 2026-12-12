@@ -20,7 +20,7 @@ import type { UnitCheck } from '../devices/unit-checks.ts';
 import { adoptEdits, familyOf, followModel, guardCheck, noteEdit } from './hand-edits.ts';
 import type { Family } from './hand-edits.ts';
 import type { DirMount } from '../bash/vfs.ts';
-import { seedRootfs, seedUsers } from '../bash/rootfs.ts';
+import { SSH_CLIENT_CONFIG, seedRootfs, seedUsers } from '../bash/rootfs.ts';
 import { COREUTILS } from '../bash/coreutils/index.ts';
 import { extensionPrograms, seedProgramAliases } from './linux-ext-programs.ts';
 import { editorProgram } from './programs.ts';
@@ -36,6 +36,7 @@ import { unitActive } from '../services/units.ts';
 import { seedWindowsDisk, windowsAccount } from './win-system.ts';
 import { consolePassword, linuxConsoleUser, windowsConsoleUser } from './console-account.ts';
 import { registerHostFs, registerHostFileReader } from '../devices/host-fs.ts';
+import { passwdUsers, shadowCheck } from './system-accounts.ts';
 import { seedKernel, sysctlFiles, applySysctlFile } from './kernel-files.ts';
 import type { FileRecord } from '../bash/vfs-persist.ts';
 
@@ -78,8 +79,16 @@ function stableUid(name: string): number {
   return FIRST_UID + 1 + h;
 }
 
-/** root, the console user (in the sudo group) and every SSH account of a server. */
+/** The host's users: 0.107.0, its /etc/passwd once its system exists (as root left it), else computedUsers. */
 export function hostUsers(host: Host): UserInfo[] {
+  const e = systems.get(host);
+  if (!e) return computedUsers(host);
+  refreshUsers(host, e);
+  return passwdUsers(e.fs) ?? computedUsers(host);
+}
+
+/** The accounts Netfix gives a host: root, its console user and, on a server, its SSH accounts. */
+function computedUsers(host: Host): UserInfo[] {
   const main = defaultLinuxUser(host);
   const user = (name: string, uid: number, groups: readonly number[]): UserInfo => ({ name, uid, gid: uid, home: `/home/${name}`, shell: '/bin/bash', groups: [uid, ...groups] });
   const list: UserInfo[] = [{ name: 'root', uid: 0, gid: 0, home: '/root', shell: '/bin/bash', groups: [0] }, user(main, FIRST_UID, [ADM, SUDO, USERS])];
@@ -196,10 +205,10 @@ function regenerate(host: Host, e: Entry, family: Family): void {
 }
 
 function refreshUsers(host: Host, e: Entry): void {
-  const users = hostUsers(host);
+  const users = computedUsers(host);
   const key = users.map((u) => u.name).join(',');
   if (key === e.usersKey) return;
-  seedUsers(e.fs, users);
+  seedUsers(e.fs, users, e.usersKey.split(','));
   e.usersKey = key;
 }
 
@@ -216,20 +225,6 @@ function setName(host: Host, kind: 'static' | 'transient' | 'pretty', value: str
   return r === 'invalid' ? `Invalid static hostname '${value}'` : null;
 }
 
-const SSH_CLIENT_CONFIG = `# This is the ssh client system-wide configuration file.  See ssh_config(5).
-
-Include /etc/ssh/ssh_config.d/*.conf
-
-Host *
-#   StrictHostKeyChecking ask
-#   IdentityFile ~/.ssh/id_rsa
-#   IdentityFile ~/.ssh/id_ecdsa
-#   IdentityFile ~/.ssh/id_ed25519
-    SendEnv LANG LC_* COLORTERM NO_COLOR
-    HashKnownHosts no
-    GSSAPIAuthentication yes
-`;
-
 /** OpenSSH client config on every host; sshd config and host keys on servers. */
 function seedSsh(fs: Vfs, host: Host): void {
   fs.seed('/etc/ssh', { kind: 'dir' }, 0o755);
@@ -245,7 +240,7 @@ function createSystem(host: Host): Entry {
   const fs = new Vfs(() => host.clock.now());
   // The core's programs win over an extension's with the same name (registerProgram refuses COREUTILS' names).
   const programs = new Map<string, CommandFn>([...extensionPrograms(host), ...COREUTILS, ...linuxPrograms(host)]);
-  const users = hostUsers(host);
+  const users = computedUsers(host);
   seedRootfs(fs, { hostname: host.name, users, programs: [...programs.keys()].filter((p) => p !== 'command-not-found') });
   seedProgramAliases(fs, host);
   // An ordinary file, as in Ubuntu: root edits it, it is saved with the topology and the resolver reads it first.
@@ -269,6 +264,7 @@ function createSystem(host: Host): Entry {
     wait: (ms) => { host.hooks.runUntil(() => false, ms); },
     ipAddress: () => (host.config.ip !== undefined ? formatIp(host.config.ip) : ''),
     password: (name) => asServer(host)?.services.ssh.users.find((a) => a.name === name)?.password ?? consolePassword(host, name),
+    checkPassword: (name, typed) => shadowCheck(fs, name, typed),
     hostnames: () => ({ static: host.name, transient: host.runtimeName(), pretty: host.prettyName }),
     setHostname: (kind, value) => setName(host, kind, value),
     // Only one laid out in /usr/bin (asked when the system was laid out): mc runs it as a command.

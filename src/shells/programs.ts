@@ -40,6 +40,13 @@ export interface HostFiles {
   kind(path: string): 'file' | 'dir' | null;
   /** The absolute path, in the system's form. */
   resolve(path: string): string;
+  /** 0.107.0: a folder (with its missing parents), as `mkdir -p`; throws what the system would say. */
+  mkdir(path: string): void;
+  /** 0.107.0: a file or link, or a folder with everything in it; throws what the system would say. */
+  remove(path: string): void;
+  /** 0.107.0: as chown and chmod with numbers: only root may give a file away. */
+  chown(path: string, uid: number, gid: number): void;
+  chmod(path: string, mode: number): void;
 }
 
 export interface ProgramCall {
@@ -178,5 +185,9 @@ export function userFiles(fs: Vfs, cred: Cred, system: ProgramSystem, home: stri
     },
     kind,
     resolve: (path) => show(abs(path)),
+    mkdir: (path) => { fs.mkdir(abs(path), cred, true); },
+    remove: (path) => { fs.remove(abs(path), cred, true, true); },
+    chown: (path, uid, gid) => { fs.chown(abs(path), uid, gid, cred); },
+    chmod: (path, mode) => { fs.chmod(abs(path), mode, cred); },
   };
 }

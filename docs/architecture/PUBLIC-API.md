@@ -203,6 +203,15 @@ Con `editor: true` (0.81.0) el programa es además el editor de Midnight Command
 (`argv[1]`, la ruta tal como la escribe el sistema) y mc sigue en sus paneles. Sin uno, mc usa nano y su visor.
 Con `aliases: ['otro']` (0.85.0) el programa tiene más nombres: `/usr/bin/otro` es un enlace simbólico a `<name>` y en
 Windows hay un `otro.exe` junto a `<name>.exe`; `argv[0]` es el nombre escrito y un alias tampoco puede pisar otro nombre.
+Cuentas del sistema (0.107.0): una vez preparado el sistema de un equipo, sus usuarios son los de `/etc/passwd` y
+`/etc/group` tal como los deje root (o un programa que corre como root): `hostUsers`, `id`, `su`, `sudo` y el servidor
+SSH los conocen. `/etc/shadow` guarda la contraseña con `hashPassword(contraseña)` (forma de yescrypt, `$y$j9T$…`,
+simulada); `su`, `sudo`, polkit y SSH la comprueban y, si la cuenta no tiene una así, siguen con la de antes (la de
+la consola o la de la cuenta SSH). Una línea bloqueada (`!…`) no deja entrar. Al volver a preparar los archivos (una
+cuenta SSH nueva) se conservan las cuentas y pertenencias a grupos añadidas a mano. `files` gana `mkdir` (con sus
+carpetas padre), `remove` (también carpetas con contenido), `chown` y `chmod` numéricos, con los permisos del
+usuario. `setConsoleAccount` vale también para servidores (su usuario de GNU/Linux en lugar de `admin`; Windows
+sigue con `Administrator`).
 Con `run` como función generadora (0.106.0, `ProgramRun`) el programa lee su entrada estándar línea a línea: cada
 `yield { prompt?, secret? }` espera una línea —del terminal, con ese indicador, como `read -p`, o de una tubería
 (`echo 5 | prog`, `prog < archivo`)— y la recibe sin su salto de línea, o `null` al final de la entrada (Ctrl+D, el

@@ -1,6 +1,7 @@
 /** bash/sh/dash, sudo and su: child shells, privilege changes and nested interactive sessions. */
 import type { CommandFn, Ctx, Gen, LineRead, UserInfo } from '../types.ts';
 import { readLineFrom } from '../io.ts';
+import { hasPassword, passwordMatches } from '../passwords.ts';
 import { BASH_VERSION } from '../version.ts';
 import { findInPath } from '../path.ts';
 import { DEFAULT_PATH } from '../startup.ts';
@@ -72,7 +73,6 @@ function* readPassword(ctx: Ctx, prompt: string, fromStdin: boolean): Gen<LineRe
 
 /** Asks for a password (up to three times). True when accepted. */
 function* authenticate(ctx: Ctx, account: string, prompt: string, sudoStyle: boolean, fromStdin = false): Gen<boolean> {
-  const expected = ctx.sh.env.password?.(account);
   if (!ctx.sh.controllingTty && !fromStdin) {
     ctx.err(sudoStyle ? 'sudo: a terminal is required to read the password; either use the -S option to read from standard input or configure an askpass helper\nsudo: a password is required\n' : 'su: must be run from a terminal\n');
     return false;
@@ -80,7 +80,7 @@ function* authenticate(ctx: Ctx, account: string, prompt: string, sudoStyle: boo
   for (let t = 0; t < MAX_TRIES; t++) {
     const line = yield* readPassword(ctx, prompt, fromStdin);
     if (line === null) { ctx.err('\n'); return false; }
-    if (expected !== undefined && line.text === expected) return true;
+    if (passwordMatches(ctx.sh.env, account, line.text)) return true;
     if (!sudoStyle) return false;
     ctx.err(t < MAX_TRIES - 1 ? 'Sorry, try again.\n' : `sudo: ${MAX_TRIES} incorrect password attempts\n`);
   }
@@ -104,7 +104,7 @@ function* sudo(ctx: Ctx): Gen<number> {
   const cache = sudoCache.get(sh.env) ?? new Map<string, number>();
   sudoCache.set(sh.env, cache);
   const now = sh.env.now();
-  const needsPassword = me.uid !== 0 && sh.env.password?.(me.name) !== undefined && (cache.get(me.name) ?? 0) < now;
+  const needsPassword = me.uid !== 0 && hasPassword(sh.env, me.name) && (cache.get(me.name) ?? 0) < now;
   if (needsPassword && !(yield* authenticate(ctx, me.name, `[sudo] password for ${me.name}: `, true, opts.has('S')))) return 1;
   cache.set(me.name, now + SUDO_CACHE_MS);
   if (opts.has('v')) return 0;

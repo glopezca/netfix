@@ -9,6 +9,7 @@ import type { ShellSession } from '../shells/base.ts';
 import { createShell } from '../shells/factory.ts';
 import { DEFAULT_SCREEN } from '../shells/base.ts';
 import { hostUsers } from '../shells/host-system.ts';
+import { shadowCheck } from '../shells/system-accounts.ts';
 import { hostFs } from '../devices/host-fs.ts';
 import { formatIp } from '../core/ip.ts';
 import { toBase64 } from '../core/sha256.ts';
@@ -135,8 +136,10 @@ export class SshService {
       this.server.log('ssh', reason);
       return false;
     }
-    // PermitRootLogin only matters when root is an SSH account (otherwise it is an invalid user).
-    if (this.server.services.ssh.users.some((u) => u.name === name) && rootRefused(this.settings, name, method)) {
+    // PermitRootLogin only matters when root can log in: an SSH account, or (0.107.0) a uid-0 account with its own
+    // password in /etc/shadow; otherwise it is an invalid user.
+    const account = this.server.services.ssh.users.some((u) => u.name === name) || (fs !== undefined && shadowCheck(fs, name, '') !== undefined);
+    if (account && rootRefused(this.settings, user?.uid === 0 ? 'root' : name, method)) {
       this.server.log('ssh', `ROOT LOGIN REFUSED FROM ${from}`);
       return false;
     }
@@ -155,8 +158,13 @@ export class SshService {
   private password(req: SshAuth, from: string): string | null {
     const account = this.server.services.ssh.users.find((u) => u.name === req.user);
     const emptyOk = this.settings.permitEmptyPasswords || req.password !== '';
-    if (this.settings.passwordAuth && account && account.password === req.password && emptyOk) return 'password';
-    this.server.log('ssh', `Failed password for ${account ? '' : 'invalid user '}${req.user} from ${from} ssh2`);
+    // 0.107.0: an account of the system's own (/etc/passwd, its hash in /etc/shadow) logs in too; its hash wins.
+    const fs = hostFs(this.server);
+    const system = fs ? shadowCheck(fs, req.user, req.password) : undefined;
+    const known = account !== undefined || system !== undefined;
+    const ok = system ?? (account !== undefined && account.password === req.password);
+    if (this.settings.passwordAuth && known && ok && emptyOk) return 'password';
+    this.server.log('ssh', `Failed password for ${known ? '' : 'invalid user '}${req.user} from ${from} ssh2`);
     return null;
   }
 

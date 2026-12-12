@@ -113,6 +113,11 @@ export interface HostEnv {
   ipAddress?(): string;
   /** Password of an account (SSH users); undefined = no password set (sudo does not ask). */
   password?(user: string): string | undefined;
+  /**
+   * 0.107.0: `typed` against the system's own record of the password (/etc/shadow); undefined when the system has
+   * none for the account (password above decides). See bash/passwords.ts.
+   */
+  checkPassword?(user: string, typed: string): boolean | undefined;
   /** Static, transient and pretty host names (hostnamectl). */
   hostnames?(): HostNames;
   /** Changes a host name; returns an error message or null. */
