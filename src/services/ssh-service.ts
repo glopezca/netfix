@@ -136,8 +136,10 @@ export class SshService {
       this.server.log('ssh', reason);
       return false;
     }
-    // PermitRootLogin only matters when root is an SSH account (otherwise it is an invalid user).
-    if (this.server.services.ssh.users.some((u) => u.name === name) && rootRefused(this.settings, name, method)) {
+    // PermitRootLogin only matters when root can log in: an SSH account, or (0.107.0) a uid-0 account with its own
+    // password in /etc/shadow; otherwise it is an invalid user.
+    const account = this.server.services.ssh.users.some((u) => u.name === name) || (fs !== undefined && shadowCheck(fs, name, '') !== undefined);
+    if (account && rootRefused(this.settings, user?.uid === 0 ? 'root' : name, method)) {
       this.server.log('ssh', `ROOT LOGIN REFUSED FROM ${from}`);
       return false;
     }

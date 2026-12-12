@@ -150,21 +150,25 @@ function adoptHome(fs: Vfs, u: UserInfo): void {
  * 0.107.0: what root (or a program as root: useradd, usermod) added to /etc/passwd and /etc/group beyond `users`:
  * their lines, the other groups, and the names they added to a group, kept when the files are laid out again.
  */
-function handAccounts(fs: Vfs, users: readonly UserInfo[]): { passwd: string[]; members(group: string): string[]; groups(seeded: ReadonlySet<string>): string[] } {
+function handAccounts(fs: Vfs, users: readonly UserInfo[], previous: readonly string[]): { passwd: string[]; members(group: string): string[]; groups(seeded: ReadonlySet<string>): string[] } {
   const lines = (path: string): string[] => (fs.exists(path) ? fs.readFile(path).split('\n').filter((l) => l !== '') : []);
-  const named = new Set([...users.map((u) => u.name), 'www-data', 'nobody']);
+  // Accounts the last layout gave (a console user renamed, an SSH account removed) go with it; so does a line whose uid
+  // a given account now has.
+  const named = new Set([...users.map((u) => u.name), ...previous, 'www-data', 'nobody']);
+  const uids = new Set(users.map((u) => String(u.uid)));
   const oldGroups = lines('/etc/group').map((l) => l.split(':'));
   return {
-    passwd: lines('/etc/passwd').filter((l) => !named.has(l.split(':')[0] ?? '')),
+    passwd: lines('/etc/passwd').filter((l) => !named.has(l.split(':')[0] ?? '') && !uids.has(l.split(':')[2] ?? '')),
     members: (group) => (oldGroups.find((g) => g[0] === group)?.[3] ?? '').split(',').filter((m) => m !== '' && !named.has(m)),
     groups: (seeded) => oldGroups.filter((g) => !seeded.has(g[0] ?? '')).map((g) => g.join(':')),
   };
 }
 
-export function seedUsers(fs: Vfs, users: readonly UserInfo[]): void {
+/** `previous`: the names of the accounts the last layout gave (they are not kept as root's own). */
+export function seedUsers(fs: Vfs, users: readonly UserInfo[], previous: readonly string[] = []): void {
   const groups = new Map<number, string>([[0, 'root'], [4, 'adm'], [27, 'sudo'], [33, 'www-data'], [42, 'shadow'], [100, 'users'], [65534, 'nogroup']]);
   for (const u of users) if (!groups.has(u.gid)) groups.set(u.gid, u.name);
-  const hand = handAccounts(fs, users);
+  const hand = handAccounts(fs, users, previous);
   const members = (gid: number, name: string): string => [...users.filter((u) => u.uid !== 0 && u.groups.includes(gid) && u.gid !== gid).map((u) => u.name), ...hand.members(name)].join(',');
   fs.seed('/etc/passwd', { kind: 'file', content: [...users.map((u) => `${u.name}:x:${u.uid}:${u.gid}:${u.uid === 0 ? 'root' : u.name}:${u.home}:${u.shell}`), 'www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin', 'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin', ...hand.passwd].join('\n') + '\n' });
   fs.seed('/etc/group', { kind: 'file', content: [...[...groups].sort((a, b) => a[0] - b[0]).map(([gid, name]) => `${name}:x:${gid}:${members(gid, name)}`), ...hand.groups(new Set(groups.values()))].join('\n') + '\n' });
@@ -190,3 +194,18 @@ export function seedRootfs(fs: Vfs, o: RootfsOptions): void {
   fs.seed('/usr/bin/dash', { kind: 'file', content: `${BINARY_MARK}bash\n` }, 0o755);
   fs.mkdir('/usr/bin', ROOT, true);
 }
+
+/** /etc/ssh/ssh_config of every host. */
+export const SSH_CLIENT_CONFIG = `# This is the ssh client system-wide configuration file.  See ssh_config(5).
+
+Include /etc/ssh/ssh_config.d/*.conf
+
+Host *
+#   StrictHostKeyChecking ask
+#   IdentityFile ~/.ssh/id_rsa
+#   IdentityFile ~/.ssh/id_ecdsa
+#   IdentityFile ~/.ssh/id_ed25519
+    SendEnv LANG LC_* COLORTERM NO_COLOR
+    HashKnownHosts no
+    GSSAPIAuthentication yes
+`;

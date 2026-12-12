@@ -63,7 +63,9 @@ export function passwdUsers(fs: Vfs): UserInfo[] | null {
   const passwd = read(fs, '/etc/passwd');
   if (passwd === null) return null;
   const group = read(fs, '/etc/group') ?? '';
-  if (cached?.passwd === passwd && cached.group === group) return cached.users;
+  // Copies: the cache is shared by every host whose files read the same.
+  const copy = (list: UserInfo[]): UserInfo[] => list.map((u) => ({ ...u, groups: [...u.groups] }));
+  if (cached?.passwd === passwd && cached.group === group) return copy(cached.users);
   const members = group.split('\n').map((l) => l.split(':')).filter((p) => p.length >= 4);
   const users: UserInfo[] = [];
   for (const line of passwd.split('\n')) {
@@ -76,5 +78,5 @@ export function passwdUsers(fs: Vfs): UserInfo[] | null {
     users.push({ name, uid, gid, home, shell: shell || '/bin/sh', groups: [gid, ...extra] });
   }
   cached = { passwd, group, users };
-  return users;
+  return copy(users);
 }

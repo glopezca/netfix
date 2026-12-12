@@ -111,3 +111,18 @@ test('a program\'s files: mkdir, chown, chmod and remove as root; refused as a u
   root.remove('/home/eva');
   assert.equal(root.kind('/home/eva'), null);
 });
+
+test('review: root with its own password still obeys PermitRootLogin; a removed SSH account goes on the next layout', () => {
+  const { t, srv, pc } = lab();
+  const { fs } = hostSystem(srv);
+  fs.writeFile('/etc/shadow', fs.readFile('/etc/shadow').replace(/^root:[^:]*:/m, `root:${hashPassword('Root.1')}:`));
+  t.settle();
+  const sh = createShell(pc, 'linux');
+  sh.run('ssh root@10.0.0.2');
+  sh.run('yes');
+  assert.doesNotMatch(sh.run('Root.1').join('\n'), /Welcome to Ubuntu/, 'prohibit-password by default');
+  srv.setServices({ ...srv.services, ssh: { enabled: true, users: [{ name: 'admin', password: 'cisco' }, { name: 'bea', password: 'b' }] } });
+  assert.ok(hostUsers(srv).some((u) => u.name === 'bea'));
+  srv.setServices({ ...srv.services, ssh: { enabled: true, users: [{ name: 'admin', password: 'cisco' }] } });
+  assert.ok(!hostUsers(srv).some((u) => u.name === 'bea'), 'not kept as a hand-added account');
+});

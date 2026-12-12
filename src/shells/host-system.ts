@@ -20,7 +20,7 @@ import type { UnitCheck } from '../devices/unit-checks.ts';
 import { adoptEdits, familyOf, followModel, guardCheck, noteEdit } from './hand-edits.ts';
 import type { Family } from './hand-edits.ts';
 import type { DirMount } from '../bash/vfs.ts';
-import { seedRootfs, seedUsers } from '../bash/rootfs.ts';
+import { SSH_CLIENT_CONFIG, seedRootfs, seedUsers } from '../bash/rootfs.ts';
 import { COREUTILS } from '../bash/coreutils/index.ts';
 import { extensionPrograms, seedProgramAliases } from './linux-ext-programs.ts';
 import { editorProgram } from './programs.ts';
@@ -79,14 +79,12 @@ function stableUid(name: string): number {
   return FIRST_UID + 1 + h;
 }
 
-/** root, the console user (in the sudo group) and every SSH account of a server. */
-/**
- * The host's users: 0.107.0, its /etc/passwd once its system is laid out (accounts root or a program added, changed or
- * removed there), else the ones Netfix gives it (computedUsers).
- */
+/** The host's users: 0.107.0, its /etc/passwd once its system exists (as root left it), else computedUsers. */
 export function hostUsers(host: Host): UserInfo[] {
   const e = systems.get(host);
-  return (e && passwdUsers(e.fs)) ?? computedUsers(host);
+  if (!e) return computedUsers(host);
+  refreshUsers(host, e);
+  return passwdUsers(e.fs) ?? computedUsers(host);
 }
 
 /** The accounts Netfix gives a host: root, its console user and, on a server, its SSH accounts. */
@@ -210,7 +208,7 @@ function refreshUsers(host: Host, e: Entry): void {
   const users = computedUsers(host);
   const key = users.map((u) => u.name).join(',');
   if (key === e.usersKey) return;
-  seedUsers(e.fs, users);
+  seedUsers(e.fs, users, e.usersKey.split(','));
   e.usersKey = key;
 }
 
@@ -226,20 +224,6 @@ function setName(host: Host, kind: 'static' | 'transient' | 'pretty', value: str
   if (r === 'locked') return t('host.locked');
   return r === 'invalid' ? `Invalid static hostname '${value}'` : null;
 }
-
-const SSH_CLIENT_CONFIG = `# This is the ssh client system-wide configuration file.  See ssh_config(5).
-
-Include /etc/ssh/ssh_config.d/*.conf
-
-Host *
-#   StrictHostKeyChecking ask
-#   IdentityFile ~/.ssh/id_rsa
-#   IdentityFile ~/.ssh/id_ecdsa
-#   IdentityFile ~/.ssh/id_ed25519
-    SendEnv LANG LC_* COLORTERM NO_COLOR
-    HashKnownHosts no
-    GSSAPIAuthentication yes
-`;
 
 /** OpenSSH client config on every host; sshd config and host keys on servers. */
 function seedSsh(fs: Vfs, host: Host): void {
