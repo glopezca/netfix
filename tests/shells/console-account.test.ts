@@ -34,12 +34,13 @@ test('a PC\'s console account: its user on both systems, sudo asks its password,
   assert.match(cmd.prompt(), /^C:\\Users\\developer>/);
 });
 
-test('without one, alumno and user as before (no password: sudo does not ask); servers cannot have one', () => {
+test('without one, alumno and user as before (no password: sudo does not ask); 0.107.0: a server takes one for GNU/Linux', () => {
   const { p } = pc('linux');
   const bash = createShell(p, 'linux');
   assert.deepEqual(bash.run('whoami; sudo -v; echo $?'), ['alumno', '0']);
   const srv = new Topology().add('server', 0, 0).device as Server;
-  assert.throws(() => setConsoleAccount(srv, { user: 'developer' }), /PCs only/);
+  setConsoleAccount(srv, { user: 'tecnico', password: 'S3rver!' });
+  assert.deepEqual(createShell(srv, 'linux').run('whoami'), ['tecnico']);
 });
 
 test('names and passwords both systems take; saved with the network, and a bad one in a file is dropped', () => {

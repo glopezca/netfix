@@ -1,6 +1,7 @@
 /** hostnamectl (systemd-hostnamed) and `hostname`: show and change the static, transient and pretty names. */
 import type { CommandFn, Ctx, Gen, HostNames } from '../types.ts';
 import { readLineFrom } from '../io.ts';
+import { hasPassword, passwordMatches } from '../passwords.ts';
 import { MAX_HOSTNAME, hostnameCleanup, validSystemName } from '../../core/hostname.ts';
 
 const SUDO_GROUP = 27;
@@ -31,10 +32,9 @@ function* authorize(ctx: Ctx): Gen<boolean> {
   const me = ctx.sh.env.users().find((u) => u.uid === ctx.cred.uid);
   if (!me?.groups.includes(SUDO_GROUP) || !ctx.sh.controllingTty) return false;
   ctx.out(`==== AUTHENTICATING FOR ${ACTION} ====\nAuthentication is required to set the statically configured local hostname, as well as the pretty hostname.\nAuthenticating as: ${me.name}\n`);
-  const expected = ctx.sh.env.password?.(me.name);
-  if (expected !== undefined) {
+  if (hasPassword(ctx.sh.env, me.name)) {
     const line = yield* readLineFrom({ kind: 'tty' }, 'Password: ', true);
-    if (line?.text !== expected) {
+    if (line === null || !passwordMatches(ctx.sh.env, me.name, line.text)) {
       ctx.out('==== AUTHENTICATION FAILED ====\n');
       return false;
     }

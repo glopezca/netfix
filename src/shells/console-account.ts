@@ -2,7 +2,8 @@
  * A PC's console account (0.103.0): its user in place of alumno (GNU/Linux) and user (Windows), and an optional
  * password that sudo and su ask for. For a host page that gives its own PC (Codefix's standalone IDE): set it on a new
  * PC before its system is first used, since the user's home and C:\Users folder are laid out then. Saved with the
- * topology (net/topology-host.ts). Servers keep admin and Administrator.
+ * topology (net/topology-host.ts). 0.107.0: a server may have one too, for GNU/Linux (in place of admin); its Windows
+ * keeps Administrator.
  */
 import type { Host } from '../devices/host.ts';
 import { runsServices } from '../devices/kinds.ts';
@@ -22,18 +23,17 @@ export function consoleAccountError(a: ConsoleAccount): string | null {
   return null;
 }
 
-/** Gives a PC its console account (undefined: alumno and user again). Throws on an invalid one or on a server. */
+/** Gives a host its console account (undefined: the default again). Throws on an invalid one. */
 export function setConsoleAccount(host: Host, account: ConsoleAccount | undefined): void {
   if (account === undefined) { host.console = undefined; return; }
-  if (runsServices(host.kind)) throw new Error('console account: PCs only');
   const error = consoleAccountError(account);
   if (error) throw new Error(`console account: ${error}`);
   host.console = account.password === undefined ? { user: account.user } : { user: account.user, password: account.password };
 }
 
-/** The console user of GNU/Linux: admin on servers, the PC's account or alumno. */
+/** The console user of GNU/Linux: the host's account, else admin on servers and alumno on PCs. */
 export function linuxConsoleUser(host: Host): string {
-  return runsServices(host.kind) ? 'admin' : host.console?.user ?? 'alumno';
+  return host.console?.user ?? (runsServices(host.kind) ? 'admin' : 'alumno');
 }
 
 /** The console user of Windows: Administrator on servers, the PC's account or user. */

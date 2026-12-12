@@ -9,6 +9,7 @@ import type { ShellSession } from '../shells/base.ts';
 import { createShell } from '../shells/factory.ts';
 import { DEFAULT_SCREEN } from '../shells/base.ts';
 import { hostUsers } from '../shells/host-system.ts';
+import { shadowCheck } from '../shells/system-accounts.ts';
 import { hostFs } from '../devices/host-fs.ts';
 import { formatIp } from '../core/ip.ts';
 import { toBase64 } from '../core/sha256.ts';
@@ -155,8 +156,13 @@ export class SshService {
   private password(req: SshAuth, from: string): string | null {
     const account = this.server.services.ssh.users.find((u) => u.name === req.user);
     const emptyOk = this.settings.permitEmptyPasswords || req.password !== '';
-    if (this.settings.passwordAuth && account && account.password === req.password && emptyOk) return 'password';
-    this.server.log('ssh', `Failed password for ${account ? '' : 'invalid user '}${req.user} from ${from} ssh2`);
+    // 0.107.0: an account of the system's own (/etc/passwd, its hash in /etc/shadow) logs in too; its hash wins.
+    const fs = hostFs(this.server);
+    const system = fs ? shadowCheck(fs, req.user, req.password) : undefined;
+    const known = account !== undefined || system !== undefined;
+    const ok = system ?? (account !== undefined && account.password === req.password);
+    if (this.settings.passwordAuth && known && ok && emptyOk) return 'password';
+    this.server.log('ssh', `Failed password for ${known ? '' : 'invalid user '}${req.user} from ${from} ssh2`);
     return null;
   }
 

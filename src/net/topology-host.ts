@@ -53,11 +53,11 @@ export function restoreHost(device: Host, pc: PcRecord, server: ServerRecord | u
   restorePkgUnits(device, pc.units);
   // The host name is not read back: it always comes from the device name (net/device-names.ts).
   if (typeof pc.prettyHostname === 'string') device.prettyName = pc.prettyHostname.slice(0, MAX_PRETTY);
-  // 0.103.0: a PC's console account, checked as when it was given (an invalid one is dropped: alumno and user).
+  // 0.103.0: a host's console account (0.107.0: servers too), checked as when it was given (an invalid one is dropped).
   const account = pc.console;
   if (account && typeof account.user === 'string' && (account.password === undefined || typeof account.password === 'string')) {
     const a = { user: account.user, ...(account.password === undefined ? {} : { password: account.password as string }) };
-    if (!runsServices(device.kind) && consoleAccountError(a) === null) setConsoleAccount(device, a);
+    if (consoleAccountError(a) === null) setConsoleAccount(device, a);
   }
   if (pc.files !== undefined) restoreFiles(device, validFileRecords(pc.files));
   if (pc.mode === 'dhcp') device.config = { mode: 'dhcp' };
