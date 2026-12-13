@@ -381,6 +381,7 @@ export class Interp {
     child.args = [...args];
     child.bashpid = child.pid;
     child.controllingTty = this.controllingTty;
+    child.liveWaits = this.liveWaits; // 0.109.0: a script run from a terminal waits as the terminal does (nc -l)
     return child;
   }
 
