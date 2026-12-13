@@ -1,5 +1,5 @@
 /**
- * Port checking for firewall labs: nc (netcat-openbsd, `-z` mode) and an nmap subset (connect scan,
+ * Port checking for firewall labs: nc (netcat-openbsd, `-z` mode; its data modes in nc-data.ts) and an nmap subset (connect scan,
  * ping sweep). Probes run in parallel on the simulated network, so a filtered port costs one timeout.
  */
 import type { CommandFn, Ctx, Gen } from '../bash/types.ts';
@@ -8,6 +8,7 @@ import { stepsIn } from './live-steps.ts';
 import type { Host } from '../devices/host.ts';
 import type { ProbeResult } from '../net/tcp.ts';
 import { resolveHostSteps } from './net-tools.ts';
+import { ncListen, ncSend } from './nc-data.ts';
 import { formatIp, parseIp } from '../core/ip.ts';
 
 const SERVICES: Readonly<Record<number, string>> = {
@@ -60,11 +61,16 @@ export function nc(host: Host): CommandFn {
     const args = ctx.argv.slice(1);
     const flags = args.filter((a) => a.startsWith('-')).join('');
     const wIdx = args.indexOf('-w');
+    const qIdx = args.indexOf('-q');
     const timeout = wIdx >= 0 ? Math.max(1, Number(args[wIdx + 1]) || 1) * 1000 : 5000;
-    const rest = args.filter((a, i) => !a.startsWith('-') && i !== wIdx + 1);
+    const rest = args.filter((a, i) => !a.startsWith('-') && !(wIdx >= 0 && i === wIdx + 1) && !(qIdx >= 0 && i === qIdx + 1));
     const [target, ...portSpecs] = rest;
+    if (flags.includes('l') || (!flags.includes('z') && portSpecs.length === 1)) {
+      // 0.109.0: the data modes (nc-data.ts); -q and -N (close after the input) are what Netfix's TCP does anyway
+      const o = { listen: flags.includes('l'), keep: flags.includes('k'), timeoutMs: wIdx >= 0 ? timeout : null, operands: rest };
+      return o.listen ? yield* ncListen(host, ctx, o) : yield* ncSend(host, ctx, o);
+    }
     if (!target || !portSpecs.length) { ctx.err('usage: nc [-46CDdFhklNnrStUuvZz] [-I length] [-i interval] [-M ttl]\n\t  [-m minttl] [-O length] [-P proxy_username] [-p source_port]\n\t  [-q seconds] [-s sourceaddr] [-T keyword] [-V rtable] [-W recvlimit]\n\t  [-w timeout] [-X proxy_protocol] [-x proxy_address[:port]]\n\t  [destination] [port]\n'); return 1; }
-    if (!flags.includes('z')) { ctx.err('nc: solo está disponible el modo de comprobación de puertos (-z) en Netfix\n'); return 1; }
     const r = yield* stepsIn(host.hooks, resolveHostSteps(host, target, 'linux'), ctx.sh.liveWaits);
     if (r.kind === 'error') { ctx.err(`nc: getaddrinfo for host "${target}" port ${portSpecs[0]}: Name or service not known\n`); return 1; }
     const ports = portSpecs.flatMap((p) => parsePorts(p) ?? []);
