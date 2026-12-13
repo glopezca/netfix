@@ -60,3 +60,16 @@ test('nc -lk keeps listening until Ctrl+C; -w ends a wait with nobody; a bash lo
   assert.deepEqual(client.run('echo b | nc 10.0.0.1 6003'), ['respuesta 2']);
   assert.deepEqual(await loop.later?.(), ['llega: b', 'fin']);
 });
+
+test('a script run with bash waits live as its terminal: a server loop of nc -l', async () => {
+  const [a, b] = lab();
+  const server = createShell(a, 'linux');
+  server.liveWaits = true;
+  server.run('printf \'%s\\n\' \'while true; do nc -l 6004 <<< "ok" > r.txt; echo "llega: $(cat r.txt)"; done\' > srv.sh');
+  assert.deepEqual(server.run('bash srv.sh'), []);
+  assert.deepEqual(createShell(b, 'linux').run('echo uno | nc 10.0.0.1 6004'), ['ok']);
+  assert.deepEqual(await server.later?.(), ['llega: uno']);
+  assert.deepEqual(createShell(b, 'linux').run('echo dos | nc 10.0.0.1 6004'), ['ok']);
+  assert.deepEqual(await server.later?.(), ['llega: dos']);
+  server.interrupt?.();
+});
