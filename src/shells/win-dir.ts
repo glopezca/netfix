@@ -1,4 +1,5 @@
 /** dir of the Windows terminal, in cmd.exe's format, over the Linux file system. */
+import { wallMs } from '../core/clock.ts';
 import { MAX_TOTAL } from '../bash/vfs.ts';
 import { toWindowsPath } from './win-path.ts';
 import { inDir } from './win-fsctx.ts';
@@ -12,7 +13,7 @@ export const thousands = (n: number): string => n.toLocaleString('en-US');
 
 /** 10/15/2026  02:55 PM (the date column of dir). */
 export function dirDate(ms: number): string {
-  const d = new Date(ms);
+  const d = new Date(wallMs(ms));
   const h = d.getUTCHours();
   return `${twoDigits(d.getUTCMonth() + 1)}/${twoDigits(d.getUTCDate())}/${d.getUTCFullYear()}  ${twoDigits(h % 12 || 12)}:${twoDigits(d.getUTCMinutes())} ${h < 12 ? 'AM' : 'PM'}`;
 }

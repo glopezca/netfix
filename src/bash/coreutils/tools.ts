@@ -195,7 +195,7 @@ function* diff(ctx: Ctx): Gen<number> {
   if (ops.every((o) => o === '=')) { if (p.opts.has('s')) ctx.out(`Files ${p.operands[0]} and ${p.operands[1]} are identical\n`); return 0; }
   if (p.opts.has('q')) { ctx.out(`Files ${p.operands[0]} and ${p.operands[1]} differ\n`); return 1; }
   if (p.opts.has('u')) {
-    const stamp = (f: string): string => strftime('%Y-%m-%d %H:%M:%S.000000000 +0000', ctx.sh.env.fs.stat(ctx.resolve(f), ctx.cred).mtime);
+    const stamp = (f: string): string => strftime('%Y-%m-%d %H:%M:%S.000000000 %z', ctx.sh.env.fs.stat(ctx.resolve(f), ctx.cred).mtime);
     ctx.out(`--- ${p.operands[0]}\t${stamp(p.operands[0] ?? '')}\n+++ ${p.operands[1]}\t${stamp(p.operands[1] ?? '')}\n${unified(ops, a, b)}`);
     return 1;
   }

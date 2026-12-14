@@ -58,7 +58,7 @@ export const UTIL_DOCS: Readonly<Record<string, UtilDoc>> = {
   printf: { group: 'texto', synopsis: 'printf FORMAT [ARG]...', summary: 'Formatted output (%s %d %5.2f %x %o %c %b %q %(fmt)T).' },
   echo: { group: 'texto', synopsis: 'echo [-neE] [ARG]...', summary: 'Writes its arguments (the builtin takes precedence).' },
   yes: { group: 'texto', synopsis: 'yes [TEXT]', summary: 'Repeats TEXT (or y); use it with head.' },
-  date: { group: 'sistema', synopsis: 'date [-uRI] [-d DATE] [+FORMAT]', summary: 'Simulated date and time (+%F %T %s %A %B %j %Z…; -d "2 days ago", @epoch).' },
+  date: { group: 'sistema', synopsis: 'date [-uRI] [-d DATE] [+FORMAT]', summary: 'Simulated date and time in the browser\'s time zone, summer time included (-u: UTC; +%F %T %s %A %B %j %Z %z…; -d "2 days ago", @epoch).' },
   id: { group: 'sistema', synopsis: 'id [-unGg] [USER]', summary: 'UID, GID and groups.' },
   whoami: { group: 'sistema', synopsis: 'whoami', summary: 'Effective user.' },
   groups: { group: 'sistema', synopsis: 'groups [USER]', summary: 'The user’s groups.' },

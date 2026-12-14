@@ -2,6 +2,7 @@
  * One Midnight Commander panel: directory listing, cursor, marked files and its drawing. As in mc, each panel has its
  * own sort order, filter and listing format (Full or Brief), and can show Info or a Quick view instead of the list.
  */
+import { wallMs } from '../core/clock.ts';
 import type { Span } from './buffer.ts';
 import { fit } from './buffer.ts';
 import type { McEntry, McFs } from './mc-fs.ts';
@@ -24,7 +25,7 @@ const SORT_MARK: Readonly<Record<SortKey, string>> = { unsorted: 'u', name: 'n',
 export type PanelMode = 'list' | 'info' | 'quick' | 'tree';
 
 export function mcTime(ms: number): string {
-  const d = new Date(ms);
+  const d = new Date(wallMs(ms));
   const p2 = (n: number): string => String(n).padStart(2, '0');
   return `${MONTHS[d.getUTCMonth()]} ${String(d.getUTCDate()).padStart(2)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
 }

@@ -70,3 +70,42 @@ export function parseClockSet(time: string, day: string, month: string, year: st
 }
 
 export const MONTH_NAMES = MONTHS;
+
+/**
+ * The devices' time zone (PCs and servers, as their owner's computer): the browser's own unless set (tests, marking).
+ * Routers and switches keep UTC, as IOS does until `clock timezone`.
+ */
+let deviceZone: string | undefined;
+export function setDeviceTimeZone(zone: string | undefined): void {
+  deviceZone = zone;
+}
+export const deviceTimeZone = (): string => deviceZone ?? new Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+
+const zonePart = (ms: number, locale: string, timeZoneName: 'longOffset' | 'short'): string =>
+  new Intl.DateTimeFormat(locale, { timeZone: deviceTimeZone(), timeZoneName }).formatToParts(ms).find((p) => p.type === 'timeZoneName')?.value ?? '';
+
+/** The zone's offset from UTC at that instant, in minutes (summer time included: +60 in CET, +120 in CEST). */
+export function zoneOffsetMin(ms: number): number {
+  const m = /GMT([+-])(\d{2}):?(\d{2})?/.exec(zonePart(ms, 'en-US', 'longOffset'));
+  return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : 0;
+}
+
+/** The instant shifted so that its UTC fields read as the device's wall clock: `new Date(wallMs(ms)).getUTCHours()`. */
+export const wallMs = (ms: number): number => ms + zoneOffsetMin(ms) * 60_000;
+
+/** "+0100" as `date +%z` prints it. */
+export function zoneOffsetText(ms: number): string {
+  const o = zoneOffsetMin(ms);
+  const a = Math.abs(o);
+  return `${o < 0 ? '-' : '+'}${pad2(Math.floor(a / 60))}${pad2(a % 60)}`;
+}
+
+/** The zone's abbreviation as tzdata names it (CET, CEST, EST, UTC); "+03" where it has none, as Linux prints. */
+export function zoneAbbr(ms: number): string {
+  for (const locale of ['en-US', 'en-GB', 'en-AU', 'en-IN', 'en-NZ']) {
+    const name = zonePart(ms, locale, 'short');
+    if (name && !/^GMT[+-]/.test(name)) return name === 'GMT' && zoneOffsetMin(ms) === 0 && deviceTimeZone().startsWith('Etc') ? 'UTC' : name;
+  }
+  const t = zoneOffsetText(ms);
+  return t.endsWith('00') ? t.slice(0, 3) : t;
+}

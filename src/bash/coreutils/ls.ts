@@ -1,4 +1,5 @@
 /** ls (GNU coreutils 9.4 behaviour: columns on a terminal, one per line otherwise, -l, colors). */
+import { wallMs } from '../../core/clock.ts';
 import type { Ctx, Gen } from '../types.ts';
 import type { FsNode, StatInfo, Vfs } from '../vfs.ts';
 import { normalize } from '../vfs.ts';
@@ -35,7 +36,7 @@ export function humanSize(n: number): string {
 }
 
 export function lsDate(ms: number, now: number): string {
-  const d = new Date(ms);
+  const d = new Date(wallMs(ms));
   const day = String(d.getUTCDate()).padStart(2, ' ');
   const old = Math.abs(now - ms) > HALF_YEAR_MS;
   const tail = old ? ` ${d.getUTCFullYear()}` : `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;

@@ -13,7 +13,7 @@ function userName(ctx: Ctx, uid: number): string {
 }
 
 function statFormat(ctx: Ctx, fmt: string, name: string, st: StatInfo): string {
-  const time = strftime('%Y-%m-%d %H:%M:%S.000000000 +0000', st.mtime);
+  const time = strftime('%Y-%m-%d %H:%M:%S.000000000 %z', st.mtime);
   return fmt.replace(/%([a-zA-Z%])/g, (m, c: string) => ({
     n: name, s: String(st.size), a: (st.mode & 0o7777).toString(8), A: modeString(st), U: userName(ctx, st.uid), u: String(st.uid), G: userName(ctx, st.gid), g: String(st.gid),
     F: KIND[st.kind] ?? 'file', y: time, Y: String(Math.floor(st.mtime / 1000)), h: st.kind === 'dir' ? '2' : '1', i: String(1000 + name.length), b: String(Math.ceil(st.size / 512)), '%': '%',
@@ -31,7 +31,7 @@ function stat(ctx: Ctx): number {
       const fmt = p.opts.get('c') ?? p.opts.get('printf');
       if (typeof fmt === 'string') { ctx.out(`${statFormat(ctx, fmt.replace(/\\n/g, '\n').replace(/\\t/g, '\t'), f, st)}${p.opts.has('c') ? '\n' : ''}`); continue; }
       const node = st.kind === 'link' ? ctx.sh.env.fs.lookup(ctx.resolve(f), ctx.cred, false) : undefined;
-      const time = strftime('%Y-%m-%d %H:%M:%S.000000000 +0000', st.mtime);
+      const time = strftime('%Y-%m-%d %H:%M:%S.000000000 %z', st.mtime);
       ctx.out([
         `  File: ${f}${node?.kind === 'link' ? ` -> ${node.target}` : ''}`,
         `  Size: ${String(st.size).padEnd(10)}\tBlocks: ${String(Math.ceil(st.size / 4096) * 8).padEnd(10)} IO Block: 4096   ${KIND[st.kind] ?? 'file'}`,

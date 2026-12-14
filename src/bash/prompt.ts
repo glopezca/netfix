@@ -1,4 +1,5 @@
 /** PS1/PS2/PS4 backslash escapes (before parameter expansion). */
+import { wallMs, zoneAbbr, zoneOffsetText } from '../core/clock.ts';
 
 export interface PromptInfo {
   readonly user: string;
@@ -19,16 +20,17 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const pad = (n: number, w = 2): string => String(n).padStart(w, '0');
 
 /** Subset of strftime used by \D{…} and the date command. */
-export function strftime(fmt: string, ms: number): string {
-  const d = new Date(ms);
+/** The device's wall clock (its zone, summer time included); `utc`: as `date -u`. */
+export function strftime(fmt: string, ms: number, utc = false): string {
+  const d = new Date(utc ? ms : wallMs(ms));
   const h12 = d.getUTCHours() % 12 || 12;
   const map: Readonly<Record<string, string>> = {
     a: DAYS[d.getUTCDay()] ?? '', A: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()] ?? '',
     b: MONTHS[d.getUTCMonth()] ?? '', h: MONTHS[d.getUTCMonth()] ?? '', B: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getUTCMonth()] ?? '',
     d: pad(d.getUTCDate()), e: String(d.getUTCDate()).padStart(2, ' '), m: pad(d.getUTCMonth() + 1), Y: String(d.getUTCFullYear()), y: pad(d.getUTCFullYear() % 100),
     H: pad(d.getUTCHours()), I: pad(h12), M: pad(d.getUTCMinutes()), S: pad(d.getUTCSeconds()), p: d.getUTCHours() < 12 ? 'AM' : 'PM',
-    j: pad(Math.floor((ms - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000) + 1, 3), s: String(Math.floor(ms / 1000)), N: pad((ms % 1000) * 1_000_000, 9),
-    u: String(d.getUTCDay() || 7), w: String(d.getUTCDay()), Z: 'UTC', z: '+0000', n: '\n', t: '\t', '%': '%',
+    j: pad(Math.floor((d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 1)) / 86_400_000) + 1, 3), s: String(Math.floor(ms / 1000)), N: pad((ms % 1000) * 1_000_000, 9),
+    u: String(d.getUTCDay() || 7), w: String(d.getUTCDay()), Z: utc ? 'UTC' : zoneAbbr(ms), z: utc ? '+0000' : zoneOffsetText(ms), n: '\n', t: '\t', '%': '%',
   };
   return fmt.replace(/%([a-zA-Z%])/g, (m, c: string) => {
     if (c === 'F') return `${map.Y}-${map.m}-${map.d}`;

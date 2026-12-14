@@ -1,4 +1,5 @@
 /** Ubuntu 26.04 root file system skeleton (directories, /etc, /dev, /proc, /usr/bin and home directories). */
+import { deviceTimeZone } from '../core/clock.ts';
 import { SOURCES_LIST, UBUNTU_SOURCES } from './apt-sources.ts';
 import type { Vfs } from './vfs.ts';
 import { ROOT } from './vfs.ts';
@@ -118,7 +119,7 @@ function seedEtc(fs: Vfs, o: RootfsOptions): void {
   fs.seed('/etc/issue', { kind: 'file', content: 'Ubuntu 26.04 LTS \\n \\l\n\n' });
   fs.seed('/etc/apt/sources.list', { kind: 'file', content: SOURCES_LIST });
   fs.seed('/etc/apt/sources.list.d/ubuntu.sources', { kind: 'file', content: UBUNTU_SOURCES });
-  fs.seed('/etc/timezone', { kind: 'file', content: 'Etc/UTC\n' });
+  fs.seed('/etc/timezone', { kind: 'file', content: `${deviceTimeZone()}\n` });
   fs.seed('/etc/services', { kind: 'file', content: `${SERVICES}\n` });
   fs.seed('/etc/bash.bashrc', { kind: 'file', content: BASH_BASHRC });
   fs.seed('/etc/profile', { kind: 'file', content: '# /etc/profile: system-wide .profile file for the Bourne shell.\nif [ "${PS1-}" ]; then\n  if [ "${BASH-}" ] && [ "$BASH" != "/bin/sh" ]; then\n    if [ -f /etc/bash.bashrc ]; then\n      . /etc/bash.bashrc\n    fi\n  fi\nfi\n' });
