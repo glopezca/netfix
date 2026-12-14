@@ -3,6 +3,7 @@
  * `netplan apply|try|generate|get` turn them into the running configuration of the NICs, which the GUI shows.
  * The text written by the user is kept while it still describes the running configuration.
  */
+import { wallMs } from '../core/clock.ts';
 import type { Ctx, Gen } from '../bash/types.ts';
 import type { Host } from '../devices/host.ts';
 import { parseYaml, isYamlError } from '../core/yaml-lite.ts';
@@ -61,7 +62,7 @@ function load(ctx: Ctx, host: Host): { wanted: Wanted; warnings: string[]; doc: 
   }
   const r = interpretNetplan(doc, nicNames(host));
   if ('error' in r) { ctx.err(`${NETPLAN_FILE}:1:1: ${r.error}\n`); return null; }
-  for (const w of r.warnings) ctx.err(`\n** (generate:1481): WARNING **: ${new Date(ctx.sh.env.now()).toISOString().slice(11, 23)}: ${w}\n`);
+  for (const w of r.warnings) ctx.err(`\n** (generate:1481): WARNING **: ${new Date(wallMs(ctx.sh.env.now())).toISOString().slice(11, 23)}: ${w}\n`);
   return { ...r, doc };
 }
 
