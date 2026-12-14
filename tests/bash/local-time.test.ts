@@ -5,7 +5,9 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { setDeviceTimeZone, wallMs, zoneAbbr, zoneOffsetText } from '../../src/core/clock.ts';
-import { strftime } from '../../src/bash/prompt.ts';
+import { promptEscapes, strftime } from '../../src/bash/prompt.ts';
+import { LINUX_TIMESTAMP_PS1, windowsTimestampPrompt } from '../../src/shells/prompt-clock.ts';
+import { absoluteTime } from '../../src/shells/systemctl-status.ts';
 import { makeEnv, runScript } from './harness.ts';
 
 const WINTER = Date.UTC(2026, 0, 15, 17, 30, 0);
@@ -47,4 +49,13 @@ test('date on a PC prints its local time and zone; -u and -R as GNU date', () =>
   const env = makeEnv();
   const out = runScript('date -d @1784136600; date -u -d @1784136600; date -R -d @1784136600', { env }).out.split('\n');
   assert.deepEqual(out.slice(0, 3), ['Wed Jul 15 19:30:00 CEST 2026', 'Wed Jul 15 17:30:00 UTC 2026', 'Wed, 15 Jul 2026 19:30:00 +0200']);
+});
+
+test('the date and time stamped prompt, in bash and PowerShell, and systemctl, in the local zone', () => {
+  setDeviceTimeZone('Europe/Madrid');
+  const info = { user: 'ana', host: 'pc0', cwd: '/home/ana', home: '/home/ana', uid: 1000, now: SUMMER, historyNumber: 1, commandNumber: 1, jobs: 0, version: '5.3', release: '5.3.0' };
+  assert.equal(promptEscapes(LINUX_TIMESTAMP_PS1, info).replace(/\x1b\[[0-9;]*m/g, ''), 'Wed Jul 15 19:30 ana@pc0:~$ ');
+  assert.equal(promptEscapes('\\t \\T \\@ \\A', { ...info, now: WINTER }), '18:30:00 06:30:00 06:30 PM 18:30');
+  assert.equal(windowsTimestampPrompt(WINTER, 'ana', 'PC0', 'C:\\Users\\ana', false).replace(/\x1b\[[0-9;]*m/g, ''), 'Thu Jan 15 18:30:00 ana@pc0 C:\\Users\\ana$ ');
+  assert.equal(absoluteTime(SUMMER), 'Wed 2026-07-15 19:30:00 CEST');
 });

@@ -3,6 +3,7 @@
  * load it (kea-check.ts) and writes the log of that check to stdout and the failure to stderr; -v and -V say the
  * version. The server itself runs as the kea-dhcp4-server unit (systemctl), not in the foreground.
  */
+import { wallMs } from '../core/clock.ts';
 import type { CommandFn, Ctx } from '../bash/types.ts';
 import type { Host } from '../devices/host.ts';
 import type { Server } from '../devices/server.ts';
@@ -47,7 +48,7 @@ function usage(ctx: Ctx, message?: string): number {
 
 /** 2026-11-04 10:15:02.137 INFO  [kea-dhcp4.dhcpsrv/2318.140245170644864] MESSAGE */
 function logLine(ms: number, l: KeaLog): string {
-  const stamp = new Date(ms).toISOString().slice(0, 23).replace('T', ' ');
+  const stamp = new Date(wallMs(ms)).toISOString().slice(0, 23).replace('T', ' ');
   return `${stamp} ${l.level.padEnd(5)} [kea-dhcp4.${l.logger}/${PID_TID}] ${l.message}\n`;
 }
 

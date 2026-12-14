@@ -2,6 +2,7 @@
  * Port checking for firewall labs: nc (netcat-openbsd, `-z` mode; its data modes in nc-data.ts) and an nmap subset (connect scan,
  * ping sweep). Probes run in parallel on the simulated network, so a filtered port costs one timeout.
  */
+import { wallMs, zoneAbbr } from '../core/clock.ts';
 import type { CommandFn, Ctx, Gen } from '../bash/types.ts';
 import { waitFor, type Steps } from '../net/live-wait.ts';
 import { stepsIn } from './live-steps.ts';
@@ -147,7 +148,7 @@ function portTable(name: string, ports: readonly number[], results: readonly Pro
 }
 
 function stamp(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+  return new Date(wallMs(ms)).toISOString().slice(0, 16).replace('T', ' ');
 }
 
 export function nmap(host: Host): CommandFn {
@@ -163,7 +164,7 @@ export function nmap(host: Host): CommandFn {
     const list = yield* live(targets(host, spec));
     if (typeof list === 'string') { ctx.err(`${list}\nWARNING: No targets were specified, so 0 hosts scanned.\n`); return 1; }
     const started = host.clock.now();
-    const out = [`Starting ${NMAP_VERSION} ( https://nmap.org ) at ${stamp(started)} UTC`];
+    const out = [`Starting ${NMAP_VERSION} ( https://nmap.org ) at ${stamp(started)} ${zoneAbbr(started)}`];
     const up = args.includes('-Pn') ? list.map(() => true) : yield* live(hostsUp(host, list));
     const pingOnly = args.includes('-sn') || args.includes('-sP');
     for (const [i, t] of list.entries()) {

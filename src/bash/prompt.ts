@@ -53,7 +53,6 @@ export function promptEscapes(ps: string, info: PromptInfo): string {
   return ps.replace(/\\(D\{[^}]*\}|[0-7]{3}|.)/g, (_m, c: string) => {
     if (c.startsWith('D{')) return strftime(c.slice(2, -1) || '%X', info.now);
     if (/^[0-7]{3}$/.test(c)) return String.fromCharCode(parseInt(c, 8));
-    const d = new Date(info.now);
     switch (c) {
       case 'a': return '\x07';
       case 'd': return strftime('%a %b %d', info.now);
@@ -65,10 +64,10 @@ export function promptEscapes(ps: string, info: PromptInfo): string {
       case 'n': return '\n';
       case 'r': return '\r';
       case 's': return 'bash';
-      case 't': return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-      case 'T': return `${pad(d.getUTCHours() % 12 || 12)}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-      case '@': return `${pad(d.getUTCHours() % 12 || 12)}:${pad(d.getUTCMinutes())} ${d.getUTCHours() < 12 ? 'AM' : 'PM'}`;
-      case 'A': return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+      case 't': return strftime('%H:%M:%S', info.now);
+      case 'T': return strftime('%I:%M:%S', info.now);
+      case '@': return strftime('%I:%M %p', info.now);
+      case 'A': return strftime('%H:%M', info.now);
       case 'u': return info.user;
       case 'v': return info.version;
       case 'V': return info.release;

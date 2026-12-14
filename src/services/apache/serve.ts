@@ -1,4 +1,5 @@
 /** Answers a request from an Apache configuration: virtual host, Redirect, Alias, DocumentRoot, index, autoindex and errors. */
+import { wallMs } from '../../core/clock.ts';
 import type { HttpRequest, HttpResponse } from '../../web/http.ts';
 import { pathOnly, respond, forMethod } from '../../web/http.ts';
 import { h, page } from '../../web/html.ts';
@@ -97,7 +98,7 @@ function errorPage(cfg: ApacheConfig, v: VHost, status: number, banner: string, 
 }
 
 function autoindex(url: string, entries: readonly WebEntry[], sig: string): string {
-  const stamp = (ms: number): string => new Date(ms).toISOString().slice(0, 16).replace('T', ' ');
+  const stamp = (ms: number): string => new Date(wallMs(ms)).toISOString().slice(0, 16).replace('T', ' ');
   const rows = [...entries].filter((e) => !e.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name)).map((e) =>
     h('tr', {}, h('td', {}, h('a', { href: `${encodeURIComponent(e.name)}${e.dir ? '/' : ''}` }, `${e.name}${e.dir ? '/' : ''}`)), h('td', {}, stamp(e.mtime)), h('td', {}, e.dir ? '-' : String(e.size))));
   const parent = url === '/' ? null : h('tr', {}, h('td', {}, h('a', { href: '../' }, 'Parent Directory')), h('td', {}, ''), h('td', {}, '-'));

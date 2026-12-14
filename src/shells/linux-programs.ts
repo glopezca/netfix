@@ -1,4 +1,5 @@
 /** The Netfix programs of an Ubuntu host: network clients, systemd tools, ssh and command-not-found. */
+import { wallMs } from '../core/clock.ts';
 import { sftp } from './sftp-cmd.ts';
 import { resolvectl } from './resolvectl.ts';
 import { getent } from './getent.ts';
@@ -130,7 +131,7 @@ function wget(host: Host): CommandFn {
     const url = args.find((a, i) => !a.startsWith('-') && !takesValue(args[i - 1]));
     if (!url) { ctx.err("wget: missing URL\nUsage: wget [OPTION]... [URL]...\n\nTry `wget --help' for more options.\n"); return 1; }
     const say = (t: string): void => { if (!quiet) ctx.err(t); };
-    const stamp = new Date(host.clock.now()).toISOString().slice(0, 19).replace('T', ' ');
+    const stamp = new Date(wallMs(host.clock.now())).toISOString().slice(0, 19).replace('T', ' ');
     say(`--${stamp}--  ${url}\n`);
     const r = yield* stepsIn(host.hooks, httpSteps(host, url, { method: 'GET', client: 'linux' }), ctx.sh.liveWaits);
     if (r.kind === 'error') { say(r.code === 6 ? `wget: unable to resolve host address ‘${url.replace(/^\w+:\/\//, '').split(/[/:]/)[0]}’\n` : `${r.message}.\n`); return 4; }

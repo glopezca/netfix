@@ -2,6 +2,7 @@
  * What systemctl prints of a unit (systemd 257, Ubuntu): `status` (●, ○ or × and the Active line, with the failed
  * process after a start that failed) and the unit tables of `list-units` and `--failed`.
  */
+import { strftime } from '../bash/prompt.ts';
 import type { UnitStart } from '../services/units.ts';
 import { plain } from './systemd-colors.ts';
 import type { Paint } from './systemd-colors.ts';
@@ -23,7 +24,6 @@ export interface UnitView {
   readonly now: number;
 }
 
-const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 /** The kernel keeps 15 characters of a process name (TASK_COMM_LEN): systemd-resolved is «systemd-resolve». */
 const COMM_LEN = 15;
 const SEC = 1000;
@@ -34,10 +34,9 @@ const WEEK = 7 * DAY;
 const MONTH = 2_629_800 * SEC;
 const YEAR = 31_557_600 * SEC;
 
-/** "Fri 2026-11-06 10:00:00 UTC" (systemd's format_timestamp, the simulation's clock being UTC). */
+/** "Fri 2026-11-06 11:00:00 CET" (systemd's format_timestamp, in the machine's zone). */
 export function absoluteTime(ms: number): string {
-  const iso = new Date(ms).toISOString();
-  return `${DAYS[new Date(ms).getUTCDay()]} ${iso.slice(0, 10)} ${iso.slice(11, 19)} UTC`;
+  return strftime('%a %Y-%m-%d %H:%M:%S %Z', ms);
 }
 
 const per = (d: number, unit: number): number => Math.floor(d / unit);
