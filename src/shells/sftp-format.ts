@@ -1,4 +1,5 @@
 /** Output of OpenSSH's sftp/scp: `ls -l` lines, `ls` columns, the progress meter and error texts. */
+import { wallMs } from '../core/clock.ts';
 import type { SftpEntry, SftpResult } from '../net/packets.ts';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -13,7 +14,7 @@ function modeString(e: SftpEntry): string {
 }
 
 function when(mtime: number, now: number): string {
-  const d = new Date(mtime);
+  const d = new Date(wallMs(mtime));
   const p = (n: number): string => String(n).padStart(2, '0');
   const day = `${MONTHS[d.getUTCMonth()]} ${p(d.getUTCDate())}`;
   return Math.abs(now - mtime) < SIX_MONTHS_MS ? `${day} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}` : `${day}  ${d.getUTCFullYear()}`;

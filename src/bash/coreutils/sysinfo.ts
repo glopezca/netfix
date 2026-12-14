@@ -36,8 +36,8 @@ function date(ctx: Ctx): number {
   const ms = parseDate(typeof spec === 'string' ? spec : '', ctx.sh.env.now());
   if (ms === null) { ctx.err(`date: invalid date '${String(spec)}'\n`); return 1; }
   const fmtArg = p.operands.find((o) => o.startsWith('+'));
-  const fmt = fmtArg ? fmtArg.slice(1) : p.opts.has('R') ? '%a, %d %b %Y %H:%M:%S +0000' : p.opts.has('I') ? '%Y-%m-%d' : '%a %b %e %H:%M:%S %Z %Y';
-  ctx.out(`${strftime(fmt, ms)}\n`);
+  const fmt = fmtArg ? fmtArg.slice(1) : p.opts.has('R') ? '%a, %d %b %Y %H:%M:%S %z' : p.opts.has('I') ? '%Y-%m-%d' : '%a %b %e %H:%M:%S %Z %Y';
+  ctx.out(`${strftime(fmt, ms, p.opts.has('u'))}\n`);
   return 0;
 }
 

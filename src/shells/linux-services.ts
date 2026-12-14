@@ -1,4 +1,5 @@
 /** systemctl, journalctl and ss for the Linux shell. */
+import { wallMs } from '../core/clock.ts';
 import { dnsListenAddresses, listenChoices } from '../services/listen.ts';
 import { runsServices } from '../devices/kinds.ts';
 import type { Host } from '../devices/host.ts';
@@ -25,7 +26,7 @@ function asServer(host: Host): Server | undefined {
 }
 
 function stamp(ms: number): string {
-  const d = new Date(ms);
+  const d = new Date(wallMs(ms));
   const p = (n: number): string => String(n).padStart(2, '0');
   return `${MONTHS[d.getUTCMonth()]} ${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
 }
