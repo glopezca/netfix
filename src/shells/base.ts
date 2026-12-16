@@ -51,6 +51,11 @@ export interface ShellSession {
   later?(): Promise<string[]> | null;
   /** Set by an interactive terminal that calls later() (0.92.0); other callers (checks, ssh, scripts) stay synchronous. */
   liveWaits?: boolean;
+  /** 0.113.0: a command is running (no prompt): it reads its input or waits live. */
+  running?(): boolean;
+  /** 0.113.0: pauses (true) or resumes the command running: its waits go on only when resumed, as the lines typed meanwhile. */
+  setPaused?(on: boolean): void;
+  paused?(): boolean;
 }
 
 export const DEFAULT_SCREEN = { width: 80, height: 24 } as const;
@@ -200,6 +205,15 @@ export abstract class BaseShell implements ShellSession {
 
   protected localInterrupt(): string[] {
     return [];
+  }
+
+  running(): boolean {
+    return this.busy || (this.isLocal() && this.localRunning());
+  }
+
+  /** A command of the local shell in progress (a program reading its input, a live wait). */
+  protected localRunning(): boolean {
+    return false;
   }
 
   protected localEof(): string[] {

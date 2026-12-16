@@ -181,7 +181,7 @@ clases y simulación se comparten entre subrutas. Quitar o cambiar uno es incomp
 |---|---|
 | `netfix/topology` | `deviceKindDef`, `macFromSeed`, `formatIp`, `formatMask`, `parseIp`, `parseMask`, `DETACHED`, `macPlus`, `CloudPort`, `defaultPort`, `portFromJson`, `portToJson`, `validatePort`, `Host`, `createShell`, `defaultUser`, `defaultLinuxUser`, `hostSystem`, `hostUsers`, `windowsAccount`, `registerProgram`, `hostFiles`, `registerLab`, `missionById` (0.99.0); `choosePcSystem`, `hasSystem` (0.100.0: el sistema de un PC y sus terminales, MultiOS = `'both'`); tipos `Example`, `ExtensionLab`, `Mission`, `MissionItem`, `LabGroupId`, `Server`, `Pc`, `Switch` (0.99.0), `PcSystem` (0.100.0), `NetDevice`, `Frame`, `IpPacket`, `SimClock`, `DeviceHooks`, `CloudPortSettings`, `HostOs`, `Cred`, `Vfs`, `ProgramDef`, `ProgramCall`, `ProgramDoc`, `ProgramSystem`, `HostFiles`, `FileEntry` |
 | `netfix/classroom` | `checkKind` (y los ya citados `registerCheckKind`, `checkFields`, `runOnHost`) |
-| `netfix/ui` | `registerDeviceUi`, `deviceUi`, `registerDeviceAction`, `el`, `uiRoot`, `button`, `field`, `input`, `message`, `onCommit`, `livePanel`, `forwardsSection`, `Terminal`, `checkMount`, `getLocale`, `onLocaleChange`, `setLocale` (0.86.0: un `netfix.code` del anfitrión en su idioma), `setStoryNames`, `setMissionChapters`, `shownDocGroups(missions?)`, `searchDocs`, `docBlock`, `docGroupIcon` (0.87.0: la documentación en la ayuda del anfitrión; los bloques y los iconos, con docs.css dentro de un `.netfix-root`); tipos `DeviceUi`, `DeviceWindowContext`, `Tab`, `Locale`, `DeviceAction`, `StoryNames`, `DocGroup`, `DocPage`, `DocBlock`, `SearchHit` |
+| `netfix/ui` | `registerDeviceUi`, `deviceUi`, `registerDeviceAction`, `registerDeviceActivity` (0.113.0), `el`, `uiRoot`, `button`, `field`, `input`, `message`, `onCommit`, `livePanel`, `forwardsSection`, `Terminal`, `checkMount`, `getLocale`, `onLocaleChange`, `setLocale` (0.86.0: un `netfix.code` del anfitrión en su idioma), `setStoryNames`, `setMissionChapters`, `shownDocGroups(missions?)`, `searchDocs`, `docBlock`, `docGroupIcon` (0.87.0: la documentación en la ayuda del anfitrión; los bloques y los iconos, con docs.css dentro de un `.netfix-root`); tipos `DeviceUi`, `DeviceWindowContext`, `Tab`, `Locale`, `DeviceAction`, `DeviceActivity`, `DeviceActivitySource`, `StoryNames`, `DocGroup`, `DocPage`, `DocBlock`, `SearchHit` |
 
 **Laboratorios de una extensión (0.99.0).** `registerLab({ example, group, mission?, messages })` añade un laboratorio
 tras los de Netfix, al final del capítulo `group` del menú Laboratorios, con su misión guiada si la tiene (misma `id`; sus
@@ -237,6 +237,13 @@ desplazando), la tecla Menú o Mayús+F10 sobre un equipo con el foco, y una pul
 abría el equipo; el doble toque sigue abriéndolo). Lista «Abrir», las entradas de las extensiones para ese equipo y
 «Eliminar» si el laboratorio se puede editar. `registerDeviceAction({ id, label: { es, en }, applies, run })` añade una
 entrada; `applies(placed)` decide en qué equipos sale y `run(placed)` recibe el equipo (con `hostFiles` sus archivos).
+
+**Programas en marcha (0.113.0).** `registerDeviceActivity((device) => 'running' | 'paused' | null)` dice qué ejecuta
+un equipo: el lienzo lo pinta sobre su icono (en la pantalla de un PC, en las bandejas de arriba de un servidor), un ▶
+que se apaga, vuelve, se ilumina en blanco y vuelve, despacio, o un ⏸ quieto; se pregunta en cada redibujado (cada
+tic en tiempo real). Una sesión de terminal dice si tiene una orden en marcha (`running()`: lee su entrada o espera en
+vivo) y la pausa (`setPaused(true)`: sus esperas siguen solo al reanudar, como las líneas escritas mientras tanto;
+Ctrl+C la termina igualmente); `Terminal.setPaused(on)` la pausa o reanuda y sigue lo que imprima después (un botón Pausa), y `Terminal.interrupt()` es Ctrl+C como si se pulsara (un botón Detener).
 
 **Reparto de las misiones (0.74.0).** Los textos de las misiones nombran un centro (`{school}`, de serie «IES Aula») y a
 su docente (`{teacher}`, de serie el de cada misión). `setStoryNames({ school, teacher })` pone los de la aplicación

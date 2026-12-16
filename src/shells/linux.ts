@@ -26,6 +26,8 @@ export class LinuxShell extends BaseShell {
   protected readonly osName = 'Linux';
   private readonly remoteSession: boolean;
   private session: BashSession;
+  /** 0.113.0: paused — what resumes the command's waits, and the lines typed meanwhile. */
+  private pause: { readonly resumed: Promise<void>; readonly resume: () => void; readonly lines: string[] } | null = null;
   /** The PS1 that the timestamp prompt replaced (undefined: PS1 was unset), to give it back when unticked. */
   private plainPs1: { readonly value: string | undefined } | undefined;
   exitCode = 0;
@@ -90,6 +92,7 @@ export class LinuxShell extends BaseShell {
   }
 
   protected override runLocalLine(line: string): string[] {
+    if (this.pause && this.localRunning()) { this.pause.lines.push(line); return []; }
     hostSystem(this.host);
     this.session.sh.liveWaits = this.liveWaits;
     return this.after(this.session.input(line));
@@ -100,7 +103,10 @@ export class LinuxShell extends BaseShell {
     const out = textLines(text);
     const pending = this.session.pending();
     if (pending?.kind === 'ssh') out.push(...this.startSsh(pending.args, pending.cwd));
-    if (pending?.kind === 'wait') this.waitFor(pending.until.then(() => (this.session.pending() === pending ? this.after(this.session.resume('')) : [])));
+    if (pending?.kind === 'wait') {
+      const resumed = (): Promise<void> | undefined => this.pause?.resumed; // paused: the wait ends when resumed
+      this.waitFor(pending.until.then(resumed).then(() => (this.session.pending() === pending ? this.after(this.session.resume('')) : [])));
+    }
     if (this.session.closed) {
       this.exitCode = this.session.exitCode;
       if (this.remoteSession) this.closed = true;
@@ -114,7 +120,32 @@ export class LinuxShell extends BaseShell {
   }
 
   protected override localInterrupt(): string[] {
+    this.setPaused(false, false); // Ctrl+C ends it paused too; what was typed meanwhile goes with it
     return this.after(this.session.interrupt());
+  }
+
+  protected override localRunning(): boolean {
+    return this.session.running();
+  }
+
+  paused(): boolean {
+    return this.pause !== null;
+  }
+
+  /** Only a command running is paused; resumed, the lines typed meanwhile run as if typed then (`replay` false: dropped). */
+  setPaused(on: boolean, replay = true): void {
+    if (on === (this.pause !== null)) return;
+    if (on) {
+      if (!this.localRunning()) return; // the session's own command: a wait it does not gate (ping, ssh) is never paused
+      let resume = (): void => undefined;
+      const resumed = new Promise<void>((r) => { resume = r; });
+      this.pause = { resumed, resume, lines: [] };
+      return;
+    }
+    const { resume, lines } = this.pause ?? { resume: () => undefined, lines: [] };
+    this.pause = null;
+    resume();
+    if (replay && lines.length) this.waitFor(Promise.resolve(lines.flatMap((l) => this.runLocalLine(l))));
   }
 
   protected override localEof(): string[] {

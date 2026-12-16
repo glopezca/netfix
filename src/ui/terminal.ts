@@ -53,6 +53,8 @@ export interface ConsoleBackend {
   applyPrompt?(): void;
   /** A command waiting live for a reply (0.92.0): its output when the wait ends; null: none. */
   later?(): Promise<string[]> | null;
+  /** 0.113.0: pauses or resumes the command running (ShellSession.setPaused). */
+  setPaused?(on: boolean): void;
 }
 
 const MAX_LINES = 3000;
@@ -229,6 +231,17 @@ export class Terminal {
   private followLater(): void {
     const next = this.backend.later?.();
     if (next) void next.then((l) => this.after(l), () => this.after([]));
+  }
+
+  /** 0.113.0: pauses or resumes the command running (a host page's Pause); resumed, what it prints next follows. */
+  setPaused(on: boolean): void {
+    this.backend.setPaused?.(on);
+    if (!on) this.followLater();
+  }
+
+  /** 0.113.0: Ctrl+C as if pressed (a host page's Stop button): ^C, the command's end and the prompt. */
+  interrupt(): void {
+    if (!this.full) this.ctrlKey('c');
   }
 
   /** A line run as if typed and Enter pressed (a host page's Run button); ignored while a full-screen program is open. */

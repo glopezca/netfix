@@ -96,6 +96,12 @@ export class BashSession {
     return this.waiting && this.waiting.kind !== 'line' ? this.waiting : null;
   }
 
+  /** 0.113.0: a command in progress: it reads a line of its input or waits live (not the prompt). */
+  running(): boolean {
+    if (this.child) return this.child.running();
+    return this.waiting?.kind === 'line' || this.waiting?.kind === 'wait';
+  }
+
   editRequest(): EditSpec | null {
     const p = this.pending();
     return p?.kind === 'edit' ? p.spec : null;
