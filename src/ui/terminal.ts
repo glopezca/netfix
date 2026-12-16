@@ -231,6 +231,11 @@ export class Terminal {
     if (next) void next.then((l) => this.after(l), () => this.after([]));
   }
 
+  /** 0.113.0: Ctrl+C as if pressed (a host page's Stop button): ^C, the command's end and the prompt. */
+  interrupt(): void {
+    if (!this.full) this.ctrlKey('c');
+  }
+
   /** A line run as if typed and Enter pressed (a host page's Run button); ignored while a full-screen program is open. */
   type(line: string): void {
     if (this.full) return;

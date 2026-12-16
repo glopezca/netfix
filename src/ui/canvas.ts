@@ -21,6 +21,7 @@ import type { EditHistory } from '../net/edit-history.ts';
 import type { ShapeKind } from '../net/annotations.ts';
 import { t } from '../i18n/t.ts';
 import { CAPTION_LINE, deviceCaption } from './device-caption.ts';
+import { deviceActivity, type DeviceActivity } from './device-activity.ts';
 import type { MessageKey } from '../i18n/catalog.ts';
 
 /** `system`: a PC's system chosen from its pile in the palette (no question after placing it). */
@@ -38,6 +39,9 @@ export const WORLD_W = 2400;
 export const WORLD_H = 1600;
 const DOUBLE_TAP_MS = 350;
 
+/** Where the ▶/⏸ goes from the device's centre: a PC's screen, a server's upper rails (ui/icons.ts). */
+const ACTIVITY_AT: Readonly<Partial<Record<DeviceKind, readonly [number, number]>>> = { pc: [0, -7.5], server: [-2, -7.5] };
+
 const HINTS: Readonly<Record<Tool['kind'], MessageKey>> = { select: 'canvas.hint.select', cable: 'canvas.hint.cable', delete: 'canvas.hint.delete', place: 'canvas.hint.place', draw: 'canvas.hint.draw' };
 
 export class Canvas {
@@ -46,6 +50,9 @@ export class Canvas {
   readonly packetLayer: SVGGElement;
   private readonly linkLayer: SVGGElement;
   private readonly deviceLayer: SVGGElement;
+  /** 0.113.0: ▶ or ⏸ over a device running a program; kept across redraws, so the ▶ twinkles on. */
+  private readonly activityLayer: SVGGElement;
+  private readonly activity = new Map<string, { readonly state: DeviceActivity; readonly g: SVGGElement }>();
   private readonly menu: HTMLElement;
   private readonly deviceMenu: DeviceMenu;
   private topo: Topology;
@@ -73,8 +80,9 @@ export class Canvas {
     this.linkLayer = svg('g', { class: 'links' });
     this.deviceLayer = svg('g', { class: 'devices' });
     this.packetLayer = svg('g', { class: 'packets' });
+    this.activityLayer = svg('g', { class: 'activity', 'aria-hidden': 'true' });
     this.svgEl = svg('svg', { class: 'world', width: WORLD_W, height: WORLD_H, viewBox: `0 0 ${WORLD_W} ${WORLD_H}`, role: 'application', 'aria-label': t('canvas.label') },
-      svg('rect', { class: 'world-bg', x: 0, y: 0, width: WORLD_W, height: WORLD_H }), this.linkLayer, this.deviceLayer, this.packetLayer);
+      svg('rect', { class: 'world-bg', x: 0, y: 0, width: WORLD_W, height: WORLD_H }), this.linkLayer, this.deviceLayer, this.activityLayer, this.packetLayer);
     this.menu = el('div', { class: 'port-menu', role: 'menu', hidden: true });
     this.root = el('div', { class: 'workspace', tabindex: '0' }, this.svgEl, this.menu);
     this.draw = new DrawLayer({
@@ -182,6 +190,29 @@ export class Canvas {
       this.deviceLayer.appendChild(g);
       if (id === focused) g.focus({ preventScroll: true });
     }
+    this.renderActivity();
+  }
+
+  /** Each device's ▶/⏸ where its program shows: a PC's screen, a server's upper rails. */
+  private renderActivity(): void {
+    for (const [id, p] of this.topo.placed) {
+      const state = deviceActivity(p.device);
+      const had = this.activity.get(id);
+      if (had && had.state !== state) { had.g.remove(); this.activity.delete(id); }
+      if (!state) continue;
+      const mark = this.activity.get(id)?.g ?? this.addActivity(id, state);
+      const [dx, dy] = ACTIVITY_AT[p.device.kind] ?? [0, -6];
+      mark.setAttribute('transform', `translate(${p.x + dx} ${p.y + dy})`);
+    }
+    for (const [id, a] of this.activity) if (!this.topo.get(id)) { a.g.remove(); this.activity.delete(id); }
+  }
+
+  private addActivity(id: string, state: DeviceActivity): SVGGElement {
+    const g = svg('g', { class: `activity-mark activity-${state}`, 'data-activity': id },
+      ...(state === 'running' ? [svg('path', { d: 'M-4 -5.5 L5.5 0 L-4 5.5 Z' })] : [svg('rect', { x: -4.5, y: -5, width: 3, height: 10, rx: 0.8 }), svg('rect', { x: 1.5, y: -5, width: 3, height: 10, rx: 0.8 })]));
+    this.activityLayer.appendChild(g);
+    this.activity.set(id, { state, g });
+    return g;
   }
 
   private markSelection(): void {

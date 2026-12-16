@@ -138,6 +138,16 @@
   .device.is-selected .device-halo, .device:focus-visible .device-halo { stroke: var(--accent); fill: var(--accent-soft); fill-opacity: 0.5; }
   .device.is-pending .device-halo { stroke: var(--up); stroke-dasharray: 4 3; }
   .device-label { font: 700 13px var(--font-ui); fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--ws); stroke-width: 4px; }
+  /* 0.113.0: a program running (▶: fades out, back, lights up white, back, fades out…, slowly) or paused (⏸, still). */
+  .activity { pointer-events: none; }
+  .activity-mark path, .activity-mark rect { fill: var(--up); stroke: var(--ink); stroke-width: 1; stroke-linejoin: round; }
+  .activity-running path { animation: activity-twinkle 6s ease-in-out infinite; }
+  @keyframes activity-twinkle {
+    0%, 36%, 72%, 100% { opacity: 1; fill: var(--up); }
+    18%, 90% { opacity: 0; fill: var(--up); }
+    54% { opacity: 1; fill: #fff; }
+  }
+  @media (prefers-reduced-motion: reduce) { .activity-running path { animation: none; } }
   .device-model, .device-host { font: 11px var(--font-ui); fill: var(--ink-2); text-anchor: middle; paint-order: stroke; stroke: var(--ws); stroke-width: 3px; }
 
   .envelope rect { stroke: #fff; stroke-width: 1.2; }
