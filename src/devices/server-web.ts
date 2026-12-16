@@ -85,7 +85,7 @@ export class ServerWeb {
     }
     for (const p of wanted) {
       if (this.listening.has(p)) continue;
-      this.server.tcp.listen(p, (req, peer) => this.handle(req, peer, p));
+      this.server.tcp.listen(p, (req, peer, local) => this.handle(req, peer, p, local));
       this.listening.add(p);
     }
   }
@@ -105,18 +105,18 @@ export class ServerWeb {
     return null;
   }
 
-  handle(req: AppPayload, peer: Peer, port: number): AppPayload | null {
+  handle(req: AppPayload, peer: Peer, port: number, local?: number): AppPayload | null {
     if (req.app !== 'HTTP' || req.kind !== 'request') return null;
     const app = this.appFor(pathOnly(req.path), port);
     let res: HttpResponse | null;
     if (app) res = app.handler(this.server, req, peer, app.base);
     else if (!this.httpPorts().includes(port)) res = null;
-    else res = this.serveStatic(req, port, peer);
+    else res = this.serveStatic(req, port, peer, local);
     if (res) this.server.log('http', `${formatIp(peer.ip)} - - "${req.method} ${req.path} HTTP/1.1" ${res.status} ${res.body.length}${port !== DEFAULT_HTTP_PORT ? ` (port ${port})` : ''}`);
     return res;
   }
 
-  private serveStatic(req: HttpRequest, port: number, peer: Peer): HttpResponse {
+  private serveStatic(req: HttpRequest, port: number, peer: Peer, local?: number): HttpResponse {
     const cfg = this.current();
     const fs = cfg ? hostFs(this.server) : undefined;
     if (!cfg || !fs) return serveHttp(this.server.services.http.files, req, this.linux() ? SERVER_BANNER : IIS_BANNER);
@@ -125,6 +125,6 @@ export class ServerWeb {
       if (file.startsWith('|') || file.startsWith('syslog:')) return; // piped logs and syslog: not simulated
       try { fs.writeFile(file, `${line}\n`, undefined, true, 0o644); } catch { /* the log cannot be written */ }
     };
-    return serveApache(cfg, webFs(fs), req, port, SERVER_BANNER, { client: `${formatIp(peer.ip)}:${peer.port}`, now: this.server.clock.now(), log });
+    return serveApache(cfg, webFs(fs), req, port, SERVER_BANNER, { client: `${formatIp(peer.ip)}:${peer.port}`, local: local === undefined ? undefined : formatIp(local), now: this.server.clock.now(), log });
   }
 }

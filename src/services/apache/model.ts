@@ -1,4 +1,5 @@
 /** What Netfix keeps from an Apache configuration. */
+import type { RewriteSet } from './rewrite.ts';
 
 export interface ConfReader {
   /** File text (symbolic links followed), or null when it does not exist. */
@@ -10,7 +11,7 @@ export interface ConfReader {
 export interface DirBlock {
   readonly path: string;
   readonly regex: boolean;
-  readonly options: { indexes?: boolean };
+  readonly options: { indexes?: boolean; symlinks?: boolean };
   access?: 'granted' | 'denied';
   directoryIndex?: readonly string[];
   /** AllowOverride: the classes a .htaccess may use here (authconfig, fileinfo, indexes, limit, options); empty = None. */
@@ -18,6 +19,14 @@ export interface DirBlock {
   /** Basic authentication (mod_auth_basic, mod_authn_file) and its Require lines (each line's words). */
   auth?: Auth;
   requires?: string[][];
+  /** mod_rewrite per directory (<Directory> with RewriteEngine, RewriteRule…). */
+  rewrite?: RewriteSet;
+}
+
+/** <Files>/<FilesMatch>: the file names it applies to and its Require lines. */
+export interface FileRule {
+  readonly match: (name: string) => boolean;
+  readonly requires: string[][];
 }
 
 export interface Auth {
@@ -43,8 +52,10 @@ export interface VHost {
   serverName?: string;
   readonly serverAliases: string[];
   documentRoot?: string;
-  readonly aliases: { readonly url: string; readonly path: string }[];
-  readonly redirects: { readonly url: string; readonly target: string; readonly status: number }[];
+  /** Alias, and AliasMatch (regex: the target with $1…). */
+  readonly aliases: { readonly url: string; readonly path: string; readonly regex?: RegExp }[];
+  /** Redirect, and RedirectMatch (regex); target '' for a status without one (410 Gone). */
+  readonly redirects: Redirect[];
   readonly errorDocs: Record<number, string>;
   readonly directories: DirBlock[];
   directoryIndex?: readonly string[];
@@ -52,7 +63,11 @@ export interface VHost {
   serverAdmin?: string;
   /** CustomLog/TransferLog: the file and its format (a LogFormat nickname or the format itself; '' for TransferLog). */
   customLogs?: { readonly file: string; readonly format: string }[];
+  /** mod_rewrite in the server or the virtual host (not inherited by the virtual hosts, as Apache). */
+  rewrite?: RewriteSet;
 }
+
+export interface Redirect { readonly url: string; readonly target: string; readonly status: number; readonly regex?: RegExp }
 
 export interface ApacheConfig {
   readonly listens: { readonly addr?: string; readonly port: number }[];
@@ -70,8 +85,8 @@ export interface ApacheConfig {
   accessFileName: string;
   logLevel: string;
   userDir?: UserDir;
-  /** <FilesMatch regex> sections with `Require all denied` (Ubuntu's "^\.ht"). */
-  readonly deniedFiles: RegExp[];
+  /** <Files>/<FilesMatch> sections with their Require lines (Ubuntu's "^\.ht": all denied). */
+  readonly fileRules: FileRule[];
   /** LogFormat nicknames (combined, common…); '' is the one without a nickname, for TransferLog. */
   readonly logFormats: Map<string, string>;
 }
