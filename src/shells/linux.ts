@@ -136,7 +136,7 @@ export class LinuxShell extends BaseShell {
   setPaused(on: boolean, replay = true): void {
     if (on === (this.pause !== null)) return;
     if (on) {
-      if (!this.running()) return;
+      if (!this.localRunning()) return; // the session's own command: a wait it does not gate (ping, ssh) is never paused
       let resume = (): void => undefined;
       const resumed = new Promise<void>((r) => { resume = r; });
       this.pause = { resumed, resume, lines: [] };

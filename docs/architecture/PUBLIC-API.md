@@ -243,7 +243,7 @@ un equipo: el lienzo lo pinta sobre su icono (en la pantalla de un PC, en las ba
 que se apaga, vuelve, se ilumina en blanco y vuelve, despacio, o un ⏸ quieto; se pregunta en cada redibujado (cada
 tic en tiempo real). Una sesión de terminal dice si tiene una orden en marcha (`running()`: lee su entrada o espera en
 vivo) y la pausa (`setPaused(true)`: sus esperas siguen solo al reanudar, como las líneas escritas mientras tanto;
-Ctrl+C la termina igualmente); `Terminal.interrupt()` es Ctrl+C como si se pulsara (un botón Detener).
+Ctrl+C la termina igualmente); `Terminal.setPaused(on)` la pausa o reanuda y sigue lo que imprima después (un botón Pausa), y `Terminal.interrupt()` es Ctrl+C como si se pulsara (un botón Detener).
 
 **Reparto de las misiones (0.74.0).** Los textos de las misiones nombran un centro (`{school}`, de serie «IES Aula») y a
 su docente (`{teacher}`, de serie el de cada misión). `setStoryNames({ school, teacher })` pone los de la aplicación
