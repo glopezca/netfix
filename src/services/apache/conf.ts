@@ -53,7 +53,7 @@ export function words(line: string): string[] {
 }
 
 class Reader {
-  readonly config: ApacheConfig = { listens: [], modules: new Set(STATIC_MODULES), vhosts: [], main: emptyVhost('', 0), directories: [], directoryIndex: ['index.html'], warnings: [], defines: new Set(), serverTokens: 'OS', serverSignature: true, accessFileName: '.htaccess', logLevel: 'warn', deniedFiles: [] };
+  readonly config: ApacheConfig = { listens: [], modules: new Set(STATIC_MODULES), vhosts: [], main: emptyVhost('', 0), directories: [], directoryIndex: ['index.html'], warnings: [], defines: new Set(), serverTokens: 'OS', serverSignature: true, accessFileName: '.htaccess', logLevel: 'warn', deniedFiles: [], logFormats: new Map() };
   private readonly io: ConfReader;
   private includes = 0;
   private vhost: VHost | null = null;
@@ -174,6 +174,8 @@ class Reader {
       case 'accessfilename': this.config.accessFileName = args[0] ?? '.htaccess'; break;
       case 'authtype': case 'authname': case 'authuserfile': if (top?.dir) setAuth(top.dir, lower, args[0] ?? ''); break;
       case 'errorlog': scope.errorLog = serverPath(args[0] ?? ''); break;
+      case 'logformat': this.config.logFormats.set(args[1] ?? '', args[0] ?? ''); break;
+      case 'customlog': case 'transferlog': (scope.customLogs ??= []).push({ file: serverPath(args[0] ?? ''), format: lower === 'customlog' ? args[1] ?? '' : '' }); break;
       case 'loglevel': this.config.logLevel = (args[args.length - 1] ?? 'warn').toLowerCase(); break;
       case 'serveradmin': scope.serverAdmin = args[0]; break;
       case 'userdir': this.userDir(args); break;

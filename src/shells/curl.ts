@@ -59,6 +59,7 @@ function parse(args: readonly string[]): CurlOpts {
       case '-u': case '--user': { const [u, p = ''] = (v ?? '').split(/:(.*)/s, 2) as [string, string | undefined]; o.headers.authorization = basicHeader(u, p); break; }
       case '-b': case '--cookie': o.headers.cookie = v ?? ''; break;
       case '-A': case '--user-agent': o.headers['user-agent'] = v ?? ''; break;
+      case '-e': case '--referer': o.headers.referer = v ?? ''; break;
       case '-H': case '--header': { const m = /^([^:]+):\s*(.*)$/.exec(v ?? ''); if (m) o.headers[(m[1] ?? '').toLowerCase()] = m[2] ?? ''; break; }
       case '-o': case '--output': o.output = v; break;
       case '-w': case '--write-out': o.writeOut = v; break;
