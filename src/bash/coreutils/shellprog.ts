@@ -139,7 +139,13 @@ function* su(ctx: Ctx): Gen<number> {
   if (command !== undefined) {
     const as = ctx.sh.clone();
     as.user = user;
-    return yield* as.spawn('bash', [], ctx.env).runScriptText(command, ctx.fds);
+    // As su: HOME, SHELL, USER and LOGNAME are the target's; a login (su -) also starts in its home.
+    const env = new Map([...ctx.env, ['HOME', user.home], ['SHELL', user.shell], ['USER', user.name], ['LOGNAME', user.name]]);
+    if (login) {
+      if (ctx.sh.env.fs.exists(user.home)) as.cwd = user.home;
+      else ctx.err(`su: warning: cannot change directory to ${user.home}: No such file or directory\n`);
+    }
+    return yield* as.spawn('bash', [], env).runScriptText(command, ctx.fds);
   }
   const status = yield { kind: 'shell', user, login };
   return Number(status ?? 0) || 0;

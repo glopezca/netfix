@@ -6,7 +6,9 @@
 import { wallMs } from '../../core/clock.ts';
 import { strftime } from '../../bash/prompt.ts';
 import type { HttpRequest, HttpResponse } from '../../web/http.ts';
-import { pathOnly, respond, forMethod } from '../../web/http.ts';
+import { basicAuth, pathOnly, respond, forMethod } from '../../web/http.ts';
+import { logLine, resolveFormat } from './access-log.ts';
+import type { Hit } from './access-log.ts';
 import { h, page } from '../../web/html.ts';
 import type { ApacheConfig, VHost } from './model.ts';
 import { authorize, resolveDir } from './htaccess.ts';
@@ -191,7 +193,19 @@ function serveDir(s: Site, req: HttpRequest, url: string, path: string, e: Effec
   return list.ok ? respond(s.banner, 200, autoindex(url, list.value, signature(s.cfg, s.banner, s.host, s.port))) : fail({ status: 403 });
 }
 
+/** The answer, then its line in the access log (CustomLog of the vhost, else of the main server). */
 export function serveApache(cfg: ApacheConfig, fs: WebFs, req: HttpRequest, port: number, banner: string, ctx?: ServeContext): HttpResponse {
+  const seen: { user?: string } = {};
+  const res = answer(cfg, fs, req, port, banner, ctx, seen);
+  if (!ctx) return res;
+  const v = selectVhost(cfg, port, hostOf(req));
+  const [ip = '', clientPort = ''] = ctx.client.split(/:(?=\d+$)/);
+  const hit: Hit = { req, res, ip, clientPort, port, serverName: v.serverName ?? cfg.serverName ?? '127.0.1.1', now: ctx.now, user: seen.user };
+  for (const log of v.customLogs ?? cfg.main.customLogs ?? []) ctx.log(log.file, logLine(resolveFormat(cfg.logFormats, log.format), hit));
+  return res;
+}
+
+function answer(cfg: ApacheConfig, fs: WebFs, req: HttpRequest, port: number, banner: string, ctx: ServeContext | undefined, seen: { user?: string }): HttpResponse {
   const v = selectVhost(cfg, port, hostOf(req));
   const s: Site = { cfg, v, fs, banner, host: v.serverName ?? hostOf(req), port, req };
   const url = decodePath(pathOnly(req.path));
@@ -205,10 +219,12 @@ export function serveApache(cfg: ApacheConfig, fs: WebFs, req: HttpRequest, port
   const path = userPath(cfg, fs, url) ?? mapPath(v, cfg.main, url);
   if (path === null) return forMethod(req, fail({ status: 403 }));
   const kind = fs.kind(path);
-  const resolved = resolveDir(cfg, v, kind.ok && kind.value === 'dir' ? path : parentOf(path), fs);
+  // A path that does not exist is walked whole, so its <Directory> sections (/home/*/public_html) apply: 404, not 403.
+  const resolved = resolveDir(cfg, v, kind.ok && kind.value === 'file' ? parentOf(path) : path, fs);
   if (!resolved.ok) return forMethod(req, fail(resolved.outcome));
   const e = resolved.e;
   docs = e.errorDocs;
+  if (e.requires?.some((l) => /^(valid-)?user$/i.test(l[0] ?? ''))) seen.user = basicAuth(req)?.user;
   const local = redirectFor(e.redirects, url, banner);
   if (local) return forMethod(req, local);
   const name = path.slice(path.lastIndexOf('/') + 1);

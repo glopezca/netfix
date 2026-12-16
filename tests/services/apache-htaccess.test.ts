@@ -1,4 +1,4 @@
-/** Apache2: .htaccess with AllowOverride, Basic authentication with htpasswd, ErrorLog, ErrorDocument and mod_userdir. */
+/** Apache2: .htaccess with AllowOverride, Basic authentication with htpasswd, ErrorLog, CustomLog, ErrorDocument and mod_userdir. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Topology } from '../../src/net/topology.ts';
@@ -118,11 +118,28 @@ test('ErrorLog of a virtual host, and LogLevel info adds AH00128', () => {
 
 test('mod_userdir: /~user serves public_html once enabled and the home can be crossed; root is disabled', () => {
   const { root, client } = lab();
-  root.run('mkdir /home/admin/public_html && echo "web de admin" > /home/admin/public_html/index.html');
   assert.equal(code(client, 'http://10.0.0.2/~admin/'), '404', 'mod_userdir is not enabled by default');
-  root.run('a2enmod userdir && systemctl restart apache2');
+  root.run('a2enmod userdir && systemctl restart apache2 && chmod 711 /home/admin');
+  assert.equal(code(client, 'http://10.0.0.2/~admin/'), '404', 'no public_html yet');
+  assert.deepEqual(root.run('su - admin -c "pwd; mkdir public_html && echo \\"web de admin\\" > public_html/index.html"; chmod 750 /home/admin'), ['/home/admin'], 'su - starts in the home');
   assert.equal(code(client, 'http://10.0.0.2/~admin/'), '403', 'home 750: www-data cannot cross it');
   root.run('chmod 711 /home/admin');
   assert.deepEqual(client.run('curl -s http://10.0.0.2/~admin/'), ['web de admin']);
   assert.equal(code(client, 'http://10.0.0.2/~root/'), '404', 'UserDir disabled root');
+});
+
+test('CustomLog: the default site logs every request in combined format; a vhost may have its own log and format', () => {
+  const { root, client } = lab();
+  client.run('curl -s http://10.0.0.2/ >/dev/null; curl -s -A "Mozilla/5.0" -e http://a.lab/ "http://10.0.0.2/nada?x=1" >/dev/null');
+  const lines = root.run('cat /var/log/apache2/access.log');
+  assert.equal(lines.length, 2);
+  assert.match(lines[0] ?? '', /^10\.0\.0\.10 - - \[\d\d\/\w{3}\/\d{4}:\d\d:\d\d:\d\d [+-]\d{4}\] "GET \/ HTTP\/1\.1" 200 \d+ "-" "curl\/[^"]+"$/);
+  assert.match(lines[1] ?? '', /"GET \/nada\?x=1 HTTP\/1\.1" 404 \d+ "http:\/\/a\.lab\/" "Mozilla\/5\.0"$/);
+  root.run('htpasswd -cb /etc/apache2/.htpasswd ana clave');
+  withPrivate(root, 'AuthType Basic\nAuthName x\nAuthUserFile /etc/apache2/.htpasswd\nRequire valid-user', `${dir('AuthConfig')}\nLogFormat "%u %>s %U" mio\nCustomLog \${APACHE_LOG_DIR}/mio.log mio`);
+  client.run('curl -s -u ana:mala http://10.0.0.2/privado/ >/dev/null; curl -s -u ana:clave http://10.0.0.2/privado/ >/dev/null');
+  assert.deepEqual(root.run('ls /var/log/apache2/mio.log 2>/dev/null'), [], 'the main server\'s CustomLog is not used by a vhost with its own');
+  root.run(`sed -i 's#CustomLog .*#CustomLog /var/log/apache2/sitio.log "%h %u %>s \\\\"%r\\\\""#' /etc/apache2/sites-available/000-default.conf && systemctl reload apache2`);
+  client.run('curl -s -u ana:clave http://10.0.0.2/privado/ >/dev/null; curl -s "http://10.0.0.2/a%22b" >/dev/null');
+  assert.deepEqual(root.run('cat /var/log/apache2/sitio.log'), ['10.0.0.10 ana 200 "GET /privado/ HTTP/1.1"', '10.0.0.10 - 404 "GET /a%22b HTTP/1.1"']);
 });

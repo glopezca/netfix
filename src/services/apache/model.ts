@@ -50,6 +50,8 @@ export interface VHost {
   directoryIndex?: readonly string[];
   errorLog?: string;
   serverAdmin?: string;
+  /** CustomLog/TransferLog: the file and its format (a LogFormat nickname or the format itself; '' for TransferLog). */
+  customLogs?: { readonly file: string; readonly format: string }[];
 }
 
 export interface ApacheConfig {
@@ -70,6 +72,8 @@ export interface ApacheConfig {
   userDir?: UserDir;
   /** <FilesMatch regex> sections with `Require all denied` (Ubuntu's "^\.ht"). */
   readonly deniedFiles: RegExp[];
+  /** LogFormat nicknames (combined, common…); '' is the one without a nickname, for TransferLog. */
+  readonly logFormats: Map<string, string>;
 }
 
 export function emptyVhost(file: string, line: number, addr = '*', port = 0): VHost {
