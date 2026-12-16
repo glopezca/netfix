@@ -20,6 +20,10 @@ import type { Account, WebAppAccess } from '../services/config.ts';
 import { validateAccess } from '../services/config.ts';
 import { formatIp } from '../core/ip.ts';
 import { validateFileName } from '../services/http-service.ts';
+import type { WebFile } from '../services/config.ts';
+import { checkPixels, checkUpload, needsDimensions, uploadContent, UPLOAD_EXTENSIONS, MAX_IMAGE_SIDE, MAX_WEB_TOTAL } from '../services/web-upload.ts';
+import { imageDataUrl, isBinaryType, mimeOf } from '../web/mime.ts';
+import { MAX_FILE } from '../bash/vfs.ts';
 import { unitActive } from '../services/units.ts';
 import { installedLogUnits } from '../services/installed-units.ts';
 import { sshAuthMethods, setSshAuthMethods } from '../services/ssh-auth-settings.ts';
@@ -59,6 +63,7 @@ function servicePanels(server: Server, app: AfterChange): { id: string; label: s
 
 function httpPanel(server: Server, app: AfterChange): HTMLElement {
   let current = server.services.http.files[0]?.name ?? null;
+  const notice = { ok: '', error: '' }; // the upload's outcome, across the redraw it causes
   return livePanel((refresh) => {
     const s = server.services;
     const file = s.http.files.find((f) => f.name === current);
@@ -78,6 +83,19 @@ function httpPanel(server: Server, app: AfterChange): HTMLElement {
       current = name;
       setFiles([...s.http.files, { name, content: `<!doctype html>\n<html><head><title>${name}</title></head>\n<body>\n<h1>${name}</h1>\n</body></html>` }]);
     };
+    if (notice.error) msg.error(notice.error);
+    else if (notice.ok) msg.ok(notice.ok);
+    notice.ok = notice.error = '';
+    const upload = uploadControl(s.http.files, (ok, error) => {
+      if (!ok) { msg.error(error); return; } // nothing went up: no redraw
+      if (error) notice.error = `${ok} ${error}`; // shown after the redraw the upload causes
+      else notice.ok = ok;
+    }, (added) => {
+      current = added[added.length - 1]?.name ?? current;
+      const names = new Set(added.map((f) => f.name.toLowerCase()));
+      setFiles([...server.services.http.files.filter((f) => !names.has(f.name.toLowerCase())), ...added]);
+    });
+    const binary = file !== undefined && isBinaryType(mimeOf(file.name));
     return [
       onOff(server.os === 'windows' ? t('srv.httpIis') : t('srv.httpApache', { ports: server.web.httpPorts().join(', ') || '80' }), s.http.enabled, (on) => { server.setUnit('http', on); app.afterCommand(); refresh(); }),
       el('p', { class: 'muted' }, server.os === 'windows'
@@ -88,12 +106,51 @@ function httpPanel(server: Server, app: AfterChange): HTMLElement {
         el('div', { class: 'file-list' }, table(s.http.files, [{ label: t('srv.file'), value: (f) => f.name, mono: true }], {
           empty: t('srv.noFiles'), onSelect: (f) => { current = f.name; refresh(); }, selected: (f) => f.name === current,
           onDelete: (f) => { if (current === f.name) current = null; setFiles(s.http.files.filter((x) => x !== f)); },
-        }), el('div', { class: 'inline-form' }, field(t('srv.newFile'), newName), button(t('srv.create'), create))),
-        el('div', { class: 'file-edit' }, file ? field(t('srv.edit', { name: file.name }), editor) : el('p', { class: 'muted' }, t('srv.pickFile')),
-          file ? el('div', { class: 'actions' }, button(t('srv.save'), () => { setFiles(s.http.files.map((f) => (f.name === file.name ? { ...f, content: editor.value } : f))); })) : null)),
+        }), el('div', { class: 'inline-form' }, field(t('srv.newFile'), newName), button(t('srv.create'), create)), upload),
+        el('div', { class: 'file-edit' }, file && binary ? imagePreview(file) : file ? field(t('srv.edit', { name: file.name }), editor) : el('p', { class: 'muted' }, t('srv.pickFile')),
+          file && !binary ? el('div', { class: 'actions' }, button(t('srv.save'), () => { setFiles(s.http.files.map((f) => (f.name === file.name ? { ...f, content: editor.value } : f))); })) : null)),
       msg.el,
     ];
   });
+}
+
+/** An uploaded picture: shown, with its size, instead of the text editor. */
+function imagePreview(file: WebFile): HTMLElement {
+  const type = mimeOf(file.name);
+  const img = el('img', { class: 'web-upload-preview', alt: file.name, src: imageDataUrl(file.content, type) ?? '' });
+  const info = el('p', { class: 'muted' });
+  const say = (): void => { info.textContent = t('web.up.image', { type: type.replace(/^image\//, '').toUpperCase(), width: String(img.naturalWidth), height: String(img.naturalHeight), kib: (file.content.length / 1024).toFixed(1), name: file.name }); };
+  img.addEventListener('load', say);
+  return el('div', {}, el('h3', {}, file.name), img, info);
+}
+
+/** «Subir archivos…»: the files chosen, checked (type, size, pixels) and read; `done` gets those that may go up. */
+function uploadControl(existing: readonly WebFile[], report: (ok: string, error: string) => void, done: (files: WebFile[]) => void): HTMLElement {
+  const picker = el('input', { type: 'file', multiple: true, hidden: true, accept: UPLOAD_EXTENSIONS.map((x) => `.${x}`).join(','), 'aria-label': t('web.up.button') });
+  picker.addEventListener('change', () => {
+    const chosen = [...(picker.files ?? [])];
+    picker.value = '';
+    void Promise.all(chosen.map(async (f): Promise<WebFile | string> => {
+      const bad = checkUpload(f.name, f.size) ?? validateFileName(f.name, []);
+      if (bad) return bad;
+      if (needsDimensions(f.name)) {
+        const pixels = await createImageBitmap(f).then((b) => { const p = { width: b.width, height: b.height }; b.close(); return p; }, () => undefined);
+        const err = checkPixels(f.name, pixels);
+        if (err) return err;
+      }
+      return { name: f.name, content: uploadContent(f.name, new Uint8Array(await f.arrayBuffer())) };
+    })).then((results) => {
+      const errors = results.filter((r): r is string => typeof r === 'string');
+      const ok = results.filter((r): r is WebFile => typeof r !== 'string');
+      const names = new Set(ok.map((f) => f.name.toLowerCase()));
+      const total = [...existing.filter((f) => !names.has(f.name.toLowerCase())), ...ok].reduce((n, f) => n + f.content.length, 0);
+      if (ok.length && total > MAX_WEB_TOTAL) { errors.push(t('web.up.total', { max: String(MAX_WEB_TOTAL / 1024 / 1024) })); ok.length = 0; }
+      report(ok.length ? t('web.up.done', { names: ok.map((f) => f.name).join(', ') }) : '', errors.join(' '));
+      if (ok.length) done(ok);
+    });
+  });
+  return el('div', { class: 'web-upload' }, picker, button(t('web.up.button'), () => picker.click()),
+    el('p', { class: 'muted' }, t('web.up.hint', { kib: String(MAX_FILE / 1024), px: String(MAX_IMAGE_SIDE) })));
 }
 
 /** Roundcube and the management GUI: on/off, alias or own port (and the GUI's login). */
@@ -210,7 +267,7 @@ function sshPanel(server: Server, app: AfterChange): HTMLElement {
 /** The server's own units of what is installed (SSH first) and then those of apt's packages (smbd, nmbd). */
 function serverLogUnits(server: Server): LogUnit[] {
   return [
-    ...installedLogUnits(server).map((u) => ({ name: u.linux, active: unitActive(server.services, u.id) })),
+    ...installedLogUnits(server).map((u) => ({ name: u.linux, active: unitActive(server.services, u.id), ...(u.id === 'http' ? { files: () => server.web.logFiles() } : {}) })),
     ...packageLogUnits(server),
   ];
 }

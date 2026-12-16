@@ -1,5 +1,6 @@
 /** HTTP helpers for the simulated web applications: requests, forms, cookies, Basic auth and responses. */
 import type { AppPayload, HttpHeaders } from '../net/packets.ts';
+import { isBinaryType } from './mime.ts';
 
 export type HttpRequest = Extract<AppPayload, { app: 'HTTP'; kind: 'request' }>;
 export type HttpResponse = Extract<AppPayload, { app: 'HTTP'; kind: 'response' }>;
@@ -83,12 +84,12 @@ export function unauthorized(server: string, realm: string, body: string): HttpR
   return respond(server, 401, body, { 'www-authenticate': `Basic realm="${realm.replace(/"/g, '')}"` });
 }
 
-/** Bytes of a body (UTF-8), as Content-Length counts them. */
-export function byteLength(body: string): number {
-  return new TextEncoder().encode(body).length;
+/** Bytes of a body, as Content-Length counts them: UTF-8 text, or a byte string (an image, mime.ts). */
+export function byteLength(body: string, contentType = ''): number {
+  return isBinaryType(contentType) ? body.length : new TextEncoder().encode(body).length;
 }
 
 /** Strips the body of a HEAD answer; its Content-Length still tells the size of the GET answer, as a real server's. */
 export function forMethod(req: HttpRequest, res: HttpResponse): HttpResponse {
-  return req.method === 'HEAD' ? { ...res, body: '', headers: { ...res.headers, 'content-length': String(byteLength(res.body)) } } : res;
+  return req.method === 'HEAD' ? { ...res, body: '', headers: { ...res.headers, 'content-length': String(byteLength(res.body, res.contentType)) } } : res;
 }
