@@ -4,6 +4,7 @@
  * screens. Abrir first, then the entries extensions register for that device, then Eliminar when the lab is editable.
  */
 import type { Placed } from '../net/topology.ts';
+import { deviceRuns } from './device-activity.ts';
 import type { Locale } from '../i18n/locale.ts';
 import { getLocale } from '../i18n/locale.ts';
 import { t } from '../i18n/t.ts';
@@ -25,7 +26,7 @@ export interface MenuEntry {
 }
 
 const ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
-const CORE = new Set(['open', 'delete']);
+const CORE = new Set(['open', 'delete', 'pause', 'resume', 'stop']);
 const actions = new Map<string, DeviceAction>();
 
 export function registerDeviceAction(a: DeviceAction): void {
@@ -38,7 +39,20 @@ export function registerDeviceAction(a: DeviceAction): void {
 /** What the menu of `placed` lists, in order. */
 export function menuEntries(placed: Placed, editable: boolean, locale: Locale = getLocale()): MenuEntry[] {
   const ext = [...actions.values()].filter((a) => a.applies(placed)).map((a) => ({ id: a.id, label: locale === 'en-GB' ? a.label.en : a.label.es, run: a.run }));
-  return [{ id: 'open', label: t('canvas.menu.open', undefined, locale) }, ...ext, ...(editable ? [{ id: 'delete', label: t('canvas.menu.delete', undefined, locale) }] : [])];
+  return [{ id: 'open', label: t('canvas.menu.open', undefined, locale) }, ...ext, ...runEntries(placed, locale), ...(editable ? [{ id: 'delete', label: t('canvas.menu.delete', undefined, locale) }] : [])];
+}
+
+/** 0.114.0: its programs (device-activity.ts): Pausar while one runs, Reanudar while one is paused, Detener while any is. */
+function runEntries(placed: Placed, locale: Locale): MenuEntry[] {
+  const runs = deviceRuns(placed.device);
+  const pausable = runs.filter((r) => r.state() === 'running' && r.setPaused);
+  const paused = runs.filter((r) => r.state() === 'paused');
+  const entry = (id: 'pause' | 'resume' | 'stop', act: () => void): MenuEntry => ({ id, label: t(`canvas.menu.${id}`, undefined, locale), run: act });
+  return [
+    ...(pausable.length ? [entry('pause', () => { for (const r of pausable) r.setPaused?.(true); })] : []),
+    ...(paused.length ? [entry('resume', () => { for (const r of paused) r.setPaused?.(false); })] : []),
+    ...(runs.length ? [entry('stop', () => { for (const r of runs) r.stop(); })] : []),
+  ];
 }
 
 export interface DeviceMenuHost {

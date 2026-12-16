@@ -80,3 +80,13 @@ test('a device\'s activity: running wins over paused; none without a source sayi
   assert.equal(deviceActivity(a), 'running');
   assert.equal(deviceActivity(b), 'paused');
 });
+
+test('0.114.0: a device\'s runs count in its activity; an ended one does not', async () => {
+  const { registerDeviceRuns } = await import('../../src/ui/device-activity.ts');
+  const [a] = lab();
+  let state: 'running' | 'paused' | null = 'paused';
+  registerDeviceRuns((d) => (d === a ? [{ state: () => state, stop: () => undefined }] : []));
+  assert.equal(deviceActivity(a), 'paused');
+  state = null;
+  assert.equal(deviceActivity(a), null);
+});

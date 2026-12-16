@@ -15,8 +15,8 @@ export { registerDeviceUi, deviceUi } from '../ui/device-kind-ui.ts';
 export { registerDeviceAction } from '../ui/device-menu.ts';
 export type { DeviceAction } from '../ui/device-menu.ts';
 // 0.113.0: a device's program running or paused, drawn over its icon.
-export { registerDeviceActivity } from '../ui/device-activity.ts';
-export type { DeviceActivity, DeviceActivitySource } from '../ui/device-activity.ts';
+export { registerDeviceActivity, registerDeviceRuns } from '../ui/device-activity.ts';
+export type { DeviceActivity, DeviceActivitySource, DeviceRun, DeviceRunsSource } from '../ui/device-activity.ts';
 export type { DeviceUi, DeviceWindowContext } from '../ui/device-kind-ui.ts';
 export type { Tab } from '../ui/windows.ts';
 export { el, uiRoot } from '../ui/dom.ts';
