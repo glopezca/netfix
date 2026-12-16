@@ -3,6 +3,7 @@ import { t } from '../i18n/t.ts';
 import type { AppPayload } from '../net/packets.ts';
 import type { WebFile } from './config.ts';
 import { forMethod } from '../web/http.ts';
+import { mimeOf } from '../web/mime.ts';
 
 export const SERVER_BANNER = 'Apache/2.4.62 (Ubuntu)';
 export const IIS_BANNER = 'Microsoft-IIS/10.0';
@@ -18,12 +19,7 @@ export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 }
 
-function contentType(name: string): string {
-  if (/\.html?$/i.test(name)) return 'text/html; charset=UTF-8';
-  if (/\.css$/i.test(name)) return 'text/css';
-  if (/\.json$/i.test(name)) return 'application/json';
-  return 'text/plain; charset=UTF-8';
-}
+const contentType = mimeOf;
 
 /** Maps "/", "/index.html" and "/docs/" style paths onto the flat file list. */
 export function findFile(files: readonly WebFile[], path: string): WebFile | undefined {

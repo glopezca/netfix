@@ -1,6 +1,7 @@
 /**
- * Servicios → Registros: the journal of the chosen unit (journalctl -u … -n 100), with its state in the list. A Server or
- * the Linux router lists its own units and the packages' (smbd, nmbd); a GNU/Linux PC, only what apt installed.
+ * Servicios → Registros: the journal of the chosen unit (journalctl -u … -n 100), with its state in the list, then the
+ * service's own log files (Apache's ErrorLog and CustomLog: tail -n 100 of each). A Server or the Linux router lists its
+ * own units and the packages' (smbd, nmbd); a GNU/Linux PC, only what apt installed.
  */
 import { t } from '../i18n/t.ts';
 import { el } from './dom.ts';
@@ -9,11 +10,14 @@ import { livePanel } from './server-dhcp-dns.ts';
 import { fillSyntax } from './syntax-view.ts';
 import type { Host } from '../devices/host.ts';
 import { createShell } from '../shells/factory.ts';
+import { shellQuote } from '../bash/builtins/util.ts';
 import { findPkgUnit, journalUnits, pkgUnitState } from '../net/pkg-units.ts';
 
 export interface LogUnit {
   readonly name: string;
   readonly active: boolean;
+  /** The service's own log files (its configuration says which), read on every redraw. */
+  readonly files?: () => readonly { readonly directive: string; readonly file: string }[];
 }
 
 /** The units apt's packages brought, with their state now. */
@@ -33,13 +37,23 @@ export function logPanel(host: Host, units: () => readonly LogUnit[], hint: stri
     if (!list.some((u) => u.name === selected)) selected = list[0]?.name ?? '';
     const unit = select(list.map((u) => [u.name, `${u.name} (${u.active ? t('srv.active') : t('srv.stopped')})`] as const), selected);
     const out = el('pre', { class: 'log-view' });
+    const files = el('div', { class: 'log-files' });
     const show = (): void => {
       selected = unit.value;
-      fillSyntax(out, createShell(host, 'linux', 'root').run(`journalctl -u ${unit.value} -n 100`).join('\n'), 'messages');
+      const sh = createShell(host, 'linux', 'root');
+      fillSyntax(out, sh.run(`journalctl -u ${selected} -n 100`).join('\n'), 'messages');
+      files.replaceChildren(...(list.find((u) => u.name === selected)?.files?.() ?? []).flatMap(({ directive, file }) => {
+        const view = el('pre', { class: 'log-view' });
+        const q = shellQuote(file);
+        const text = sh.run(`test -f ${q} && tail -n 100 ${q}`).join('\n');
+        if (text.trim()) fillSyntax(view, text, 'messages');
+        else view.textContent = t('srv.logEmpty');
+        return [el('h4', {}, `${directive} ${file}`), view];
+      }));
     };
     unit.addEventListener('change', show);
     show();
-    return [el('div', { class: 'inline-form' }, field(t('srv.service'), unit), button(t('srv.refresh'), () => { refresh(); })), out,
+    return [el('div', { class: 'inline-form' }, field(t('srv.service'), unit), button(t('srv.refresh'), () => { refresh(); })), out, files,
       el('p', { class: 'muted' }, hint)];
   });
 }

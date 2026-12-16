@@ -139,10 +139,10 @@ function wget(host: Host): CommandFn {
     say(`Connecting to ${url.replace(/^\w+:\/\//, '').split('/')[0]}... connected.\nHTTP request sent, awaiting response... ${res.status} ${res.reason}\n`);
     if (res.status !== 200) { say(`${stamp} ERROR ${res.status}: ${res.reason}.\n\n`); return 8; }
     const name = oIdx >= 0 ? args[oIdx + 1] ?? 'index.html' : freeName(ctx, url.split('/').filter(Boolean).slice(2).pop() ?? 'index.html');
-    say(`Length: ${byteLength(res.body)} [${res.contentType.split(';')[0]}]\nSaving to: ‘${name}’\n\n`);
+    say(`Length: ${byteLength(res.body, res.contentType)} [${res.contentType.split(';')[0]}]\nSaving to: ‘${name}’\n\n`);
     if (name === '-') { ctx.out(res.body); return 0; }
     if (!writeOut(ctx, 'wget', name, res.body)) return 3;
-    say(`‘${name}’ saved [${byteLength(res.body)}/${byteLength(res.body)}]\n\n`);
+    say(`‘${name}’ saved [${byteLength(res.body, res.contentType)}/${byteLength(res.body, res.contentType)}]\n\n`);
     return 0;
   };
 }

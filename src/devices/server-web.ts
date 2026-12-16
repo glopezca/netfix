@@ -8,7 +8,7 @@ import type { AppPayload } from '../net/packets.ts';
 import { hostFs } from './host-fs.ts';
 import { loadApacheConfig } from '../services/apache/conf.ts';
 import type { ApacheConfig } from '../services/apache/conf.ts';
-import { serveApache } from '../services/apache/serve.ts';
+import { apacheLogFiles, serveApache } from '../services/apache/serve.ts';
 import { confReader, webFs } from '../services/apache/vfs-view.ts';
 import { serveHttp, SERVER_BANNER, IIS_BANNER } from '../services/http-service.ts';
 import type { HttpRequest, HttpResponse } from '../web/http.ts';
@@ -59,6 +59,12 @@ export class ServerWeb {
   private current(): ApacheConfig | null {
     if (!this.loaded) this.reload();
     return this.linux() ? this.config : null;
+  }
+
+  /** The files of ErrorLog and CustomLog in /etc/apache2 (none on Windows). */
+  logFiles(): ReturnType<typeof apacheLogFiles> {
+    const cfg = this.current();
+    return cfg ? apacheLogFiles(cfg) : [];
   }
 
   /** Ports served by Apache/IIS (plus Roundcube's own port). */

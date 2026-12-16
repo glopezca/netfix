@@ -4,7 +4,7 @@
  */
 import { strftime } from '../../bash/prompt.ts';
 import type { HttpRequest, HttpResponse } from '../../web/http.ts';
-import { pathOnly } from '../../web/http.ts';
+import { byteLength, pathOnly } from '../../web/http.ts';
 
 /** What a log line can tell about one request. */
 export interface Hit {
@@ -37,7 +37,7 @@ function header(headers: Readonly<Record<string, string>> | undefined, name: str
 
 // shortcut: %O and %b count the body only (no status line or headers); upgrade if a lab compares exact byte counts.
 function field(h: Hit, name: string | undefined, code: string): string {
-  const bytes = new TextEncoder().encode(h.res.body).length;
+  const bytes = byteLength(h.res.body, h.res.contentType);
   const query = /\?.*$/.exec(h.req.path)?.[0] ?? '';
   const values: Readonly<Record<string, () => string>> = {
     h: () => h.ip, a: () => h.ip, A: () => '-', l: () => '-', u: () => (h.user ? escapeLogItem(h.user) : '-'),

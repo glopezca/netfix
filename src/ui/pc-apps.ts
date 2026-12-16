@@ -6,6 +6,7 @@ import type { AfterChange } from './host-ip.ts';
 import { livePanel } from './server-dhcp-dns.ts';
 import { renderHtml } from './html-render.ts';
 import { resolveLink } from '../web/url.ts';
+import { imageDataUrl } from '../web/mime.ts';
 import type { Pc } from '../devices/pc.ts';
 import { BrowserEngine } from '../clients/browser.ts';
 import type { BrowseResult, Navigation } from '../clients/browser.ts';
@@ -58,11 +59,18 @@ export function browserApp(pc: Pc, app: AfterChange): HTMLElement {
       return;
     }
     const res = r.response;
+    status.textContent = `${res.status} ${res.reason} · ${formatIp(r.ip)} · ${res.server}`;
+    const picture = imageDataUrl(res.body, res.contentType);
+    if (picture) { // an image opened by its URL: shown alone, as a browser does
+      view.replaceChildren(el('img', { class: 'browser-image', src: picture, alt: r.url }));
+      return;
+    }
     const page = renderHtml(res.contentType.startsWith('text/html') ? res.body : `<pre>${res.body.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] ?? c)}</pre>`, {
       link: (href) => go(resolveLink(r.url, href)),
       submit: (action, method, fields) => load(resolveLink(r.url, action || r.url), { method, form: fields, initiator: r.url }),
+      image: (src) => image(r.url, src),
     });
-    status.textContent = `${res.status} ${res.reason} · ${formatIp(r.ip)} · ${res.server}${page.title ? ` · ${page.title}` : ''}`;
+    if (page.title) status.textContent += ` · ${page.title}`;
     view.replaceChildren(page.body);
   };
   // A network that reaches out of the page (0.92.0): the page comes when its replies do, «Cargando…» meanwhile.
@@ -75,6 +83,15 @@ export function browserApp(pc: Pc, app: AfterChange): HTMLElement {
     void engine.openLive(target, nav).catch(failed).then((r) => { if (n === latest) show(r); });
   };
   const go = (target: string): void => load(target.trim());
+  /** An <img src>: an inline data:image, or a GET to the server (in its access log, as a real browser's). */
+  const image = async (page: string, src: string): Promise<string | null> => {
+    if (/^data:image\//i.test(src)) return src;
+    const target = resolveLink(page, src);
+    if (!/^https?:\/\//i.test(target)) return null;
+    const nav = { initiator: page };
+    const r = engine.live() ? await engine.openLive(target, nav) : engine.open(target, nav);
+    return r.kind === 'page' && r.response.status === 200 ? imageDataUrl(r.response.body, r.response.contentType) : null;
+  };
   const back = button('←', () => {
     history.pop();
     const prev = history.pop();

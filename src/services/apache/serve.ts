@@ -11,6 +11,7 @@ import { basicAuth, pathOnly, respond, forMethod } from '../../web/http.ts';
 import { logLine, resolveFormat } from './access-log.ts';
 import type { Hit } from './access-log.ts';
 import { h, page } from '../../web/html.ts';
+import { mimeOf } from '../../web/mime.ts';
 import type { ApacheConfig, Redirect, VHost } from './model.ts';
 import { resolveDir } from './htaccess.ts';
 import { authorize } from './authz.ts';
@@ -46,15 +47,22 @@ export interface ServeContext {
 
 const DEFAULT_ROOT = '/var/www/html';
 const DEFAULT_ERROR_LOG = '/var/log/apache2/error.log';
-const LEVELS = ['emerg', 'alert', 'crit', 'error', 'warn', 'notice', 'info', 'debug'];
-const TYPES: Readonly<Record<string, string>> = {
-  html: 'text/html; charset=UTF-8', htm: 'text/html; charset=UTF-8', css: 'text/css', js: 'text/javascript', json: 'application/json',
-  txt: 'text/plain; charset=UTF-8', xml: 'text/xml', svg: 'image/svg+xml', md: 'text/markdown', csv: 'text/csv',
-};
 
-function contentType(path: string): string {
-  return TYPES[/\.(\w+)$/.exec(path)?.[1]?.toLowerCase() ?? ''] ?? 'text/plain; charset=UTF-8';
+/** The log files Apache writes (ErrorLog, CustomLog/TransferLog of the main server and the virtual hosts), as it would. */
+export function apacheLogFiles(cfg: ApacheConfig): { readonly directive: 'ErrorLog' | 'CustomLog'; readonly file: string }[] {
+  const seen = new Set<string>();
+  const out: { directive: 'ErrorLog' | 'CustomLog'; file: string }[] = [];
+  const add = (directive: 'ErrorLog' | 'CustomLog', file: string): void => {
+    if (file.startsWith('|') || file.startsWith('syslog:') || seen.has(file)) return; // piped and syslog: no file
+    seen.add(file);
+    out.push({ directive, file });
+  };
+  for (const v of [cfg.main, ...cfg.vhosts]) add('ErrorLog', v.errorLog ?? cfg.main.errorLog ?? DEFAULT_ERROR_LOG);
+  for (const v of [cfg.main, ...cfg.vhosts]) for (const l of v.customLogs ?? cfg.main.customLogs ?? []) add('CustomLog', l.file);
+  return out;
 }
+const LEVELS = ['emerg', 'alert', 'crit', 'error', 'warn', 'notice', 'info', 'debug'];
+const contentType = mimeOf;
 
 function hostOf(req: HttpRequest): string {
   return (req.headers?.host ?? req.host).toLowerCase().replace(/:\d+$/, '');
