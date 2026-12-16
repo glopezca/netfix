@@ -132,6 +132,10 @@ export class LinuxShell extends BaseShell {
     return this.pause !== null;
   }
 
+  canPause(): boolean {
+    return this.localRunning();
+  }
+
   /** Only a command running is paused; resumed, the lines typed meanwhile run as if typed then (`replay` false: dropped). */
   setPaused(on: boolean, replay = true): void {
     if (on === (this.pause !== null)) return;

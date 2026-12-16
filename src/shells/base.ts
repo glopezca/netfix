@@ -56,6 +56,8 @@ export interface ShellSession {
   /** 0.113.0: pauses (true) or resumes the command running: its waits go on only when resumed, as the lines typed meanwhile. */
   setPaused?(on: boolean): void;
   paused?(): boolean;
+  /** 0.114.0: what runs now can be paused (bash's own command; not a live ping or ssh, nor cmd.exe's). */
+  canPause?(): boolean;
 }
 
 export const DEFAULT_SCREEN = { width: 80, height: 24 } as const;

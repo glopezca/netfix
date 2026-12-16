@@ -102,8 +102,28 @@ try {
   await page.mouse.click(pc4.x, pc4.y, { button: 'right' });
   await menu.locator('button[data-action="delete"]').click();
   assert.equal(await page.locator('g.device').count(), count - 1);
+  // 0.114.0: a command left running in a GNU/Linux router's terminal: ▶ on the router's side, Pausar / Reanudar / Detener.
+  await page.selectOption('select.select >> nth=0', 'linux-dmz');
+  await page.dblclick('g.device:has-text("FW")');
+  await page.click('.win-tab:has-text("Terminal GNU/Linux")');
+  await page.locator('.window input.term-input').first().fill('read nombre');
+  await page.keyboard.press('Enter');
+  await page.click('.win-close');
+  const mark = page.locator('g.activity-mark');
+  await page.locator('g.activity-mark.activity-running').waitFor({ state: 'attached', timeout: 5000 });
+  const fw = await page.locator('g.device:has-text("FW") .device-icon, g.device:has-text("FW") svg').first().boundingBox();
+  const at = await mark.boundingBox();
+  assert.ok(fw && at && at.y > fw.y + fw.height / 2 - 2 && at.y + at.height < fw.y + fw.height, `on the router's side: ${JSON.stringify({ fw, at })}`);
+  const fwAt = await center('g.device:has-text("FW")');
+  const runMenu = async () => { await page.mouse.click(fwAt.x, fwAt.y, { button: 'right' }); await menu.waitFor({ state: 'visible' }); return items(); };
+  assert.deepEqual(await runMenu(), ['Abrir', 'Pausar', 'Detener', 'Eliminar']);
+  await menu.locator('button[data-action="pause"]').click();
+  await page.locator('g.activity-mark.activity-paused').waitFor({ state: 'attached', timeout: 5000 });
+  assert.deepEqual(await runMenu(), ['Abrir', 'Reanudar', 'Detener', 'Eliminar']);
+  await menu.locator('button[data-action="stop"]').click();
+  await mark.waitFor({ state: 'detached', timeout: 5000 });
   assert.deepEqual(errors, []);
-  console.log(`e2e device menu OK: right click, Shift+F10 and long press open it, arrows and Escape, Abrir, Eliminar, a click outside closes it${panned ? ', a right drag pans' : ''}, double tap still opens`);
+  console.log(`e2e device menu OK: a program in a Linux router's terminal marked, paused (Reanudar offered) and stopped; right click, Shift+F10 and long press open it, arrows and Escape, Abrir, Eliminar, a click outside closes it${panned ? ', a right drag pans' : ''}, double tap still opens`);
 } finally {
   await browser.close();
   server.kill();

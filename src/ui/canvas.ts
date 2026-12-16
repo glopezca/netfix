@@ -39,8 +39,8 @@ export const WORLD_W = 2400;
 export const WORLD_H = 1600;
 const DOUBLE_TAP_MS = 350;
 
-/** Where the ▶/⏸ goes from the device's centre: a PC's screen, a server's upper rails (ui/icons.ts). */
-const ACTIVITY_AT: Readonly<Partial<Record<DeviceKind, readonly [number, number]>>> = { pc: [0, -7.5], server: [-2, -7.5] };
+/** Where the ▶/⏸ goes from the device's centre: a PC's screen, a server's upper rails, a router's side (ui/icons.ts). */
+const ACTIVITY_AT: Readonly<Partial<Record<DeviceKind, readonly [number, number]>>> = { pc: [0, -7.5], server: [-2, -7.5], linuxrouter: [0, 9] }; // a router's: its side, under the arrows
 
 const HINTS: Readonly<Record<Tool['kind'], MessageKey>> = { select: 'canvas.hint.select', cable: 'canvas.hint.cable', delete: 'canvas.hint.delete', place: 'canvas.hint.place', draw: 'canvas.hint.draw' };
 

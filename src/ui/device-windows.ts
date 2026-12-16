@@ -17,6 +17,7 @@ import { Pc } from '../devices/pc.ts';
 import { Server } from '../devices/server.ts';
 import type { Placed, DeviceKind } from '../net/topology.ts';
 import { createShell } from '../shells/factory.ts';
+import { registerDeviceRuns, type DeviceRun } from './device-activity.ts';
 import type { Tab } from './windows.ts';
 import { hostIpConfig } from './host-ip.ts';
 import { hostSettings } from './host-settings.ts';
@@ -106,6 +107,7 @@ export function forgetDevice(id: string): void {
     terminals.get(key)?.dispose();
     terminals.delete(key);
     footers.delete(key);
+    runs.delete(key);
   }
 }
 
@@ -113,6 +115,7 @@ export function forgetAll(): void {
   for (const t of terminals.values()) t.dispose();
   terminals.clear();
   footers.clear();
+  runs.clear();
 }
 
 export function openDeviceWindow(placed: Placed, host: WindowHost): void {
@@ -169,6 +172,7 @@ function shellTerminal(placed: Placed, h: Host, os: HostOs, app: WindowHost): Te
       closeEdit: () => shell.closeEdit?.() ?? [],
       screenFrame: (w, h) => shell.screenFrame?.(w, h) ?? null, screenKey: (k) => shell.screenKey?.(k) ?? [],
       applyPrompt: () => shell.applyTimestampPrompt?.(), later: () => shell.later?.() ?? null,
+      setPaused: (on) => shell.setPaused?.(on),
     };
     const footer = promptToggle(app.promptLock?.());
     footers.set(key, footer);
@@ -176,9 +180,19 @@ function shellTerminal(placed: Placed, h: Host, os: HostOs, app: WindowHost): Te
       intro, label: t(os === 'windows' ? 'win.cmdOf' : 'win.termOf', { name: placed.label }), afterRun: () => app.afterCommand(), footer: footer.root,
     });
     terminals.set(key, term);
+    const mine = term;
+    runs.set(key, {
+      state: () => (shell.running?.() ? (shell.paused?.() ? 'paused' : 'running') : null),
+      ...(shell.setPaused ? { setPaused: (on: boolean) => mine.setPaused(on), canPause: () => shell.canPause?.() ?? false } : {}),
+      stop: () => mine.interrupt(),
+    });
   }
   return term;
 }
+
+/** 0.114.0: a command left running in a device's terminal (its window closed or not): marked on the canvas, in its menu. */
+const runs = new Map<string, DeviceRun>();
+registerDeviceRuns((device) => [`${device.id}:linux`, `${device.id}:windows`].flatMap((k) => runs.get(k) ?? []));
 
 function openHostWindow(placed: Placed, h: Host, app: WindowHost, again?: { initial: string; like?: HTMLElement }): void {
   const disposers: (() => void)[] = [];

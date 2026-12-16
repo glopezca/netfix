@@ -181,7 +181,7 @@ clases y simulación se comparten entre subrutas. Quitar o cambiar uno es incomp
 |---|---|
 | `netfix/topology` | `deviceKindDef`, `macFromSeed`, `formatIp`, `formatMask`, `parseIp`, `parseMask`, `DETACHED`, `macPlus`, `CloudPort`, `defaultPort`, `portFromJson`, `portToJson`, `validatePort`, `Host`, `createShell`, `defaultUser`, `defaultLinuxUser`, `hostSystem`, `hostUsers`, `windowsAccount`, `registerProgram`, `hostFiles`, `registerLab`, `missionById` (0.99.0); `choosePcSystem`, `hasSystem` (0.100.0: el sistema de un PC y sus terminales, MultiOS = `'both'`); tipos `Example`, `ExtensionLab`, `Mission`, `MissionItem`, `LabGroupId`, `Server`, `Pc`, `Switch` (0.99.0), `PcSystem` (0.100.0), `NetDevice`, `Frame`, `IpPacket`, `SimClock`, `DeviceHooks`, `CloudPortSettings`, `HostOs`, `Cred`, `Vfs`, `ProgramDef`, `ProgramCall`, `ProgramDoc`, `ProgramSystem`, `HostFiles`, `FileEntry` |
 | `netfix/classroom` | `checkKind` (y los ya citados `registerCheckKind`, `checkFields`, `runOnHost`) |
-| `netfix/ui` | `registerDeviceUi`, `deviceUi`, `registerDeviceAction`, `registerDeviceActivity` (0.113.0), `el`, `uiRoot`, `button`, `field`, `input`, `message`, `onCommit`, `livePanel`, `forwardsSection`, `Terminal`, `checkMount`, `getLocale`, `onLocaleChange`, `setLocale` (0.86.0: un `netfix.code` del anfitrión en su idioma), `setStoryNames`, `setMissionChapters`, `shownDocGroups(missions?)`, `searchDocs`, `docBlock`, `docGroupIcon` (0.87.0: la documentación en la ayuda del anfitrión; los bloques y los iconos, con docs.css dentro de un `.netfix-root`); tipos `DeviceUi`, `DeviceWindowContext`, `Tab`, `Locale`, `DeviceAction`, `DeviceActivity`, `DeviceActivitySource`, `StoryNames`, `DocGroup`, `DocPage`, `DocBlock`, `SearchHit` |
+| `netfix/ui` | `registerDeviceUi`, `deviceUi`, `registerDeviceAction`, `registerDeviceActivity` (0.113.0), `registerDeviceRuns` (0.114.0), `el`, `uiRoot`, `button`, `field`, `input`, `message`, `onCommit`, `livePanel`, `forwardsSection`, `Terminal`, `checkMount`, `getLocale`, `onLocaleChange`, `setLocale` (0.86.0: un `netfix.code` del anfitrión en su idioma), `setStoryNames`, `setMissionChapters`, `shownDocGroups(missions?)`, `searchDocs`, `docBlock`, `docGroupIcon` (0.87.0: la documentación en la ayuda del anfitrión; los bloques y los iconos, con docs.css dentro de un `.netfix-root`); tipos `DeviceUi`, `DeviceWindowContext`, `Tab`, `Locale`, `DeviceAction`, `DeviceActivity`, `DeviceActivitySource`, `DeviceRun`, `DeviceRunsSource`, `StoryNames`, `DocGroup`, `DocPage`, `DocBlock`, `SearchHit` |
 
 **Laboratorios de una extensión (0.99.0).** `registerLab({ example, group, mission?, messages })` añade un laboratorio
 tras los de Netfix, al final del capítulo `group` del menú Laboratorios, con su misión guiada si la tiene (misma `id`; sus
@@ -244,6 +244,14 @@ que se apaga, vuelve, se ilumina en blanco y vuelve, despacio, o un ⏸ quieto; 
 tic en tiempo real). Una sesión de terminal dice si tiene una orden en marcha (`running()`: lee su entrada o espera en
 vivo) y la pausa (`setPaused(true)`: sus esperas siguen solo al reanudar, como las líneas escritas mientras tanto;
 Ctrl+C la termina igualmente); `Terminal.setPaused(on)` la pausa o reanuda y sigue lo que imprima después (un botón Pausa), y `Terminal.interrupt()` es Ctrl+C como si se pulsara (un botón Detener).
+
+**Programas de un equipo (0.114.0).** `registerDeviceRuns((device) => runs)` da los programas mismos: cada uno dice su
+estado (`state()`: `'running'`, `'paused'` o `null` si acabó), se pausa o reanuda (`setPaused(on)`; sin él, como los de
+cmd.exe, no se pausa; `canPause()` falso: ahora no, como un ping en vivo) y se detiene (`stop()`, Ctrl+C). El lienzo los marca y el menú del equipo añade, tras las
+entradas de las extensiones, «Pausar» (si alguno en marcha se puede pausar), «Reanudar» (si alguno está en pausa) y
+«Detener» (si hay alguno). Las terminales del propio Netfix son una de esas fuentes: una orden que se deja en marcha en
+la terminal de un PC, un servidor o un router GNU/Linux sigue al cerrar su ventana, marcada (en un router, en su
+lateral) y con esas entradas.
 
 **Reparto de las misiones (0.74.0).** Los textos de las misiones nombran un centro (`{school}`, de serie «IES Aula») y a
 su docente (`{teacher}`, de serie el de cada misión). `setStoryNames({ school, teacher })` pone los de la aplicación

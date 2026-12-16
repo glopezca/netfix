@@ -27,3 +27,33 @@ test('registerDeviceAction: one id each, a valid id, both languages', () => {
   assert.throws(() => registerDeviceAction({ id: 'Mal Id', label: { es: 'B', en: 'B' }, applies: () => true, run: () => undefined }), /no válido/);
   assert.throws(() => registerDeviceAction({ id: 'xsample-nolabel', label: { es: '', en: 'B' }, applies: () => true, run: () => undefined }), /texto/);
 });
+
+test('0.114.0: a device\'s programs — Pausar while one runs (if it can be), Reanudar while paused, Detener while any is', async () => {
+  const { registerDeviceRuns } = await import('../../src/ui/device-activity.ts');
+  const t = new Topology();
+  const srv = t.add('server', 0, 0);
+  const calls: string[] = [];
+  let state: 'running' | 'paused' | null = 'running';
+  registerDeviceRuns((d) => (d === srv.device ? [
+    { state: () => state, setPaused: (on) => { calls.push(on ? 'pause' : 'resume'); state = on ? 'paused' : 'running'; }, stop: () => { calls.push('stop'); state = null; } },
+    { state: () => 'running', stop: () => calls.push('stop-cmd') }, // cmd.exe's: not pausable
+    { state: () => 'running', setPaused: () => calls.push('never'), canPause: () => false, stop: () => calls.push('stop-ping') }, // a live ping
+  ] : []));
+  // Without the earlier tests' extension entries (xsample-*), registered for every device.
+  const core = (l: ReturnType<typeof menuEntries>): typeof l => l.filter((e) => !e.id.startsWith('xsample'));
+  const entries = (): ReturnType<typeof menuEntries> => core(menuEntries(srv, true, 'es-ES'));
+  assert.deepEqual(entries().map((e) => e.label), ['Abrir', 'Pausar', 'Detener', 'Eliminar']);
+  entries().find((e) => e.id === 'pause')?.run?.(srv);
+  assert.deepEqual(entries().map((e) => e.label), ['Abrir', 'Reanudar', 'Detener', 'Eliminar'], 'the cmd.exe one still runs, but cannot be paused');
+  assert.deepEqual(core(menuEntries(srv, true, 'en-GB')).map((e) => e.label), ['Open', 'Resume', 'Stop', 'Delete']);
+  entries().find((e) => e.id === 'stop')?.run?.(srv);
+  assert.deepEqual(calls, ['pause', 'stop', 'stop-cmd', 'stop-ping'], 'a live ping is stopped, never paused');
+  assert.deepEqual(core(menuEntries(t.add('pc', 50, 0), true, 'es-ES')).map((e) => e.label), ['Abrir', 'Eliminar'], 'nothing running: no entries');
+  // Chosen after the program ended (the menu was open meanwhile): no Ctrl+C on an idle shell.
+  state = 'running';
+  const stop = entries().find((e) => e.id === 'stop');
+  state = null;
+  calls.length = 0;
+  stop?.run?.(srv);
+  assert.deepEqual(calls, ['stop-cmd', 'stop-ping'], 'only those still running');
+});

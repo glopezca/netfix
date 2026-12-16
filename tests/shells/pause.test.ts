@@ -37,6 +37,7 @@ test('running while a command reads its input or waits; paused, a wait ends only
   assert.equal(sh.paused?.(), false, 'nothing running: nothing to pause');
   sh.run('read nombre');
   assert.equal(sh.running?.(), true, 'reading its input');
+  assert.equal(sh.canPause?.(), true, 'its own command: pausable');
   sh.setPaused?.(true);
   assert.deepEqual(sh.run('ana'), [], 'typed while paused: kept');
   assert.equal(sh.running?.(), true);
@@ -79,4 +80,14 @@ test('a device\'s activity: running wins over paused; none without a source sayi
   registerDeviceActivity((d) => (d === a ? 'running' : d === b ? 'paused' : null));
   assert.equal(deviceActivity(a), 'running');
   assert.equal(deviceActivity(b), 'paused');
+});
+
+test('0.114.0: a device\'s runs count in its activity; an ended one does not', async () => {
+  const { registerDeviceRuns } = await import('../../src/ui/device-activity.ts');
+  const [a] = lab();
+  let state: 'running' | 'paused' | null = 'paused';
+  registerDeviceRuns((d) => (d === a ? [{ state: () => state, stop: () => undefined }] : []));
+  assert.equal(deviceActivity(a), 'paused');
+  state = null;
+  assert.equal(deviceActivity(a), null);
 });
