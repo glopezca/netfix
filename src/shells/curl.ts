@@ -27,7 +27,7 @@ interface CurlOpts {
   headers: Record<string, string>;
   output?: string;
   remoteName: boolean;
-  /** -w: printed after the transfer, with %{http_code}, %{size_download}, %{content_type}, %{url_effective}. */
+  /** -w: printed after the transfer, with %{http_code}, %{size_download}, %{content_type}, %{url_effective}, %{redirect_url}. */
   writeOut?: string;
   error?: string;
 }
@@ -92,6 +92,7 @@ function writeOutText(format: string, res: Response | undefined, url: string): s
   const vars: Record<string, string> = {
     http_code: String(res?.status ?? 0).padStart(3, '0'), response_code: String(res?.status ?? 0),
     size_download: String(res ? new TextEncoder().encode(res.body).length : 0), content_type: res?.contentType ?? '', url_effective: url,
+    redirect_url: res && [301, 302, 303, 307, 308].includes(res.status) && res.headers?.location ? resolveLink(url, res.headers.location) : '',
   };
   return format.replace(/%\{(\w+)\}|%%|\\([nrt\\])/g, (m, k: string | undefined, e: string | undefined) =>
     (k !== undefined ? vars[k] ?? '' : e !== undefined ? ESCAPES[e] ?? m : '%'));

@@ -5,8 +5,10 @@
  */
 import { APACHE_ROOT, ENVVARS } from './defaults.ts';
 import { directiveModule, argError } from './directives.ts';
-import type { ApacheConfig, ConfReader, DirBlock, VHost } from './model.ts';
+import type { ApacheConfig, ConfReader, DirBlock, FileRule, VHost } from './model.ts';
 import { emptyVhost } from './model.ts';
+import { matchPattern } from '../../bash/glob.ts';
+import { addRewrite, newRewriteSet } from './rewrite.ts';
 
 export type { ApacheConfig, ConfReader, DirBlock, VHost } from './model.ts';
 
@@ -23,7 +25,7 @@ interface Frame {
   readonly line: number;
   readonly skip: boolean;
   readonly dir?: DirBlock;
-  readonly files?: RegExp;
+  readonly files?: FileRule;
 }
 
 /** AllowOverride's classes (lower case). */
@@ -48,12 +50,12 @@ export function moduleName(arg: string): string {
 export function words(line: string): string[] {
   const out: string[] = [];
   const re = /"((?:[^"\\]|\\.)*)"|(\S+)/g;
-  for (const m of line.matchAll(re)) out.push(m[1] !== undefined ? m[1].replace(/\\(.)/g, '$1') : m[2] ?? '');
+  for (const m of line.matchAll(re)) out.push(m[1] !== undefined ? m[1].replace(/\\"/g, '"') : m[2] ?? '');
   return out;
 }
 
 class Reader {
-  readonly config: ApacheConfig = { listens: [], modules: new Set(STATIC_MODULES), vhosts: [], main: emptyVhost('', 0), directories: [], directoryIndex: ['index.html'], warnings: [], defines: new Set(), serverTokens: 'OS', serverSignature: true, accessFileName: '.htaccess', logLevel: 'warn', deniedFiles: [], logFormats: new Map() };
+  readonly config: ApacheConfig = { listens: [], modules: new Set(STATIC_MODULES), vhosts: [], main: emptyVhost('', 0), directories: [], directoryIndex: ['index.html'], warnings: [], defines: new Set(), serverTokens: 'OS', serverSignature: true, accessFileName: '.htaccess', logLevel: 'warn', fileRules: [], logFormats: new Map() };
   private readonly io: ConfReader;
   private includes = 0;
   private vhost: VHost | null = null;
@@ -137,12 +139,18 @@ class Reader {
       return { name, file, line, skip: false };
     }
     if (lower === 'directory' || lower === 'directorymatch') {
-      const dir: DirBlock = { path: (args[0] ?? '').replace(/\/+$/, '') || '/', regex: lower === 'directorymatch' || args[0] === '~', options: {} };
+      const regex = lower === 'directorymatch' || args[0] === '~';
+      const path = (regex && args[0] === '~' ? args[1] : args[0]) ?? '';
+      if (regex) compileOrThrow(path, file, line);
+      const dir: DirBlock = { path: regex ? path : path.replace(/\/+$/, '') || '/', regex, options: {} };
       (this.vhost?.directories ?? this.config.directories).push(dir);
       return { name, file, line, skip: false, dir };
     }
-    if (lower === 'filesmatch') {
-      try { return { name, file, line, skip: false, files: new RegExp(args[0] ?? '') }; } catch { throw new SyntaxError(file, line, `Regular expression could not be compiled.`); }
+    if (lower === 'files' || lower === 'filesmatch') {
+      // shortcut: a <Files> section applies to the whole server, not only to the <Directory> or vhost around it.
+      const rule = { match: fileMatcher(lower, args, file, line), requires: [] };
+      this.config.fileRules.push(rule);
+      return { name, file, line, skip: false, files: rule };
     }
     return { name, file, line, skip: false };
   }
@@ -165,7 +173,19 @@ class Reader {
       case 'serveralias': if (this.vhost) this.vhost.serverAliases.push(...args.map((a) => a.toLowerCase())); break;
       case 'documentroot': scope.documentRoot = (args[0] ?? '').replace(/\/+$/, '') || '/'; break;
       case 'alias': scope.aliases.push({ url: args[0] ?? '', path: args[1] ?? '' }); break;
-      case 'redirect': case 'redirectpermanent': case 'redirecttemp': this.redirect(lower, args, scope); break;
+      case 'aliasmatch': scope.aliases.push({ url: args[0] ?? '', path: args[1] ?? '', regex: compileOrThrow(args[0] ?? '', file, line) }); break;
+      case 'redirect': case 'redirectpermanent': case 'redirecttemp': case 'redirectmatch': {
+        const r = redirectOf(lower, args);
+        if (typeof r === 'string') throw new SyntaxError(file, line, r);
+        scope.redirects.push(r);
+        break;
+      }
+      case 'rewriteengine': case 'rewriterule': case 'rewritecond': case 'rewritebase': case 'rewriteoptions': case 'rewritemap': {
+        const set = top?.dir ? (top.dir.rewrite ??= newRewriteSet()) : (scope.rewrite ??= newRewriteSet());
+        const bad = addRewrite(set, lower, args, top?.dir !== undefined);
+        if (bad) throw new SyntaxError(file, line, bad);
+        break;
+      }
       case 'directoryindex': if (top?.dir) top.dir.directoryIndex = args; else if (this.vhost) this.vhost.directoryIndex = args; else this.config.directoryIndex = args; break;
       case 'errordocument': scope.errorDocs[Number(args[0])] = args.slice(1).join(' '); break;
       case 'options': if (top?.dir) applyOptions(top.dir, args); break;
@@ -179,7 +199,7 @@ class Reader {
       case 'loglevel': this.config.logLevel = (args[args.length - 1] ?? 'warn').toLowerCase(); break;
       case 'serveradmin': scope.serverAdmin = args[0]; break;
       case 'userdir': this.userDir(args); break;
-      case 'deny': if (top?.dir && args.join(' ').toLowerCase() === 'from all') top.dir.access = 'denied'; break;
+      case 'deny': if (top?.files && args.join(' ').toLowerCase() === 'from all') top.files.requires.push(['all', 'denied']); else if (top?.dir && args.join(' ').toLowerCase() === 'from all') top.dir.access = 'denied'; break;
       case 'allow': if (top?.dir && args.join(' ').toLowerCase() === 'from all') top.dir.access = 'granted'; break;
       case 'servertokens': this.config.serverTokens = args[0] ?? 'OS'; break;
       case 'serversignature': this.config.serverSignature = (args[0] ?? '').toLowerCase() !== 'off'; break;
@@ -188,9 +208,8 @@ class Reader {
   }
 
   private require(args: string[], top: Frame | undefined): void {
-    const denied = args.join(' ').toLowerCase() === 'all denied';
-    if (top?.files && denied) this.config.deniedFiles.push(top.files);
-    if (top?.dir) (top.dir.requires ??= []).push(args);
+    if (top?.files) top.files.requires.push(args);
+    else if (top?.dir) (top.dir.requires ??= []).push(args);
   }
 
   private userDir(args: string[]): void {
@@ -223,11 +242,6 @@ class Reader {
     if (!this.config.listens.some((l) => l.port === port)) this.config.listens.push({ addr: m[1], port });
   }
 
-  private redirect(kind: string, args: string[], scope: VHost): void {
-    const status = kind === 'redirectpermanent' ? 301 : kind === 'redirecttemp' ? 302 : args.length === 3 ? statusOf(args[0] ?? '') : 302;
-    const [url = '', target = ''] = args.length === 3 ? args.slice(1) : args;
-    scope.redirects.push({ url, target, status });
-  }
 }
 
 /** A path relative to ServerRoot (ErrorLog, AuthUserFile), as Apache resolves it. */
@@ -255,16 +269,44 @@ export function overridesOf(args: readonly string[], file: string, line: number)
   return out;
 }
 
-function statusOf(word: string): number {
-  const w = word.toLowerCase();
-  return w === 'permanent' ? 301 : w === 'temp' ? 302 : w === 'seeother' ? 303 : w === 'gone' ? 410 : Number(word) || 302;
+const STATUS_WORDS: Readonly<Record<string, number>> = { permanent: 301, temp: 302, seeother: 303, gone: 410 };
+
+function compileOrThrow(pattern: string, file: string, line: number): RegExp {
+  try { return new RegExp(pattern); } catch { throw new SyntaxError(file, line, 'Regular expression could not be compiled.'); }
+}
+
+/** <Files "glob">, <Files ~ "regex"> or <FilesMatch "regex">: the names they apply to. */
+export function fileMatcher(section: string, args: readonly string[], file: string, line: number): (name: string) => boolean {
+  if (section === 'filesmatch' || args[0] === '~') {
+    const re = compileOrThrow((section === 'filesmatch' ? args[0] : args[1]) ?? '', file, line);
+    return (name) => re.test(name);
+  }
+  const glob = args[0] ?? '';
+  return (name) => matchPattern(glob, name);
+}
+
+/** Redirect [status] URL-path [URL], RedirectMatch [status] regex [URL]: a 3xx needs the URL, other statuses take none. */
+export function redirectOf(kind: string, args: readonly string[]): { url: string; target: string; status: number; regex?: RegExp } | string {
+  const name = kind === 'redirectmatch' ? 'RedirectMatch' : 'Redirect';
+  const first = (args[0] ?? '').toLowerCase();
+  const explicit = STATUS_WORDS[first] ?? (/^\d{3}$/.test(first) ? Number(first) : undefined);
+  const status = kind === 'redirectpermanent' ? 301 : kind === 'redirecttemp' ? 302 : explicit ?? 302;
+  const [url = '', target = ''] = explicit === undefined ? args : args.slice(1);
+  const redirect = status >= 300 && status < 400;
+  if (redirect && !target) return `${name} to non-URL`;
+  if (!redirect && target) return `${name} URL not valid for this status`;
+  if (kind !== 'redirectmatch') return { url, target, status };
+  try { return { url, target, status, regex: new RegExp(url) }; } catch { return 'Regular expression could not be compiled.'; }
 }
 
 function applyOptions(dir: DirBlock, args: string[]): void {
+  if (args.every((a) => !/^[+-]/.test(a))) { dir.options.indexes = false; dir.options.symlinks = false; }
   for (const a of args) {
     const name = a.replace(/^[+-]/, '').toLowerCase();
-    if (name === 'none') dir.options.indexes = false;
-    else if (name === 'all' || name === 'indexes') dir.options.indexes = !a.startsWith('-');
+    const on = !a.startsWith('-');
+    if (name === 'none') { dir.options.indexes = false; dir.options.symlinks = false; }
+    if (name === 'all' || name === 'indexes') dir.options.indexes = on;
+    if (name === 'all' || name === 'followsymlinks' || name === 'symlinksifownermatch') dir.options.symlinks = on;
   }
 }
 
