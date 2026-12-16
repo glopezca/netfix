@@ -39,6 +39,10 @@ export function webFs(fs: Vfs, cred: Cred = WWW_DATA): WebFs {
       if (fs.stat(path, cred).kind === 'dir') throw new FsError('ENOENT');
       return fs.readFile(path, cred);
     }),
+    // getpwnam, as root: the account's home directory (mod_userdir).
+    home: (user) => {
+      try { return fs.readFile('/etc/passwd').split('\n').map((l) => l.split(':')).find((f) => f[0] === user && f.length >= 7)?.[5] ?? null; } catch { return null; }
+    },
     list: (dir) => attempt((): WebEntry[] => fs.readdir(dir, cred).map((name) => {
       const st = fs.stat(`${dir === '/' ? '' : dir}/${name}`, cred);
       return { name, dir: st.kind === 'dir', size: st.size, mtime: st.mtime };

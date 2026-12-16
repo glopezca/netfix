@@ -111,15 +111,20 @@ export class ServerWeb {
     let res: HttpResponse | null;
     if (app) res = app.handler(this.server, req, peer, app.base);
     else if (!this.httpPorts().includes(port)) res = null;
-    else res = this.serveStatic(req, port);
+    else res = this.serveStatic(req, port, peer);
     if (res) this.server.log('http', `${formatIp(peer.ip)} - - "${req.method} ${req.path} HTTP/1.1" ${res.status} ${res.body.length}${port !== DEFAULT_HTTP_PORT ? ` (port ${port})` : ''}`);
     return res;
   }
 
-  private serveStatic(req: HttpRequest, port: number): HttpResponse {
+  private serveStatic(req: HttpRequest, port: number, peer: Peer): HttpResponse {
     const cfg = this.current();
     const fs = cfg ? hostFs(this.server) : undefined;
     if (!cfg || !fs) return serveHttp(this.server.services.http.files, req, this.linux() ? SERVER_BANNER : IIS_BANNER);
-    return serveApache(cfg, webFs(fs), req, port, SERVER_BANNER);
+    // ErrorLog: the parent process (root) appends; a missing directory loses the line, as Apache's failed open would.
+    const log = (file: string, line: string): void => {
+      if (file.startsWith('|') || file.startsWith('syslog:')) return; // piped logs and syslog: not simulated
+      try { fs.writeFile(file, `${line}\n`, undefined, true, 0o644); } catch { /* the log cannot be written */ }
+    };
+    return serveApache(cfg, webFs(fs), req, port, SERVER_BANNER, { client: `${formatIp(peer.ip)}:${peer.port}`, now: this.server.clock.now(), log });
   }
 }

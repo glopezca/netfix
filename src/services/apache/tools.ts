@@ -5,6 +5,7 @@ import { APACHE_ROOT, MODULE_DEPS } from './defaults.ts';
 import { loadApacheConfig } from './conf.ts';
 import type { ApacheConfig } from './conf.ts';
 import { confReader } from './vfs-view.ts';
+import { htpasswd } from './htpasswd.ts';
 
 type Kind = 'site' | 'mod' | 'conf';
 
@@ -151,4 +152,5 @@ function* apachectl(ctx: Ctx): Gen<number> {
 export const APACHE_TOOLS: ReadonlyMap<string, CommandFn> = new Map<string, CommandFn>([
   ['a2ensite', a2('site', true)], ['a2dissite', a2('site', false)], ['a2enmod', a2('mod', true)], ['a2dismod', a2('mod', false)],
   ['a2enconf', a2('conf', true)], ['a2disconf', a2('conf', false)], ['apache2ctl', apachectl], ['apachectl', apachectl],
+  ['htpasswd', htpasswd],
 ]);

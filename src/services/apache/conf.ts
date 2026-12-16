@@ -23,7 +23,11 @@ interface Frame {
   readonly line: number;
   readonly skip: boolean;
   readonly dir?: DirBlock;
+  readonly files?: RegExp;
 }
+
+/** AllowOverride's classes (lower case). */
+export const OVERRIDE_CLASSES = ['authconfig', 'fileinfo', 'indexes', 'limit', 'options'] as const;
 
 class SyntaxError extends Error {
   readonly file: string;
@@ -49,7 +53,7 @@ export function words(line: string): string[] {
 }
 
 class Reader {
-  readonly config: ApacheConfig = { listens: [], modules: new Set(STATIC_MODULES), vhosts: [], main: emptyVhost('', 0), directories: [], directoryIndex: ['index.html'], warnings: [], defines: new Set(), serverTokens: 'OS', serverSignature: true };
+  readonly config: ApacheConfig = { listens: [], modules: new Set(STATIC_MODULES), vhosts: [], main: emptyVhost('', 0), directories: [], directoryIndex: ['index.html'], warnings: [], defines: new Set(), serverTokens: 'OS', serverSignature: true, accessFileName: '.htaccess', logLevel: 'warn', deniedFiles: [] };
   private readonly io: ConfReader;
   private includes = 0;
   private vhost: VHost | null = null;
@@ -137,6 +141,9 @@ class Reader {
       (this.vhost?.directories ?? this.config.directories).push(dir);
       return { name, file, line, skip: false, dir };
     }
+    if (lower === 'filesmatch') {
+      try { return { name, file, line, skip: false, files: new RegExp(args[0] ?? '') }; } catch { throw new SyntaxError(file, line, `Regular expression could not be compiled.`); }
+    }
     return { name, file, line, skip: false };
   }
 
@@ -162,12 +169,34 @@ class Reader {
       case 'directoryindex': if (top?.dir) top.dir.directoryIndex = args; else if (this.vhost) this.vhost.directoryIndex = args; else this.config.directoryIndex = args; break;
       case 'errordocument': scope.errorDocs[Number(args[0])] = args.slice(1).join(' '); break;
       case 'options': if (top?.dir) applyOptions(top.dir, args); break;
-      case 'require': if (top?.dir) top.dir.access = args.join(' ').toLowerCase() === 'all denied' ? 'denied' : 'granted'; break;
+      case 'require': this.require(args, top); break;
+      case 'allowoverride': if (!top?.dir) throw new SyntaxError(file, line, 'AllowOverride not allowed here'); top.dir.overrides = overridesOf(args, file, line); break;
+      case 'accessfilename': this.config.accessFileName = args[0] ?? '.htaccess'; break;
+      case 'authtype': case 'authname': case 'authuserfile': if (top?.dir) setAuth(top.dir, lower, args[0] ?? ''); break;
+      case 'errorlog': scope.errorLog = serverPath(args[0] ?? ''); break;
+      case 'loglevel': this.config.logLevel = (args[args.length - 1] ?? 'warn').toLowerCase(); break;
+      case 'serveradmin': scope.serverAdmin = args[0]; break;
+      case 'userdir': this.userDir(args); break;
       case 'deny': if (top?.dir && args.join(' ').toLowerCase() === 'from all') top.dir.access = 'denied'; break;
+      case 'allow': if (top?.dir && args.join(' ').toLowerCase() === 'from all') top.dir.access = 'granted'; break;
       case 'servertokens': this.config.serverTokens = args[0] ?? 'OS'; break;
       case 'serversignature': this.config.serverSignature = (args[0] ?? '').toLowerCase() !== 'off'; break;
       default: break;
     }
+  }
+
+  private require(args: string[], top: Frame | undefined): void {
+    const denied = args.join(' ').toLowerCase() === 'all denied';
+    if (top?.files && denied) this.config.deniedFiles.push(top.files);
+    if (top?.dir) (top.dir.requires ??= []).push(args);
+  }
+
+  private userDir(args: string[]): void {
+    const u = (this.config.userDir ??= { dirs: [], disabledAll: false, disabled: new Set(), enabled: new Set() });
+    const [first = '', ...users] = args;
+    if (first.toLowerCase() === 'disabled') { if (users.length) users.forEach((x) => u.disabled.add(x)); else u.disabledAll = true; return; }
+    if (first.toLowerCase() === 'enabled') { users.forEach((x) => u.enabled.add(x)); return; }
+    u.dirs.splice(0, u.dirs.length, ...args);
   }
 
   private include(pattern: string, optional: boolean, file: string, line: number): void {
@@ -197,6 +226,31 @@ class Reader {
     const [url = '', target = ''] = args.length === 3 ? args.slice(1) : args;
     scope.redirects.push({ url, target, status });
   }
+}
+
+/** A path relative to ServerRoot (ErrorLog, AuthUserFile), as Apache resolves it. */
+export function serverPath(path: string): string {
+  return path.startsWith('/') || path.includes(':') ? path : `${APACHE_ROOT}/${path}`;
+}
+
+function setAuth(dir: DirBlock, directive: string, value: string): void {
+  const auth = (dir.auth = { ...dir.auth });
+  if (directive === 'authtype') auth.type = value;
+  else if (directive === 'authname') auth.name = value;
+  else auth.userFile = serverPath(value);
+}
+
+/** AllowOverride's arguments: None, All or classes (`Options=Indexes,…` counts as Options). */
+export function overridesOf(args: readonly string[], file: string, line: number): Set<string> {
+  const out = new Set<string>();
+  for (const a of args) {
+    const name = a.toLowerCase().replace(/=.*$/, '');
+    if (name === 'none') continue;
+    if (name === 'all') OVERRIDE_CLASSES.forEach((c) => out.add(c));
+    else if ((OVERRIDE_CLASSES as readonly string[]).includes(name) || name === 'nonfatal') { if (name !== 'nonfatal') out.add(name); }
+    else throw new SyntaxError(file, line, `Illegal override option ${a}`);
+  }
+  return out;
 }
 
 function statusOf(word: string): number {

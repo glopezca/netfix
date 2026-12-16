@@ -13,6 +13,25 @@ export interface DirBlock {
   readonly options: { indexes?: boolean };
   access?: 'granted' | 'denied';
   directoryIndex?: readonly string[];
+  /** AllowOverride: the classes a .htaccess may use here (authconfig, fileinfo, indexes, limit, options); empty = None. */
+  overrides?: ReadonlySet<string>;
+  /** Basic authentication (mod_auth_basic, mod_authn_file) and its Require lines (each line's words). */
+  auth?: Auth;
+  requires?: string[][];
+}
+
+export interface Auth {
+  type?: string;
+  name?: string;
+  userFile?: string;
+}
+
+/** mod_userdir: `UserDir public_html`, `UserDir disabled [users]`, `UserDir enabled users`. */
+export interface UserDir {
+  readonly dirs: string[];
+  disabledAll: boolean;
+  readonly disabled: Set<string>;
+  readonly enabled: Set<string>;
 }
 
 export interface VHost {
@@ -29,6 +48,8 @@ export interface VHost {
   readonly errorDocs: Record<number, string>;
   readonly directories: DirBlock[];
   directoryIndex?: readonly string[];
+  errorLog?: string;
+  serverAdmin?: string;
 }
 
 export interface ApacheConfig {
@@ -44,6 +65,11 @@ export interface ApacheConfig {
   serverSignature: boolean;
   readonly warnings: string[];
   readonly defines: Set<string>;
+  accessFileName: string;
+  logLevel: string;
+  userDir?: UserDir;
+  /** <FilesMatch regex> sections with `Require all denied` (Ubuntu's "^\.ht"). */
+  readonly deniedFiles: RegExp[];
 }
 
 export function emptyVhost(file: string, line: number, addr = '*', port = 0): VHost {

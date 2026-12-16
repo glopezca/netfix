@@ -1,9 +1,16 @@
-/** Answers a request from an Apache configuration: virtual host, Redirect, Alias, DocumentRoot, index, autoindex and errors. */
+/**
+ * Answers a request from an Apache configuration: virtual host, Redirect, Alias, UserDir (~user), DocumentRoot, the
+ * directory's settings with its .htaccess files (htaccess.ts), Require and Basic authentication, index, autoindex,
+ * ErrorDocument (text, a local page or another URL) and the error log (ErrorLog, LogLevel).
+ */
 import { wallMs } from '../../core/clock.ts';
+import { strftime } from '../../bash/prompt.ts';
 import type { HttpRequest, HttpResponse } from '../../web/http.ts';
 import { pathOnly, respond, forMethod } from '../../web/http.ts';
 import { h, page } from '../../web/html.ts';
-import type { ApacheConfig, DirBlock, VHost } from './model.ts';
+import type { ApacheConfig, VHost } from './model.ts';
+import { authorize, resolveDir } from './htaccess.ts';
+import type { Effective, LogEntry, Outcome } from './htaccess.ts';
 
 export type FsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: 'ENOENT' | 'EACCES' | 'ENOTDIR' };
 
@@ -14,14 +21,24 @@ export interface WebEntry {
   readonly mtime: number;
 }
 
-/** The server's file system as www-data sees it. */
+/** The server's file system as www-data sees it (and the accounts' home directories, for ~user). */
 export interface WebFs {
   kind(path: string): FsResult<'file' | 'dir'>;
   read(path: string): FsResult<string>;
   list(dir: string): FsResult<WebEntry[]>;
+  home?(user: string): string | null;
+}
+
+/** Who asked and when, and where the error log goes (as root). */
+export interface ServeContext {
+  readonly client: string;
+  readonly now: number;
+  readonly log: (file: string, line: string) => void;
 }
 
 const DEFAULT_ROOT = '/var/www/html';
+const DEFAULT_ERROR_LOG = '/var/log/apache2/error.log';
+const LEVELS = ['emerg', 'alert', 'crit', 'error', 'warn', 'notice', 'info', 'debug'];
 const TYPES: Readonly<Record<string, string>> = {
   html: 'text/html; charset=UTF-8', htm: 'text/html; charset=UTF-8', css: 'text/css', js: 'text/javascript', json: 'application/json',
   txt: 'text/plain; charset=UTF-8', xml: 'text/xml', svg: 'image/svg+xml', md: 'text/markdown', csv: 'text/csv',
@@ -57,6 +74,20 @@ function under(root: string, rest: string): string | null {
   return `${root.replace(/\/+$/, '')}/${parts.join('/')}`.replace(/\/+$/, '') || '/';
 }
 
+/** mod_userdir: /~ana/x → /home/ana/public_html/x (undefined: not a user's URL, or not one served). */
+function userPath(cfg: ApacheConfig, fs: WebFs, url: string): string | null | undefined {
+  const m = /^\/~([^/]+)(.*)$/.exec(url);
+  const u = cfg.userDir;
+  if (!m || !u || !cfg.modules.has('userdir') || u.dirs.length === 0) return undefined;
+  const [, user = '', rest = ''] = m;
+  if (u.disabledAll ? !u.enabled.has(user) : u.disabled.has(user)) return undefined;
+  const home = fs.home?.(user);
+  if (!home) return undefined;
+  const dir = u.dirs[0] ?? 'public_html';
+  const base = !dir.startsWith('/') ? `${home}/${dir}` : dir.includes('*') ? dir.replace('*', user) : `${dir}/${user}`;
+  return under(base, rest);
+}
+
 function mapPath(v: VHost, main: VHost, url: string): string | null {
   const aliases = [...v.aliases, ...main.aliases].sort((a, b) => b.url.length - a.url.length);
   for (const a of aliases) {
@@ -66,35 +97,63 @@ function mapPath(v: VHost, main: VHost, url: string): string | null {
   return under(v.documentRoot ?? main.documentRoot ?? DEFAULT_ROOT, url);
 }
 
-/** Merges the <Directory> sections that apply to a path (shorter paths first, vhost after global). */
-function dirSettings(cfg: ApacheConfig, v: VHost, path: string): { indexes: boolean; access: 'granted' | 'denied'; index: readonly string[] } {
-  const applies = (d: DirBlock): boolean => !d.regex && (path === d.path || path.startsWith(d.path === '/' ? '/' : `${d.path}/`));
-  const blocks = [...cfg.directories.filter(applies), ...v.directories.filter(applies)].sort((a, b) => a.path.length - b.path.length);
-  let indexes = false;
-  let access: 'granted' | 'denied' = 'granted';
-  let index = v.directoryIndex ?? cfg.directoryIndex;
-  for (const b of blocks) {
-    if (b.options.indexes !== undefined) indexes = b.options.indexes;
-    if (b.access) access = b.access;
-    if (b.directoryIndex) index = b.directoryIndex;
-  }
-  return { indexes: indexes && cfg.modules.has('autoindex'), access, index };
-}
+const parentOf = (path: string): string => path.replace(/\/[^/]*$/, '') || '/';
 
 function signature(cfg: ApacheConfig, banner: string, host: string, port: number): string {
   return cfg.serverSignature ? `${banner} Server at ${host} Port ${port}` : '';
 }
 
-function errorPage(cfg: ApacheConfig, v: VHost, status: number, banner: string, host: string, port: number): HttpResponse {
-  const custom = v.errorDocs[status] ?? cfg.main.errorDocs[status];
-  if (custom && !custom.startsWith('/')) return respond(banner, status, `${custom.replace(/^"|"$/g, '')}\n`);
-  const text: Readonly<Record<number, [string, string]>> = {
-    403: ['Forbidden', "You don't have permission to access this resource."],
-    404: ['Not Found', 'The requested URL was not found on this server.'],
-  };
-  const [title, msg] = text[status] ?? ['Error', 'Error'];
-  const sig = signature(cfg, banner, host, port);
-  return respond(banner, status, page(`${status} ${title}`, '', h('h1', {}, title), h('p', {}, msg), sig ? h('hr') : null, sig ? h('address', {}, sig) : null), {}, 'text/html; charset=iso-8859-1');
+const TEXTS: Readonly<Record<number, readonly [string, ...string[]]>> = {
+  401: ['Unauthorized', "This server could not verify that you are authorized to access the document requested.  Either you supplied the wrong credentials (e.g., bad password), or your browser doesn't understand how to supply the credentials required."],
+  403: ['Forbidden', "You don't have permission to access this resource."],
+  404: ['Not Found', 'The requested URL was not found on this server.'],
+  500: ['Internal Server Error', 'The server encountered an internal error or misconfiguration and was unable to complete your request.',
+    'Please contact the server administrator at ADMIN to inform them of the time this error occurred, and the actions you performed just before this error.',
+    'More information about this error may be available in the server error log.'],
+};
+
+interface Site { readonly cfg: ApacheConfig; readonly v: VHost; readonly fs: WebFs; readonly banner: string; readonly host: string; readonly port: number; readonly req: HttpRequest }
+
+function defaultPage(s: Site, status: number, extra = ''): string {
+  const [title = 'Error', ...msgs] = TEXTS[status] ?? [];
+  const admin = s.v.serverAdmin ?? s.cfg.main.serverAdmin ?? 'webmaster@localhost';
+  const sig = signature(s.cfg, s.banner, s.host, s.port);
+  return page(`${status} ${title}`, '', h('h1', {}, title), ...msgs.map((m) => h('p', {}, m.replace('ADMIN', admin))), extra ? h('p', {}, extra) : null, sig ? h('hr') : null, sig ? h('address', {}, sig) : null);
+}
+
+/** Apache serves a local ErrorDocument through an internal redirect: its access rules (Require, .ht files) apply too. */
+function localAllowed(s: Site, url: string, path: string): boolean {
+  if (s.cfg.deniedFiles.some((re) => re.test(path.slice(path.lastIndexOf('/') + 1)))) return false;
+  const r = resolveDir(s.cfg, s.v, parentOf(path), s.fs);
+  return r.ok && authorize(r.e, s.req, s.fs, url, path).status === 0;
+}
+
+/** The error answer: ErrorDocument (text, a local page, another URL) or Apache's own page. */
+function errorPage(s: Site, status: number, docs: Readonly<Record<number, string>>, realm?: string): HttpResponse {
+  const headers: Record<string, string> = realm === undefined ? {} : { 'www-authenticate': `Basic realm="${realm.replace(/"/g, '')}"` };
+  const custom = docs[status] ?? s.v.errorDocs[status] ?? s.cfg.main.errorDocs[status];
+  if (custom && /^\w+:\/\//.test(custom)) return respond(s.banner, 302, '', { location: custom });
+  if (custom && custom.startsWith('/')) {
+    const path = mapPath(s.v, s.cfg.main, custom);
+    const body = path && localAllowed(s, custom, path) ? s.fs.read(path) : null;
+    if (body?.ok) return respond(s.banner, status, body.value, headers, contentType(path ?? ''));
+    return respond(s.banner, status, defaultPage(s, status, 'Additionally, a 404 Not Found error was encountered while trying to use an ErrorDocument to handle the request.'), headers, 'text/html; charset=iso-8859-1');
+  }
+  if (custom) return respond(s.banner, status, `${custom.replace(/^"|"$/g, '')}\n`, headers);
+  return respond(s.banner, status, defaultPage(s, status), headers, 'text/html; charset=iso-8859-1');
+}
+
+/** ap_escape_logitem: a URL or user name cannot add lines to the log. */
+const escapeLog = (m: string): string => m.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
+
+/** "[Tue Dec 15 10:12:01.123456 2026] [core:alert] [pid 2318:tid 140245170644864] [client 10.0.0.2:51234] …" when LogLevel lets it. */
+function writeLog(s: Site, ctx: ServeContext | undefined, entry: LogEntry | undefined): void {
+  if (!ctx || !entry) return;
+  const limit = LEVELS.indexOf(s.cfg.logLevel);
+  if (LEVELS.indexOf(entry.level) > (limit < 0 ? LEVELS.indexOf('warn') : limit)) return;
+  const micro = String((ctx.now % 1000) * 1000).padStart(6, '0');
+  const stamp = `${strftime('%a %b %d %H:%M:%S', ctx.now)}.${micro} ${strftime('%Y', ctx.now)}`;
+  ctx.log(s.v.errorLog ?? s.cfg.main.errorLog ?? DEFAULT_ERROR_LOG, `[${stamp}] [${entry.module}:${entry.level}] [pid 2318:tid 140245170644864] [client ${ctx.client}] ${escapeLog(entry.message)}`);
 }
 
 function autoindex(url: string, entries: readonly WebEntry[], sig: string): string {
@@ -105,8 +164,8 @@ function autoindex(url: string, entries: readonly WebEntry[], sig: string): stri
   return page(`Index of ${url}`, '', h('h1', {}, `Index of ${url}`), h('table', {}, h('tr', {}, h('th', {}, 'Name'), h('th', {}, 'Last modified'), h('th', {}, 'Size')), parent, rows), sig ? h('hr') : null, sig ? h('address', {}, sig) : null);
 }
 
-function redirectFor(v: VHost, main: VHost, url: string, banner: string): HttpResponse | null {
-  for (const r of [...v.redirects, ...main.redirects]) {
+function redirectFor(list: readonly VHost['redirects'][number][], url: string, banner: string): HttpResponse | null {
+  for (const r of list) {
     const base = r.url.replace(/\/+$/, '');
     if (url !== base && !url.startsWith(`${base}/`) && !(base === '' && url.startsWith('/'))) continue;
     const location = `${r.target.replace(/\/+$/, '')}${url.slice(base.length)}`;
@@ -119,31 +178,48 @@ function decodePath(raw: string): string {
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
 
-export function serveApache(cfg: ApacheConfig, fs: WebFs, req: HttpRequest, port: number, banner: string): HttpResponse {
-  const host = hostOf(req);
-  const v = selectVhost(cfg, port, host);
-  const shownHost = v.serverName ?? host;
+/** The directory's contents: its index, the autoindex listing or 403. */
+function serveDir(s: Site, req: HttpRequest, url: string, path: string, e: Effective, fail: (o: Outcome) => HttpResponse): HttpResponse {
+  if (!url.endsWith('/')) return respond(s.banner, 301, '', { location: `http://${req.headers?.host ?? req.host}${url}/` });
+  for (const name of e.index) {
+    const file = s.fs.read(`${path === '/' ? '' : path}/${name}`);
+    if (file.ok) return respond(s.banner, 200, file.value, {}, contentType(name));
+  }
+  const noIndex: Outcome = { status: 403, log: { module: 'autoindex', level: 'error', message: `AH01276: Cannot serve directory ${path}/: No matching DirectoryIndex (${e.index.join(',')}) found, and server-generated directory index forbidden by Options directive` } };
+  if (!e.indexes) return fail(noIndex);
+  const list = s.fs.list(path);
+  return list.ok ? respond(s.banner, 200, autoindex(url, list.value, signature(s.cfg, s.banner, s.host, s.port))) : fail({ status: 403 });
+}
+
+export function serveApache(cfg: ApacheConfig, fs: WebFs, req: HttpRequest, port: number, banner: string, ctx?: ServeContext): HttpResponse {
+  const v = selectVhost(cfg, port, hostOf(req));
+  const s: Site = { cfg, v, fs, banner, host: v.serverName ?? hostOf(req), port, req };
   const url = decodePath(pathOnly(req.path));
-  const moved = redirectFor(v, cfg.main, url, banner);
+  const moved = redirectFor([...v.redirects, ...cfg.main.redirects], url, banner);
   if (moved) return forMethod(req, moved);
-  const path = mapPath(v, cfg.main, url);
-  const fail = (status: number): HttpResponse => forMethod(req, errorPage(cfg, v, status, banner, shownHost, port));
-  if (path === null) return fail(403);
+  let docs: Readonly<Record<number, string>> = {};
+  const fail = (o: Outcome): HttpResponse => {
+    writeLog(s, ctx, o.status === 0 ? undefined : o.log);
+    return errorPage(s, o.status, docs, o.status === 401 ? o.realm ?? '' : undefined);
+  };
+  const path = userPath(cfg, fs, url) ?? mapPath(v, cfg.main, url);
+  if (path === null) return forMethod(req, fail({ status: 403 }));
   const kind = fs.kind(path);
-  if (!kind.ok) return fail(kind.code === 'EACCES' ? 403 : 404);
-  const dirOf = kind.value === 'dir' ? path : path.replace(/\/[^/]*$/, '') || '/';
-  const settings = dirSettings(cfg, v, dirOf);
-  if (settings.access === 'denied') return fail(403);
-  if (kind.value === 'file') {
-    const body = fs.read(path);
-    return body.ok ? forMethod(req, respond(banner, 200, body.value, {}, contentType(path))) : fail(body.code === 'EACCES' ? 403 : 404);
+  const resolved = resolveDir(cfg, v, kind.ok && kind.value === 'dir' ? path : parentOf(path), fs);
+  if (!resolved.ok) return forMethod(req, fail(resolved.outcome));
+  const e = resolved.e;
+  docs = e.errorDocs;
+  const local = redirectFor(e.redirects, url, banner);
+  if (local) return forMethod(req, local);
+  const name = path.slice(path.lastIndexOf('/') + 1);
+  if (cfg.deniedFiles.some((re) => re.test(name))) return forMethod(req, fail({ status: 403, log: { module: 'authz_core', level: 'error', message: `AH01630: client denied by server configuration: ${path}` } }));
+  const allowed = authorize(e, req, fs, url, path);
+  if (allowed.status !== 0) return forMethod(req, fail(allowed));
+  if (!kind.ok) {
+    if (kind.code === 'EACCES') return forMethod(req, fail({ status: 403, log: { module: 'core', level: 'error', message: `AH00035: access to ${url} denied (filesystem path '${path}') because search permissions are missing on a component of the path` } }));
+    return forMethod(req, fail({ status: 404, log: { module: 'core', level: 'info', message: `AH00128: File does not exist: ${path}` } }));
   }
-  if (!url.endsWith('/')) return forMethod(req, respond(banner, 301, '', { location: `http://${req.headers?.host ?? req.host}${url}/` }));
-  for (const name of settings.index) {
-    const file = fs.read(`${path === '/' ? '' : path}/${name}`);
-    if (file.ok) return forMethod(req, respond(banner, 200, file.value, {}, contentType(name)));
-  }
-  if (!settings.indexes) return fail(403);
-  const list = fs.list(path);
-  return list.ok ? forMethod(req, respond(banner, 200, autoindex(url, list.value, signature(cfg, banner, shownHost, port)))) : fail(403);
+  if (kind.value === 'dir') return forMethod(req, serveDir(s, req, url, path, e, fail));
+  const body = fs.read(path);
+  return forMethod(req, body.ok ? respond(banner, 200, body.value, {}, contentType(path)) : fail({ status: body.code === 'EACCES' ? 403 : 404 }));
 }
