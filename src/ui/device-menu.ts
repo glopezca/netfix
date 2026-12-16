@@ -4,7 +4,7 @@
  * screens. Abrir first, then the entries extensions register for that device, then Eliminar when the lab is editable.
  */
 import type { Placed } from '../net/topology.ts';
-import { deviceRuns } from './device-activity.ts';
+import { deviceRuns, type DeviceRun } from './device-activity.ts';
 import type { Locale } from '../i18n/locale.ts';
 import { getLocale } from '../i18n/locale.ts';
 import { t } from '../i18n/t.ts';
@@ -45,13 +45,14 @@ export function menuEntries(placed: Placed, editable: boolean, locale: Locale = 
 /** 0.114.0: its programs (device-activity.ts): Pausar while one runs, Reanudar while one is paused, Detener while any is. */
 function runEntries(placed: Placed, locale: Locale): MenuEntry[] {
   const runs = deviceRuns(placed.device);
-  const pausable = runs.filter((r) => r.state() === 'running' && r.setPaused);
-  const paused = runs.filter((r) => r.state() === 'paused');
+  const pausable = (r: DeviceRun): boolean => r.state() === 'running' && !!r.setPaused && (r.canPause?.() ?? true);
+  const paused = (r: DeviceRun): boolean => r.state() === 'paused';
   const entry = (id: 'pause' | 'resume' | 'stop', act: () => void): MenuEntry => ({ id, label: t(`canvas.menu.${id}`, undefined, locale), run: act });
+  // Each entry looks again when chosen: a program may have ended while the menu was open (no stray ^C).
   return [
-    ...(pausable.length ? [entry('pause', () => { for (const r of pausable) r.setPaused?.(true); })] : []),
-    ...(paused.length ? [entry('resume', () => { for (const r of paused) r.setPaused?.(false); })] : []),
-    ...(runs.length ? [entry('stop', () => { for (const r of runs) r.stop(); })] : []),
+    ...(runs.some(pausable) ? [entry('pause', () => { for (const r of runs.filter(pausable)) r.setPaused?.(true); })] : []),
+    ...(runs.some(paused) ? [entry('resume', () => { for (const r of runs.filter(paused)) r.setPaused?.(false); })] : []),
+    ...(runs.length ? [entry('stop', () => { for (const r of runs) if (r.state() !== null) r.stop(); })] : []),
   ];
 }
 

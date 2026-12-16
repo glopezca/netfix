@@ -11,10 +11,14 @@ export type DeviceActivitySource = (device: NetDevice) => DeviceActivity | null;
 
 const sources: DeviceActivitySource[] = [];
 
-/** 0.114.0: a program on a device: its state (null: ended), pausing it (absent: it cannot be, as cmd.exe's) and Ctrl+C. */
+/**
+ * 0.114.0: a program on a device: its state (null: ended), pausing it (absent, or `canPause` false: it cannot be now —
+ * cmd.exe's, a live ping) and Ctrl+C.
+ */
 export interface DeviceRun {
   state(): DeviceActivity | null;
   setPaused?(on: boolean): void;
+  canPause?(): boolean;
   stop(): void;
 }
 export type DeviceRunsSource = (device: NetDevice) => readonly DeviceRun[];

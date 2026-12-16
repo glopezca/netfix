@@ -247,7 +247,7 @@ Ctrl+C la termina igualmente); `Terminal.setPaused(on)` la pausa o reanuda y sig
 
 **Programas de un equipo (0.114.0).** `registerDeviceRuns((device) => runs)` da los programas mismos: cada uno dice su
 estado (`state()`: `'running'`, `'paused'` o `null` si acabó), se pausa o reanuda (`setPaused(on)`; sin él, como los de
-cmd.exe, no se pausa) y se detiene (`stop()`, Ctrl+C). El lienzo los marca y el menú del equipo añade, tras las
+cmd.exe, no se pausa; `canPause()` falso: ahora no, como un ping en vivo) y se detiene (`stop()`, Ctrl+C). El lienzo los marca y el menú del equipo añade, tras las
 entradas de las extensiones, «Pausar» (si alguno en marcha se puede pausar), «Reanudar» (si alguno está en pausa) y
 «Detener» (si hay alguno). Las terminales del propio Netfix son una de esas fuentes: una orden que se deja en marcha en
 la terminal de un PC, un servidor o un router GNU/Linux sigue al cerrar su ventana, marcada (en un router, en su

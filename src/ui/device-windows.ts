@@ -183,7 +183,7 @@ function shellTerminal(placed: Placed, h: Host, os: HostOs, app: WindowHost): Te
     const mine = term;
     runs.set(key, {
       state: () => (shell.running?.() ? (shell.paused?.() ? 'paused' : 'running') : null),
-      ...(shell.setPaused ? { setPaused: (on: boolean) => mine.setPaused(on) } : {}),
+      ...(shell.setPaused ? { setPaused: (on: boolean) => mine.setPaused(on), canPause: () => shell.canPause?.() ?? false } : {}),
       stop: () => mine.interrupt(),
     });
   }

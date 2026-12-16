@@ -37,6 +37,7 @@ test('running while a command reads its input or waits; paused, a wait ends only
   assert.equal(sh.paused?.(), false, 'nothing running: nothing to pause');
   sh.run('read nombre');
   assert.equal(sh.running?.(), true, 'reading its input');
+  assert.equal(sh.canPause?.(), true, 'its own command: pausable');
   sh.setPaused?.(true);
   assert.deepEqual(sh.run('ana'), [], 'typed while paused: kept');
   assert.equal(sh.running?.(), true);
