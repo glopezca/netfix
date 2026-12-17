@@ -158,10 +158,14 @@ export class Terminal {
     else if (key === 'ArrowUp' || key === 'ArrowDown') this.browseHistory(key === 'ArrowUp' ? -1 : 1);
     else if (key === 'ArrowLeft' || key === 'ArrowRight') this.moveCaret(key === 'ArrowLeft' ? -1 : 1);
     else if (key === 'Home' || key === 'End') this.moveCaret(key === 'Home' ? -this.input.value.length : this.input.value.length);
-    else if (key === 'PageUp' || key === 'PageDown') this.screen.scrollBy({ top: (key === 'PageUp' ? -1 : 1) * this.screen.clientHeight * PAGE_FRACTION });
+    else if (key === 'PageUp' || key === 'PageDown') this.scrollPage(key === 'PageUp' ? -1 : 1);
     else if (key === '^C') this.ctrlKey('c');
     else if (key === '^D') this.ctrlKey('d');
     this.input.focus({ preventScroll: true });
+  }
+
+  private scrollPage(direction: -1 | 1): void {
+    this.screen.scrollBy({ top: direction * this.screen.clientHeight * PAGE_FRACTION });
   }
 
   private moveCaret(delta: number): void {
@@ -287,6 +291,8 @@ export class Terminal {
     if (e.key === 'Enter') { e.preventDefault(); this.submit(); }
     else if (e.key === 'Tab') { e.preventDefault(); this.complete(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); this.browseHistory(e.key === 'ArrowUp' ? -1 : 1); }
+    // RePág/AvPág (also with Shift, as in GNOME Terminal) roll the screen: the command line has the focus, so they never reached it
+    else if (e.key === 'PageUp' || e.key === 'PageDown') { e.preventDefault(); this.scrollPage(e.key === 'PageUp' ? -1 : 1); }
     else if (ctrl && ['z', 'c', 'd', 'l'].includes(k) && !(k === 'c' && this.input.selectionStart !== this.input.selectionEnd)) {
       if (this.ctrlKey(k)) e.preventDefault();
     }

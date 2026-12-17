@@ -122,3 +122,27 @@ test('.htaccess <Files> and <FilesMatch> with Require; <DirectoryMatch> in the c
   htaccess(root, 'Require ip 10.0.1.0/24');
   assert.equal(code(client, 'http://10.0.0.2/app/index.html'), '403');
 });
+
+test('RewriteRule ^error-([0-9]{3})$: matches only per directory (no leading slash); in a VirtualHost it needs ^/', () => {
+  const { root, client } = lab();
+  root.run('a2enmod rewrite >/dev/null; mkdir -p /var/www/html/error && echo "<h1>Error 500 a medida</h1>" > /var/www/html/error/500.html');
+  const site = (inside: string): void => {
+    root.run(`cat > /etc/apache2/sites-available/000-default.conf <<'EOF'\n<VirtualHost *:80>\nDocumentRoot /var/www/html\nErrorDocument 500 /error/500.html\n${inside}\n</VirtualHost>\nEOF`);
+    root.run('systemctl reload apache2');
+  };
+  // In the virtual host the rules see the URL path with its slash, /error-500: ^error- never matches
+  site('RewriteEngine On\nRewriteRule ^error-([0-9]{3})$ /error/$1.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '404');
+  site('RewriteEngine On\nRewriteRule ^/error-([0-9]{3})$ /error/$1.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html');
+  // Per directory (<Directory> or .htaccess) the directory's prefix is taken off: error-500, the rule as written works
+  site('<Directory /var/www/html>\n    RewriteEngine On\n    RewriteRule ^error-([0-9]{3})$ /error/$1.html [R=302,L]\n</Directory>');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html');
+  assert.match(client.run('curl -sL http://10.0.0.2/error-500').join(''), /Error 500 a medida/);
+  // .htaccess counts only where AllowOverride lets it (Ubuntu: None for /var/www)
+  site('');
+  root.run(`printf 'RewriteEngine On\\nRewriteRule ^error-([0-9]{3})$ /error/$1.html [R=302,L]\\n' > /var/www/html/.htaccess`);
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '404', 'AllowOverride None: .htaccess ignored');
+  site('<Directory /var/www/html>\n    AllowOverride All\n</Directory>');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html');
+});
