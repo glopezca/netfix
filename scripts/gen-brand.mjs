@@ -1,4 +1,4 @@
-// Generates src/ui/brand-data.ts (Netfix logo, isologos and favicon as data URIs) from assets/brand/.
+// Generates src/core/brand-data.ts (Netfix logo, isologos and favicon as data URIs) from assets/brand/.
 // Usage: node scripts/gen-brand.mjs [--stdout]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -36,4 +36,4 @@ ${entries.join('\n')}
 `;
 
 if (process.argv.includes('--stdout')) process.stdout.write(source);
-else writeFileSync(join(root, 'src/ui/brand-data.ts'), source);
+else writeFileSync(join(root, 'src/core/brand-data.ts'), source);

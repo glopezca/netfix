@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const DIRS = ['src/ui', 'src/web', 'src/clients'];
-const SKIP_FILES = new Set(['src/ui/brand-data.ts']);
+const SKIP_FILES = new Set(['src/core/brand-data.ts']);
 const LITERAL = /(['`])((?:(?!\1)[^\\]|\\.)*?)\1/g;
 const SPANISH_CHARS = /[áéíóúñÁÉÍÓÚÑ¿¡]/;
 const SPANISH_WORDS = /^(Guardar|Eliminar|Borrar|Añadir|Nombre|Usuario|Contraseña|Servicios?|Equipo|Correo|Activado|Desactivado|Puerto|Tipo|Valor|Dominio|Registros|Estado|Aplicar|Cancelar|Cerrar|Abrir|Enviar|Recibir|Buscar|Navegador|Ninguna?|Ninguno)$/;

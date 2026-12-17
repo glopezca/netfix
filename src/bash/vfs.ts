@@ -230,6 +230,7 @@ export class Vfs {
 
   private writeMounted(dir: FsNode & { kind: 'dir'; mount?: DirMount }, name: string, content: string, cred: Cred, append: boolean): void {
     if (!canAccess(dir, cred, 2)) throw new FsError('EACCES');
+    if (dir.children.has(name)) throw new FsError('EISDIR');
     if (content.length > MAX_FILE) throw new FsError('EFBIG');
     const mount = dir.mount as DirMount;
     mount.write(name, append ? (mount.read(name) ?? '') + content : content);
@@ -261,7 +262,7 @@ export class Vfs {
     if (parents && !this.tryLookup(parentPath, cred)) this.mkdir(parentPath, cred, true, mode);
     const parent = this.lookup(parentPath, cred);
     if (parent.kind !== 'dir') throw new FsError('ENOTDIR');
-    if (parent.mount) throw new FsError('EPERM');
+    // a service-backed folder (/var/www/html) keeps its files in the service and its subfolders as ordinary ones
     if (!canAccess(parent, cred, 2)) throw new FsError('EACCES');
     parent.children.set(basename(p), { kind: 'dir', children: new Map(), mode: cred.uid === 0 ? 0o755 : mode, uid: cred.uid, gid: cred.gid, mtime: this.now(), dirty: true });
   }
@@ -306,7 +307,9 @@ export class Vfs {
       this.remove(src, cred);
       return;
     }
-    if (target.mount) throw new FsError('EPERM');
+    if (target.mount && node.kind !== 'dir') throw new FsError('EPERM');
+    if (target.mount?.read(basename(dst)) !== undefined) throw new FsError('ENOTDIR'); // a folder never hides a service file
+    if (node.kind === 'dir' && node.mount) throw new FsError('EPERM'); // the service folder itself stays where it is
     if (node.kind === 'file' && node.generated) throw new FsError('EROFS');
     if (!canAccess(target, cred, 2) || !canAccess(parent, cred, 2)) throw new FsError('EACCES');
     const existing = target.children.get(basename(dst));

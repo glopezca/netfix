@@ -8,7 +8,7 @@ import type { Pc } from '../../src/devices/pc.ts';
 import type { Switch } from '../../src/devices/switch.ts';
 import { createShell } from '../../src/shells/factory.ts';
 import { textLines } from '../../src/shells/linux.ts';
-import { validFileRecords, exportFiles } from '../../src/bash/vfs-persist.ts';
+import { validFileRecords, exportFiles, importFiles } from '../../src/bash/vfs-persist.ts';
 import { hostSystem, hostUsers } from '../../src/shells/host-system.ts';
 import { parseIp } from '../../src/core/ip.ts';
 
@@ -77,6 +77,37 @@ test('sudo asks the account password and root writes the web root served by Apac
   assert.deepEqual(sh.run('sudo rm /var/www/html/nuevo.html; ls /var/www/html'), ['ayuda.html  index.html']);
   const ana = createShell(srv, 'linux', 'ana');
   assert.deepEqual(ana.run('sudo -v'), ['ana is not in the sudoers file.']);
+});
+
+test('the default page is Apache2\'s on Ubuntu, with the Netfix logo from /icons/ and how to browse it', () => {
+  const { t, pc } = lab();
+  t.settle();
+  const client = createShell(pc, 'linux');
+  const page = client.run('curl -s http://10.0.0.2/').join('\n');
+  assert.match(page, /<img class="web-apache-logo" src="\/icons\/netfix-logo\.webp"/);
+  assert.match(page, /¡Funciona![\s\S]*Navegar por este servidor[\s\S]*curl http:\/\/IP\//);
+  assert.match(client.run('curl -sI http://10.0.0.2/icons/netfix-logo.webp').join('\n'), /200 OK[\s\S]*Content-Type: image\/webp/);
+});
+
+test('root makes folders in the web root: their files are served, saved with the lab and back on loading', () => {
+  const { t, srv, pc } = lab();
+  t.settle();
+  const sh = createShell(srv, 'linux');
+  sh.run('sudo -v');
+  sh.run('cisco');
+  assert.deepEqual(sh.run('sudo mkdir -p /var/www/html/css/temas /var/www/html/img; echo "h1{}" | sudo tee /var/www/html/css/temas/a.css >/dev/null; ls /var/www/html').map(plain), ['ayuda.html  css  img  index.html']);
+  assert.deepEqual(sh.run('mkdir /var/www/html/x').map(plain), ['mkdir: cannot create directory ‘/var/www/html/x’: Permission denied']);
+  assert.match(sh.run('sudo mkdir /var/www/html/index.html').join(''), /File exists/);
+  assert.match(sh.run('echo x | sudo tee /var/www/html/img').join(''), /Is a directory/);
+  assert.match(sh.run('sudo mkdir /tmp/d; sudo mv /tmp/d /var/www/html/index.html').join(''), /Not a directory/);
+  assert.match(sh.run('sudo mv /var/www/html /var/www/otra').join(''), /not permitted/);
+  assert.deepEqual(createShell(pc, 'linux').run('curl -s http://10.0.0.2/css/temas/a.css'), ['h1{}']);
+  const saved = exportFiles(hostSystem(srv).fs).filter((r) => r.path.startsWith('/var/www/html/'));
+  assert.deepEqual(saved.map((r) => r.path), ['/var/www/html/css', '/var/www/html/css/temas', '/var/www/html/css/temas/a.css', '/var/www/html/img']);
+  const again = lab();
+  importFiles(hostSystem(again.srv).fs, saved);
+  assert.deepEqual(createShell(again.srv, 'linux').run('cat /var/www/html/css/temas/a.css; ls -d /var/www/html/img').map(plain), ['h1{}', '/var/www/html/img']);
+  assert.deepEqual(sh.run('sudo mv /var/www/html/img /var/www/html/fotos; sudo rm -r /var/www/html/css; ls /var/www/html').map(plain), ['ayuda.html  fotos  index.html']);
 });
 
 test('nano and vim open an edit request; saving writes with the user credentials', () => {

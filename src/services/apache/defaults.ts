@@ -1,3 +1,4 @@
+import { BRAND } from '../../core/brand-data.ts';
 /** /etc/apache2 as installed by Ubuntu's apache2 package (comments shortened). */
 
 export const APACHE_ROOT = '/etc/apache2';
@@ -194,4 +195,6 @@ export function seedApache(fs: SeedTarget): void {
     fs.seed(`${R}/conf-enabled/${name}.conf`, { kind: 'link', target: `../conf-available/${name}.conf` });
   }
   for (const d of ['/var/log/apache2', '/usr/share/apache2', '/usr/share/apache2/icons', '/var/lib/apache2']) fs.seed(d, { kind: 'dir' }, 0o755);
+  // the logo of the default page (default-site.ts), as Ubuntu's sits in the same folder (/icons/ubuntu-logo.png)
+  fs.seed('/usr/share/apache2/icons/netfix-logo.webp', { kind: 'file', content: atob(BRAND.logo.slice(BRAND.logo.indexOf(',') + 1)) });
 }

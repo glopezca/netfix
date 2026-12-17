@@ -1,6 +1,7 @@
 /** Server service configuration (immutable records, edited from the GUI or restored from JSON). */
 import { t } from '../i18n/t.ts';
 import type { RelaySettings } from './relay-conf.ts';
+import { DEFAULT_INDEX } from './default-site.ts';
 
 /** A reservation identifies the client by MAC (Kea `hw-address`) or by client-id (option 61). */
 export interface DhcpReservation {
@@ -159,18 +160,6 @@ export interface ServerServices {
 export const DEFAULT_LEASE_MINUTES = 1440;
 export const DEFAULT_TTL = 86400;
 export const DEFAULT_MAX_USERS = 50;
-
-export const DEFAULT_INDEX = `<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><title>Server</title></head>
-<body>
-<p><span class="web-brand-logo">Netfix</span></p>
-<h1>Servidor web de Netfix</h1>
-<p>Esta página la sirve el servicio HTTP de un servidor de Netfix.</p>
-<p>Edita <code>index.html</code> en la pestaña Servicios → HTTP, o crea páginas nuevas.</p>
-<p><a href="ayuda.html">Ayuda</a></p>
-</body>
-</html>`;
 
 export const DEFAULT_HELP = `<!doctype html>
 <html lang="es">
