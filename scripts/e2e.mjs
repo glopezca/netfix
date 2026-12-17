@@ -111,6 +111,10 @@ try {
   await page.click('.win-tab:has-text("Navegador")');
   await page.click('.browser-bar button:has-text("Ir")');
   assert.match(await page.locator('.browser-view').innerText(), /Servidor web de Netfix/);
+  // the default page as Apache2's on Ubuntu: the Netfix logo from /icons/, the red «¡Funciona!» bar
+  await page.waitForFunction(() => document.querySelector('.browser-view img.web-apache-logo')?.naturalWidth > 0, null, { timeout: 5000 });
+  assert.equal(await page.locator('.browser-view .web-apache-works').evaluate((e) => getComputedStyle(e).backgroundColor), 'rgb(209, 29, 29)');
+  if (shots) await page.screenshot({ path: `${shots}/apache-default.png` });
   await page.click('.win-tab:has-text("Correo")');
   await page.getByLabel('Para').fill('ana@aula.lab');
   await page.getByLabel('Asunto').fill('Prueba e2e');

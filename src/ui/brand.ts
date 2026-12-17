@@ -1,7 +1,7 @@
 /** Netfix corporate images in the app: favicon, CSS variables (doc bullets, web GUIs) and <img> helpers. */
 import { el } from './dom.ts';
-import { BRAND } from './brand-data.ts';
-import type { BrandImages } from './brand-data.ts';
+import { BRAND } from '../core/brand-data.ts';
+import type { BrandImages } from '../core/brand-data.ts';
 
 /** The images as CSS custom properties: [property, image]. */
 const BRAND_VARS = [['--brand-logo', 'logo'], ['--brand-isologo-n', 'isologoN'], ['--brand-isologo', 'isologo'], ['--brand-diamond', 'diamond']] as const;

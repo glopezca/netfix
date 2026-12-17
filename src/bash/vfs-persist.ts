@@ -21,8 +21,8 @@ const MODE_MASK = 0o7777;
 
 type Dir = FsNode & { kind: 'dir' };
 
+/** A service-backed folder's files are the service's (saved with it); its subfolders are saved here. */
 function walk(dir: Dir, path: string, out: FileRecord[]): void {
-  if (dir.mount) return;
   for (const [name, node] of [...dir.children].sort((a, b) => a[0].localeCompare(b[0]))) {
     const p = `${path === '/' ? '' : path}/${name}`;
     const meta = { path: p, mode: node.mode & MODE_MASK, uid: node.uid, gid: node.gid };
@@ -83,7 +83,7 @@ function restorable(fs: Vfs, r: FileRecord): boolean {
     return false;
   }
   const dir = fs.tryLookup(parent, undefined, false);
-  if (dir && (dir.kind !== 'dir' || dir.mount)) return false;
+  if (dir && (dir.kind !== 'dir' || (dir.mount && r.kind !== 'dir'))) return false;
   const existing = fs.tryLookup(r.path, undefined, false);
   if (existing?.kind === 'file' && existing.generated) return false;
   return !(existing?.kind === 'dir' && (existing.mount || r.kind !== 'dir'));
