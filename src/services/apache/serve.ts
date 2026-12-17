@@ -15,7 +15,7 @@ import { mimeOf } from '../../web/mime.ts';
 import type { ApacheConfig, Redirect, VHost } from './model.ts';
 import { resolveDir } from './htaccess.ts';
 import { authorize } from './authz.ts';
-import { runRewrite } from './rewrite.ts';
+import { runRewrite, withInherited } from './rewrite.ts';
 import type { RewriteEnv, RewriteResult, RewriteSet } from './rewrite.ts';
 import type { Effective, LogEntry, Outcome } from './htaccess.ts';
 
@@ -328,8 +328,9 @@ function answer(run: Run, req: HttpRequest, depth: number, noRewrite: boolean): 
   let url = decodePath(pathOnly(req.path));
   let query = /\?(.*)$/s.exec(req.path)?.[1] ?? '';
   let file: string | undefined;
-  if (!noRewrite && v.rewrite && cfg.modules.has('rewrite')) {
-    const r = runRewrite(v.rewrite, url, query, rewriteEnv(s, url, query, url, ctx), null, req.headers?.host ?? req.host);
+  const rewrite = withInherited(cfg.main.rewrite, v.rewrite);
+  if (!noRewrite && rewrite && cfg.modules.has('rewrite')) {
+    const r = runRewrite(rewrite, url, query, rewriteEnv(s, url, query, url, ctx), null, req.headers?.host ?? req.host);
     const done = rewriteAnswer(s, r, fail);
     if (done) return done;
     // A substitution whose first component exists on disk is a file path, else a URL path (as mod_rewrite).

@@ -146,3 +146,31 @@ test('RewriteRule ^error-([0-9]{3})$: matches only per directory (no leading sla
   site('<Directory /var/www/html>\n    AllowOverride All\n</Directory>');
   assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html');
 });
+
+test('rules in the main server (apache2.conf, conf-enabled) reach the virtual hosts only with RewriteOptions Inherit or InheritDown', () => {
+  const { root, client } = lab();
+  root.run('a2enmod rewrite >/dev/null; mkdir -p /var/www/html/error && echo "<h1>500 propio</h1>" > /var/www/html/error/500.html');
+  const conf = (text: string): void => { root.run(`cat > /etc/apache2/conf-available/errores.conf <<'EOF'\n${text}\nEOF`); root.run('a2enconf errores >/dev/null; systemctl reload apache2'); };
+  const vhost = (inside: string): void => {
+    root.run(`cat > /etc/apache2/sites-available/000-default.conf <<'EOF'\n<VirtualHost *:80>\nDocumentRoot /var/www/html\n${inside}\n</VirtualHost>\nEOF`);
+    root.run('systemctl reload apache2');
+  };
+  const RULE = 'RewriteEngine On\nRewriteRule ^/error-([0-9]{3})$ /error/$1.html [R=302,L]';
+  conf(RULE);
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '404', 'the request is 000-default\'s, which does not inherit them');
+  vhost('RewriteOptions Inherit');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html', 'Inherit in the virtual host (the engine comes with them)');
+  assert.match(client.run('curl -sL http://10.0.0.2/error-500').join(''), /500 propio/);
+  vhost('');
+  conf(`RewriteOptions InheritDown\n${RULE}`);
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html', 'InheritDown in the server');
+  vhost('RewriteOptions IgnoreInherit');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '404', 'IgnoreInherit refuses it');
+  // the host's own rules first (Inherit), or the server's first (InheritBefore)
+  vhost('RewriteEngine On\nRewriteRule ^/error-500$ /propia.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/propia.html');
+  conf(`RewriteOptions InheritDownBefore\n${RULE}`);
+  assert.equal(code(client, 'http://10.0.0.2/error-500'), '302 http://10.0.0.2/error/500.html');
+  conf('RewriteOptions Heredar');
+  assert.match(root.run('apache2ctl configtest 2>&1').join('\n'), /RewriteOptions: unknown option 'Heredar'/);
+});
