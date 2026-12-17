@@ -33,7 +33,7 @@ try {
   await page.click('button[aria-label*="Ajustar"]');
   await page.waitForTimeout(200);
   const menu = page.locator('.device-menu');
-  const items = () => menu.locator('button').allInnerTexts();
+  const items = () => menu.locator('button').evaluateAll((bs) => bs.map((b) => b.firstChild?.textContent ?? ''));
   const center = async (sel) => {
     await page.locator(sel).first().waitFor({ state: 'visible' });
     const r = await page.locator(sel).first().boundingBox();
@@ -45,11 +45,12 @@ try {
   const pc = await center('g.device-pc');
   await page.mouse.click(pc.x, pc.y, { button: 'right' });
   await menu.waitFor({ state: 'visible' });
-  assert.deepEqual(await items(), ['Abrir', 'Eliminar']);
+  assert.deepEqual(await items(), ['Abrir', 'Cambiar nombre', 'Eliminar']);
+  assert.deepEqual(await menu.locator('kbd').allInnerTexts(), ['Intro', 'F2', 'Supr'], '0.119.0: each entry\'s key');
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'open');
   assert.match(await menu.getAttribute('aria-label'), /^Menú de /);
   await page.keyboard.press('ArrowDown');
-  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'delete', 'arrows move inside it');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-action')), 'rename', 'arrows move inside it');
   await page.keyboard.press('Escape');
   assert.equal(await menu.isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement?.closest('g.device')?.classList.contains('device-pc')), true, 'the focus goes back to the device');
@@ -116,12 +117,43 @@ try {
   assert.ok(fw && at && at.y > fw.y + fw.height / 2 - 2 && at.y + at.height < fw.y + fw.height, `on the router's side: ${JSON.stringify({ fw, at })}`);
   const fwAt = await center('g.device:has-text("FW")');
   const runMenu = async () => { await page.mouse.click(fwAt.x, fwAt.y, { button: 'right' }); await menu.waitFor({ state: 'visible' }); return items(); };
-  assert.deepEqual(await runMenu(), ['Abrir', 'Pausar', 'Detener', 'Eliminar']);
+  assert.deepEqual(await runMenu(), ['Abrir', 'Cambiar nombre', 'Pausar', 'Detener', 'Eliminar']);
   await menu.locator('button[data-action="pause"]').click();
   await page.locator('g.activity-mark.activity-paused').waitFor({ state: 'attached', timeout: 5000 });
-  assert.deepEqual(await runMenu(), ['Abrir', 'Reanudar', 'Detener', 'Eliminar']);
+  assert.deepEqual(await runMenu(), ['Abrir', 'Cambiar nombre', 'Reanudar', 'Detener', 'Eliminar']);
   await menu.locator('button[data-action="stop"]').click();
   await mark.waitFor({ state: 'detached', timeout: 5000 });
+  // 0.119.0: by keyboard. Espacio pauses and resumes, Esc stops, F2 renames in place, the arrows move, Intro opens.
+  await page.dblclick('g.device:has-text("FW")');
+  await page.click('.win-tab:has-text("Terminal GNU/Linux")');
+  await page.locator('.window input.term-input').first().fill('read otro');
+  await page.keyboard.press('Enter');
+  await page.click('.win-close');
+  await page.locator('g.activity-mark.activity-running').waitFor({ state: 'attached', timeout: 5000 });
+  const focused = () => page.evaluate(() => document.activeElement?.closest('g.device')?.getAttribute('data-id') ?? null);
+  await page.locator('g.device:has-text("FW")').focus();
+  const fwId = await focused();
+  assert.equal(await page.locator('g.device:has-text("FW")').evaluate((g) => g.classList.contains('is-selected')), true, 'focused: selected');
+  await page.keyboard.press('Space');
+  await page.locator('g.activity-mark.activity-paused').waitFor({ state: 'attached', timeout: 5000 });
+  await page.keyboard.press('Space');
+  await page.locator('g.activity-mark.activity-running').waitFor({ state: 'attached', timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await mark.waitFor({ state: 'detached', timeout: 5000 });
+  await page.keyboard.press('F2');
+  await page.locator('input.device-rename').fill('Cortafuegos');
+  await page.keyboard.press('Enter');
+  await page.locator('g.device text.device-label', { hasText: 'Cortafuegos' }).waitFor({ timeout: 5000 });
+  assert.equal(await focused(), fwId, 'the focus back on it');
+  let moved = false;
+  for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+    await page.keyboard.press(key);
+    if ((await focused()) !== fwId) { moved = true; break; }
+  }
+  assert.ok(moved, 'an arrow goes to another device');
+  await page.keyboard.press('Enter');
+  await page.locator('.window').first().waitFor({ state: 'visible' });
+  await page.click('.win-close');
   assert.deepEqual(errors, []);
   console.log(`e2e device menu OK: a program in a Linux router's terminal marked, paused (Reanudar offered) and stopped; right click, Shift+F10 and long press open it, arrows and Escape, Abrir, Eliminar, a click outside closes it${panned ? ', a right drag pans' : ''}, double tap still opens`);
 } finally {

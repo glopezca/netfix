@@ -1,4 +1,6 @@
 /** Logical workspace: devices, cables with link lights, placing, moving, cabling, deleting. */
+import { deviceKey, renameInline, type DeviceKeyHost } from './device-keys.ts';
+import { renameDevice } from '../net/device-names.ts';
 import type { PcSystem } from '../net/device-apps.ts';
 import { el, svg, clear, staticSvg } from './dom.ts';
 import { deviceIcon, iconSystemOf, ICON_W, ICON_H, modelLabel } from './icons.ts';
@@ -101,7 +103,7 @@ export class Canvas {
       editable: () => this.editable, drawingLocked: () => this.draw.locked, allows: (k) => allowsDevice(this.policy, k),
     });
     this.svgEl.appendChild(this.group.layer);
-    this.deviceMenu = bindDeviceMenu(this.svgEl, this.root, { placed: (id) => this.topo.get(id), editable: () => this.editable, open: (id) => this.events.open(id), remove: (id) => { this.selected = id; this.deleteSingle(); } });
+    this.deviceMenu = bindDeviceMenu(this.svgEl, this.root, { placed: (id) => this.topo.get(id), editable: () => this.editable, open: (id) => this.events.open(id), rename: (id) => this.rename(id), remove: (id) => { this.selected = id; this.deleteSingle(); } });
     this.svgEl.addEventListener('pointerdown', (e) => { this.lastPointer = e.pointerType; }, { capture: true });
     this.svgEl.addEventListener('pointerdown', (e) => this.onBackground(e));
     this.root.addEventListener('keydown', (e) => this.handleKey(e));
@@ -281,8 +283,13 @@ export class Canvas {
     // Touch double-taps are handled in tapped(): browsers also synthesise dblclick from any two quick taps.
     g.addEventListener('dblclick', () => { if (this.lastPointer === 'mouse') this.events.open(id); });
     g.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.events.open(id);
+      const placed = this.topo.get(id);
+      if (e.target !== g || !placed || !deviceKey(e, id, placed, this.topo.placed, this.keyHost)) return;
+      e.preventDefault();
+      e.stopPropagation();
     });
+    // 0.119.0: focused (Tab, the arrows) is selected, as a click would.
+    g.addEventListener('focus', () => { if (this.selected !== id) { this.selected = id; this.group.clear(); this.markSelection(); } });
     return g;
   }
 
@@ -407,6 +414,25 @@ export class Canvas {
   }
 
   private hideMenu(): void { this.menu.hidden = true; }
+
+  private readonly keyHost: DeviceKeyHost = {
+    open: (id) => this.events.open(id),
+    rename: (id) => this.rename(id),
+    focus: (id) => this.focusDevice(id),
+  };
+
+  /** Focuses a device's node (drawn again since, maybe). */
+  focusDevice(id: string): void {
+    this.svgEl.querySelector<SVGGElement>(`g[data-id="${CSS.escape(id)}"]`)?.focus();
+  }
+
+  /** F2 or the menu's Cambiar nombre: its name edited in place, then the device focused again. */
+  rename(id: string): void {
+    const placed = this.topo.get(id);
+    const g = this.svgEl.querySelector(`g[data-id="${CSS.escape(id)}"]`);
+    if (!placed || !g) return;
+    renameInline(this.root, g, placed.label, (name) => { renameDevice(placed, name); this.events.changed(); }, () => this.focusDevice(id));
+  }
 
   /** Escape: back to Select; Supr or Backspace: delete the selected drawing, device (with its cables) or cable. */
   handleKey(e: KeyboardEvent): void {

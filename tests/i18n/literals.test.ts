@@ -20,7 +20,7 @@ const ALLOWED = new Set(['www  ·  @  ·  *  ·  host.otro.dom.', 'srv  ·  @  �
   'netfix: «${name}» no puede ser una opción del anfitrión', 'netfix: la opción «${name}» ya está registrada',
   'netfix: el tipo de equipo «${spec.kind}» ya tiene opción del anfitrión',
   'netfix: acción de equipo con id no válido «${a.id}»', 'netfix: la acción de equipo «${a.id}» ya existe',
-  'netfix: la acción «${a.id}» necesita su texto en español y en inglés']);
+  'netfix: la acción «${a.id}» necesita su texto en español y en inglés', 'netfix: la tecla «${k}» de la acción «${a.id}» no está libre o no es válida']);
 
 function offenders(file: string): string[] {
   const lines = readFileSync(file, 'utf8').split('\n');

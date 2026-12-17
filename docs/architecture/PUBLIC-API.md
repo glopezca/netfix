@@ -237,6 +237,10 @@ desplazando), la tecla Menú o Mayús+F10 sobre un equipo con el foco, y una pul
 abría el equipo; el doble toque sigue abriéndolo). Lista «Abrir», las entradas de las extensiones para ese equipo y
 «Eliminar» si el laboratorio se puede editar. `registerDeviceAction({ id, label: { es, en }, applies, run })` añade una
 entrada; `applies(placed)` decide en qué equipos sale y `run(placed)` recibe el equipo (con `hostFiles` sus archivos).
+0.119.0: `shortcut` opcional, su tecla sobre un equipo con el foco: un modificador (`Ctrl+`, `Alt+`, `Shift+`) con
+`Enter`, una letra o un dígito, o `F3`-`F12`; no las del núcleo (Intro abre, F2 cambia el nombre, Espacio pausa o reanuda,
+Esc detiene, Mayús+F10 abre el menú) ni la de otra acción (`registerDeviceAction` lanza un error). El menú la muestra junto
+al texto. Con el teclado, Tab y las flechas recorren los equipos, y el que tiene el foco queda seleccionado.
 
 **Programas en marcha (0.113.0).** `registerDeviceActivity((device) => 'running' | 'paused' | null)` dice qué ejecuta
 un equipo: el lienzo lo pinta sobre su icono (en la pantalla de un PC, en las bandejas de arriba de un servidor), un ▶
