@@ -36,7 +36,9 @@ try {
   const items = () => menu.locator('button').evaluateAll((bs) => bs.map((b) => b.firstChild?.textContent ?? ''));
   const center = async (sel) => {
     await page.locator(sel).first().waitFor({ state: 'visible' });
-    const r = await page.locator(sel).first().boundingBox();
+    let r = null;
+    // the lab just chosen may draw again (fit to screen): wait for a box rather than read it mid-redraw
+    for (let i = 0; i < 30 && !r; i++) { r = await page.locator(sel).first().boundingBox(); if (!r) await wait(100); }
     if (!r) throw new Error(`${sel}: not on screen (${await page.evaluate(() => [...document.querySelectorAll('g.device')].map((g) => g.getAttribute('class')).join(' | '))})`);
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   };
@@ -131,9 +133,8 @@ try {
   await page.click('.win-close');
   await page.locator('g.activity-mark.activity-running').waitFor({ state: 'attached', timeout: 5000 });
   const focused = () => page.evaluate(() => document.activeElement?.closest('g.device')?.getAttribute('data-id') ?? null);
-  await page.locator('g.device:has-text("FW")').focus();
+  await page.locator('g.device:has-text("FW")').click();
   const fwId = await focused();
-  assert.equal(await page.locator('g.device:has-text("FW")').evaluate((g) => g.classList.contains('is-selected')), true, 'focused: selected');
   await page.keyboard.press('Space');
   await page.locator('g.activity-mark.activity-paused').waitFor({ state: 'attached', timeout: 5000 });
   await page.keyboard.press('Space');
@@ -151,6 +152,7 @@ try {
     if ((await focused()) !== fwId) { moved = true; break; }
   }
   assert.ok(moved, 'an arrow goes to another device');
+  assert.equal(await page.evaluate(() => document.activeElement?.closest('g.device')?.classList.contains('is-selected')), true, 'focused by keyboard: selected');
   await page.keyboard.press('Enter');
   await page.locator('.window').first().waitFor({ state: 'visible' });
   await page.click('.win-close');

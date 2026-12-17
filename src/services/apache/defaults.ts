@@ -147,7 +147,7 @@ export const MODULE_DEPS: Readonly<Record<string, readonly string[]>> = {
 };
 
 const MOD_CONF: Readonly<Record<string, string>> = {
-  alias: '<IfModule alias_module>\n\tAlias /icons/ "/usr/share/apache2/icons/"\n\n\t<Directory "/usr/share/apache2/icons">\n\t\tOptions FollowSymlinks\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n</IfModule>\n',
+  alias: '<IfModule alias_module>\n\tAlias /icons/ "/usr/share/apache2/icons/"\n\n\t<Directory "/usr/share/apache2/icons">\n\t\tOptions FollowSymlinks\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n\n\tAlias /doc/apache2/ "/usr/doc/apache2/"\n\n\t<Directory "/usr/doc/apache2">\n\t\tOptions FollowSymlinks\n\t\tAllowOverride None\n\t\tRequire all granted\n\t</Directory>\n</IfModule>\n',
   dir: '<IfModule mod_dir.c>\n\tDirectoryIndex index.html index.cgi index.pl index.php index.xhtml index.htm\n</IfModule>\n',
   autoindex: '<IfModule mod_autoindex.c>\n\tIndexOptions FancyIndexing VersionSort HTMLTable NameWidth=* DescriptionWidth=* Charset=UTF-8\n\tIndexIgnore .??* *~ *# RCS CVS *,v *,t\n</IfModule>\n',
   mime: '<IfModule mod_mime.c>\n\tTypesConfig /etc/mime.types\n\tAddType application/x-compress .Z\n\tAddType application/x-gzip .gz .tgz\n\tAddCharset UTF-8 .utf8\n</IfModule>\n',

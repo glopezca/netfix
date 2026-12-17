@@ -12,6 +12,7 @@ import { validFileRecords, exportFiles, importFiles } from '../../src/bash/vfs-p
 import { hostSystem, hostUsers } from '../../src/shells/host-system.ts';
 import { parseIp } from '../../src/core/ip.ts';
 import { setLocale } from '../../src/i18n/locale.ts';
+import { defaultIndex, localized } from '../../src/services/default-site.ts';
 import { setAptInstalled } from '../../src/shells/apt-install.ts';
 
 const ip = (s: string): number => parseIp(s) ?? 0;
@@ -81,16 +82,17 @@ test('sudo asks the account password and root writes the web root served by Apac
   assert.deepEqual(ana.run('sudo -v'), ['ana is not in the sudoers file.']);
 });
 
-test('the default page is Apache2 Netfix\'s, in Netfix\'s language, with the logo from /icons/ and the README it names', () => {
+test('the default page is Apache2 Ubuntu\'s, in Netfix\'s language, with the logo from /icons/ and the README it names', () => {
   const { t, srv, pc } = lab();
   t.settle();
   const client = createShell(pc, 'linux');
   try {
     const page = client.run('curl -s http://10.0.0.2/').join('\n');
-    assert.match(page, /<title>Página por defecto de Apache2 Netfix: funciona<\/title>/);
+    assert.match(page, /<title>Página por defecto de Apache2 Ubuntu: funciona<\/title>/);
     assert.match(page, /<img class="web-apache-logo" src="\/icons\/netfix-logo\.webp"[\s\S]*¡Funciona![\s\S]*\/usr\/doc\/apache2\/README\.md/);
     setLocale('en-GB');
-    assert.match(client.run('curl -s http://10.0.0.2/').join('\n'), /<html lang="en">[\s\S]*Apache2 Netfix Default Page[\s\S]*It works![\s\S]*fully documented in\s+\/usr\/doc\/apache2\/README\.md/);
+    assert.match(client.run('curl -s http://10.0.0.2/').join('\n'), /<html lang="en">[\s\S]*Apache2 Ubuntu Default Page[\s\S]*It works![\s\S]*fully documented in\s+<a href="\/doc\/apache2\/README.md">\/usr\/doc\/apache2\/README\.md/);
+    assert.match(client.run('curl -s http://10.0.0.2/').join('\n'), /<a href="\/doc\/apache2\/README.md">\/usr\/doc\/apache2\/README.md<\/a>/, 'linked');
     const sh = createShell(srv, 'linux');
     assert.match(sh.run('head -1 /var/www/html/index.html; grep -c "It works!" /var/www/html/index.html').join('\n'), /<!DOCTYPE html>\n1/, 'cat reads it too');
     assert.match(sh.run('head -3 /usr/doc/apache2/README.md').join('\n'), /Contents/);
@@ -100,6 +102,8 @@ test('the default page is Apache2 Netfix\'s, in Netfix\'s language, with the log
     setLocale('es-ES');
   }
   assert.match(client.run('curl -sI http://10.0.0.2/icons/netfix-logo.webp').join('\n'), /200 OK[\s\S]*Content-Type: image\/webp/);
+  // 0.119.1: the README the page names is a link, served as /manual is (an alias in alias.conf).
+  assert.match(client.run('curl -sI http://10.0.0.2/doc/apache2/README.md').join('\n'), /200 OK[\s\S]*Content-Type: text\/markdown/);
 });
 
 test('apache2-doc serves the manual at /manual, and removing it takes it away', () => {
@@ -113,6 +117,11 @@ test('apache2-doc serves the manual at /manual, and removing it takes it away', 
   assert.match(client.run('curl -s http://10.0.0.2/manual/directives.html').join('\n'), /RewriteRule/);
   const sh = createShell(srv, 'linux');
   assert.deepEqual(sh.run('readlink /etc/apache2/conf-enabled/apache2-doc.conf'), ['../conf-available/apache2-doc.conf']);
+  // 0.119.1: the manual is not saved with the lab; reopening it (a language switch reloads it) lays it out again.
+  const again = Topology.fromJSON(JSON.parse(JSON.stringify(t.toJSON())));
+  again.settle();
+  const srv2 = [...again.placed.values()].map((p) => p.device).find((d) => d.kind === 'server') as Server;
+  assert.deepEqual(createShell(srv2, 'linux').run('ls /usr/share/doc/apache2-doc/manual/directives.html').map(plain), ['/usr/share/doc/apache2-doc/manual/directives.html']);
   assert.ok(setAptInstalled(srv, 'apache2-doc', false));
   assert.match(status('/manual/'), /404/);
   assert.deepEqual(sh.run('ls /usr/share/doc/apache2-doc/manual /etc/apache2/conf-available/apache2-doc.conf').map(plain).filter((l) => !l.startsWith('ls:')), ['/etc/apache2/conf-available/apache2-doc.conf'], 'the conffile stays');
@@ -226,4 +235,15 @@ test('exit (or Ctrl+D) ends the local shell once, so its terminal closes the win
   const cmd = createShell(pc, 'windows');
   cmd.run('exit');
   assert.equal(cmd.takeExit?.(), true, 'cmd.exe too');
+});
+
+test('0.119.1: a lab saved with 0.118\'s default page (titled Netfix, README unlinked) still reads it in Netfix\'s language', () => {
+  const old = (l: 'en-GB' | 'es-ES'): string => defaultIndex(l).replaceAll('Apache2 Ubuntu', 'Apache2 Netfix').replace(/<a href="\/doc\/apache2\/README\.md">([^<]*)<\/a>/, '$1');
+  setLocale('en-GB');
+  try {
+    assert.equal(localized(old('es-ES')), defaultIndex('en-GB'));
+    assert.equal(localized(old('en-GB')), defaultIndex('en-GB'));
+  } finally {
+    setLocale('es-ES');
+  }
 });
