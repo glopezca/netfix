@@ -79,7 +79,7 @@ EOF`);
   assert.match(all(wanRoot.run('dmesg')), /IN IN=eth0 OUT= MAC=\S+ SRC=203\.0\.113\.1 DST=203\.0\.113\.20 /, 'the WAN sees the router address');
   assert.match(all(sh.run('ping -c 1 172.16.0.80')), /100% packet loss/, 'LAN → DMZ not allowed by the forward chain');
   const wanSh = createShell(wan, 'linux');
-  assert.match(all(wanSh.run('curl -s http://203.0.113.1:8080/')), /Apache2 Netfix/, 'dnat publishes the DMZ web server');
+  assert.match(all(wanSh.run('curl -s http://203.0.113.1:8080/')), /Apache2 Ubuntu/, 'dnat publishes the DMZ web server');
   assert.match(all(wanSh.run('nc -z -w 1 203.0.113.1 22; echo $?')), /timed out|1$/);
   assert.match(all(root.run('nft list ruleset')), /oifname "eth0" masquerade/);
 });

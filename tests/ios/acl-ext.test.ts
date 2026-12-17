@@ -51,7 +51,7 @@ test('extended ACL in on the LAN: web allowed, SSH denied (logged), ping denied 
     'access-list 100 deny tcp any any eq 22 log',
     'access-list 100 permit icmp any any echo-reply',
     'interface g0/0', 'ip access-group 100 in'), []);
-  assert.match(sh(pc, 'curl -s http://10.0.0.2/'), /Apache2 Netfix/);
+  assert.match(sh(pc, 'curl -s http://10.0.0.2/'), /Apache2 Ubuntu/);
   assert.match(sh(pc, 'nc -z -w 1 10.0.0.2 22'), /timed out/);
   assert.match(sh(pc, 'ping -c 1 10.0.0.2'), /From 192\.168\.1\.1 icmp_seq=1 Packet filtered/);
   const show = cli(r, 'exec', 'show access-lists').join('\n');
@@ -66,7 +66,7 @@ test('named extended ACL out, established, ranges, errors and running-config blo
   const { r, pc, srv } = lab();
   cli(r, 'config', 'ip access-list extended TO-LAN', 'permit tcp any any established', 'permit icmp any any', '15 permit udp host 10.0.0.2 range 50 60 any', 'exit',
     'interface g0/0', 'ip access-group TO-LAN out');
-  assert.match(sh(pc, 'curl -s http://10.0.0.2/'), /Apache2 Netfix/, 'the replies are established');
+  assert.match(sh(pc, 'curl -s http://10.0.0.2/'), /Apache2 Ubuntu/, 'the replies are established');
   assert.match(createShell(srv, 'linux').run('nc -z -w 1 192.168.1.10 22').join('\n'), /failed: No route to host/, 'new TCP from the server is blocked: the router answers ICMP admin-prohibited');
   assert.match(cli(r, 'exec', 'show ip access-lists TO-LAN').join('\n'), /^Extended IP access list TO-LAN\n {4}10 permit tcp any any established \(\d+ match\(es\)\)\n {4}15 permit udp host 10\.0\.0\.2 range 50 60 any\n {4}20 permit icmp any any/);
   assert.match(cli(r, 'exec', 'show running-config').join('\n'), /ip access-list extended TO-LAN\n permit tcp any any established\n permit udp host 10\.0\.0\.2 range 50 60 any\n permit icmp any any/);

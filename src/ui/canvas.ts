@@ -288,8 +288,9 @@ export class Canvas {
       e.preventDefault();
       e.stopPropagation();
     });
-    // 0.119.0: focused (Tab, the arrows) is selected, as a click would.
-    g.addEventListener('focus', () => { if (this.selected !== id) { this.selected = id; this.group.clear(); this.markSelection(); } });
+    // 0.119.0: focused by keyboard (Tab, the arrows) is selected, as a click would; 0.119.1: only by keyboard, a finger's
+    // or the mouse's focus would undo the group a long press or a box has just selected.
+    g.addEventListener('focus', () => { if (g.matches(':focus-visible') && this.selected !== id) { this.selected = id; this.group.clear(); this.markSelection(); } });
     return g;
   }
 

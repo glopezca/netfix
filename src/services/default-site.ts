@@ -1,8 +1,8 @@
 /**
  * The page a new web server serves at / (/var/www/html/index.html): Ubuntu's Apache2 default page («Apache2 Ubuntu
  * Default Page: It works») made Netfix's: its logo top left (/icons/netfix-logo.webp: Apache's /icons/ alias,
- * /usr/share/apache2/icons, apache/defaults.ts), «Apache2 Netfix Default Page», and the configuration documented in
- * /usr/doc/apache2/README.md (apache/readme.ts). While it is unchanged it is read in Netfix's language (localized()).
+ * /usr/share/apache2/icons, apache/defaults.ts), and the configuration documented in /usr/doc/apache2/README.md
+ * (apache/readme.ts), linked at /doc/apache2/README.md (alias.conf, as /manual is). 0.119.1: titled «Apache2 Ubuntu Default Page». While it is unchanged it is read in Netfix's language (localized()).
  * Styled twice on purpose: its <style> for browsers that apply a page's CSS (FixIT's), in the colours of the app showing
  * it (--host-* custom properties the app may set, Netfix's palette otherwise), and the web-apache-* classes in
  * web-admin.css for Netfix's own browser, which drops page styles.
@@ -41,7 +41,7 @@ type Key = 'title' | 'head' | 'works' | 'intro' | 'visitor' | 'overview' | 'conf
 
 const TEXT: Readonly<Record<Locale, Readonly<Record<Key, string>>>> = {
   'en-GB': {
-    title: 'Apache2 Netfix Default Page: It works', head: 'Apache2 Netfix Default Page', works: 'It works!',
+    title: 'Apache2 Ubuntu Default Page: It works', head: 'Apache2 Ubuntu Default Page', works: 'It works!',
     intro: `This is the default welcome page used to test the correct operation of the Apache2 server after installation
 on Ubuntu systems. It is based on the equivalent page on Debian, from which the Ubuntu Apache packaging is derived. If you
 can read this page, it means that the Apache HTTP server installed at this site is working properly. You should
@@ -51,7 +51,7 @@ site is currently unavailable due to maintenance. If the problem persists, pleas
     overview: 'Configuration Overview',
     config: `Ubuntu's Apache2 default configuration is different from the upstream default configuration, and split into
 several files optimized for interaction with Ubuntu tools. The configuration system is <b>fully documented in
-/usr/doc/apache2/README.md</b>. Refer to this for the full documentation. Documentation for the web server itself can be
+<a href="/doc/apache2/README.md">/usr/doc/apache2/README.md</a></b>. Refer to this for the full documentation. Documentation for the web server itself can be
 found by accessing the <a href="/manual">manual</a> if the <code>apache2-doc</code> package was installed on this server.`,
     layout: 'The configuration layout for an Apache2 web server installation on Ubuntu systems is as follows:',
     main: '<code>apache2.conf</code> is the main configuration file. It puts the pieces together by including all remaining configuration files when starting up the web server.',
@@ -75,7 +75,7 @@ check existing bug reports before reporting a new bug.`,
     bugsModules: 'Please report bugs specific to modules (such as PHP and others) to respective packages, not to the web server itself.',
   },
   'es-ES': {
-    title: 'Página por defecto de Apache2 Netfix: funciona', head: 'Página por defecto de Apache2 Netfix', works: '¡Funciona!',
+    title: 'Página por defecto de Apache2 Ubuntu: funciona', head: 'Página por defecto de Apache2 Ubuntu', works: '¡Funciona!',
     intro: `Esta es la página de bienvenida por defecto con la que se comprueba que el servidor Apache2 funciona bien tras
 instalarlo en sistemas Ubuntu. Se basa en la página equivalente de Debian, de la que deriva el paquete de Apache de Ubuntu.
 Si puedes leer esta página, el servidor HTTP Apache instalado en este sitio funciona correctamente. Deberías
@@ -85,7 +85,7 @@ disponible por mantenimiento. Si el problema persiste, ponte en contacto con el 
     overview: 'Resumen de la configuración',
     config: `La configuración por defecto de Apache2 en Ubuntu es distinta de la original y está repartida en varios
 archivos pensados para manejarse con las herramientas de Ubuntu. El sistema de configuración está <b>documentado por
-completo en /usr/doc/apache2/README.md</b>: consúltalo para la documentación completa. La documentación del propio
+completo en <a href="/doc/apache2/README.md">/usr/doc/apache2/README.md</a></b>: consúltalo para la documentación completa. La documentación del propio
 servidor web está en el <a href="/manual">manual</a> si se ha instalado el paquete <code>apache2-doc</code> en este servidor.`,
     layout: 'La configuración de un servidor web Apache2 instalado en Ubuntu está organizada así:',
     main: '<code>apache2.conf</code> es el archivo de configuración principal. Reúne las piezas incluyendo todos los demás archivos de configuración al arrancar el servidor web.',
@@ -149,8 +149,8 @@ const fnv = (s: string): number => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   return h;
 };
-/** Earlier default pages saved with labs (FNV-1a and length): 0.116's Spanish one and the one of 0.5 to 0.115. */
-const OLD_DEFAULTS: readonly (readonly [number, number])[] = [[0xce5eeb7f, 4598], [0xb9ed1d74, 395]];
+/** Earlier default pages saved with labs (FNV-1a and length): 0.118's English and Spanish, 0.116's Spanish one and the one of 0.5 to 0.115. */
+const OLD_DEFAULTS: readonly (readonly [number, number])[] = [[0x185636d0, 5854], [0xd9dc01f0, 5739], [0xce5eeb7f, 4598], [0xb9ed1d74, 395]];
 
 /** A file's content as it is read: an untouched default page (any language or version) comes in Netfix's language. */
 export function localized(content: string): string {

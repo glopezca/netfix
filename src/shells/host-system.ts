@@ -32,6 +32,8 @@ import { linuxPrograms } from './linux-programs.ts';
 import { formatIp } from '../core/ip.ts';
 import { exportFiles, importFiles } from '../bash/vfs-persist.ts';
 import { seedApache } from '../services/apache/defaults.ts';
+import { MANUAL_DIR, manualFiles } from '../services/apache/manual.ts';
+import { hasPackage } from '../net/host-packages.ts';
 import { hasSystem } from '../net/device-apps.ts';
 import { unitActive } from '../services/units.ts';
 import { seedWindowsDisk, windowsAccount } from './win-system.ts';
@@ -256,6 +258,7 @@ function createSystem(host: Host): Entry {
     seedApache(fs);
     fs.mountDir(WWW, webRoot(server));
   }
+  seedManual(host, fs);
   const env: HostEnv = {
     get hostname() { return host.runtimeName(); },
     fs,
@@ -275,6 +278,18 @@ function createSystem(host: Host): Entry {
   pendingFiles.delete(host);
   bootResolvedFrom(host, fs);
   return { fs, env, mounted: new Set(), usersKey: users.map((u) => u.name).join(','), winDisk: false, winLink: false };
+}
+
+/** 0.119.1: apache2-doc's manual is not saved with the lab (system files): a reload (a language switch) lays it out again. */
+function seedManual(host: Host, fs: Vfs): void {
+  if (!hasPackage(host, 'apache2-doc')) return;
+  for (const [path, html] of manualFiles()) if (path.startsWith(MANUAL_DIR) && !fs.tryLookup(path)) fs.seed(path, { kind: 'file', content: html }, 0o644);
+}
+
+/** After a saved host's packages are back: what they ship and is not saved comes back too. */
+export function seedPackageFiles(host: Host): void {
+  const e = systems.get(host);
+  if (e) seedManual(host, e.fs);
 }
 
 /** A device with Windows has C:\ at /mnt/c (GNU/Linux sees it there too), after the saved files: they win. */

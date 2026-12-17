@@ -3,7 +3,7 @@ import { consoleAccountError, setConsoleAccount } from '../shells/console-accoun
 import { runsServices } from '../devices/kinds.ts';
 import type { PcRecord, ServerRecord } from './topology.ts';
 import { nicsToJson, routesToJson, restoreNics, restoreRoutes } from './topology-nics.ts';
-import { savedFiles, restoreFiles, bootKernel, adoptSavedFiles } from '../shells/host-system.ts';
+import { savedFiles, restoreFiles, bootKernel, adoptSavedFiles, seedPackageFiles } from '../shells/host-system.ts';
 import { searchList } from '../shells/netplan-model.ts';
 import { validFileRecords } from '../bash/vfs-persist.ts';
 import { customApps, deviceApps, parseApps, setDeviceApps } from './device-apps.ts';
@@ -50,6 +50,7 @@ export function restoreHost(device: Host, pc: PcRecord, server: ServerRecord | u
   for (const name of packagesOf(device)) setPackageInstalled(device, name, false);
   for (const name of parsePackages(pc.packages)) setPackageInstalled(device, name, true);
   for (const name of parsePackages(pc.autoPackages)) setPackageAuto(device, name, true);
+  seedPackageFiles(device);
   restorePkgUnits(device, pc.units);
   // The host name is not read back: it always comes from the device name (net/device-names.ts).
   if (typeof pc.prettyHostname === 'string') device.prettyName = pc.prettyHostname.slice(0, MAX_PRETTY);

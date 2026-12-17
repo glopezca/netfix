@@ -19,10 +19,10 @@ test('DMZ lab: web published, SSH filtered, DMZ cannot reach the LAN, LAN goes e
   const lanPc = [...t.placed.values()].map((p) => p.device).find((d): d is Pc => d.kind === 'pc' && formatIp((d as Pc).config.ip ?? 0) === '192.168.1.10')!;
   const pub = formatIp(fw.config.ip ?? 0);
   const outside = createShell(ext, 'linux');
-  assert.match(all(outside.run(`curl -s http://${pub}/`)), /Apache2 Netfix/, 'dnat to the DMZ web server');
+  assert.match(all(outside.run(`curl -s http://${pub}/`)), /Apache2 Ubuntu/, 'dnat to the DMZ web server');
   assert.match(all(outside.run(`nc -zv -w 1 ${pub} 22 2>&1`)), /timed out/, 'SSH is not exposed');
   const lan = createShell(lanPc, 'linux');
-  assert.match(all(lan.run('curl -s http://172.16.0.80/')), /Apache2 Netfix/);
+  assert.match(all(lan.run('curl -s http://172.16.0.80/')), /Apache2 Ubuntu/);
   assert.match(all(lan.run('ping -c 1 8.8.8.8')), / 0% packet loss/);
   const dmz = createShell(web, 'linux');
   assert.match(all(dmz.run('ping -c 1 -W 1 192.168.1.10')), /100% packet loss/, 'DMZ → LAN dropped');

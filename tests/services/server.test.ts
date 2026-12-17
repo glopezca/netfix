@@ -101,7 +101,7 @@ test('HTTP: curl, wget, HEAD, 404, stopped service and Windows IIS banner', () =
   pc.useDhcp();
   t.settle();
   const sh = createShell(pc, 'linux');
-  assert.match(sh.run('curl http://www.aula.lab/').join('\n'), /<title>Página por defecto de Apache2 Netfix: funciona<\/title>/);
+  assert.match(sh.run('curl http://www.aula.lab/').join('\n'), /<title>Página por defecto de Apache2 Ubuntu: funciona<\/title>/);
   assert.match(sh.run('curl -I http://192.168.10.2/ayuda.html').join('\n'), /HTTP\/1\.1 200 OK\nDate: [^\n]+ GMT\nServer: Apache\/2\.4\.62 \(Ubuntu\)/);
   assert.match(sh.run('curl http://www.aula.lab/nada.html').join('\n'), /Not Found/);
   assert.match(sh.run('wget http://www.aula.lab/ayuda.html').join('\n'), /‘ayuda\.html’ saved/);
