@@ -38,6 +38,8 @@ export interface RewriteSet {
   inherit?: 'after' | 'before';
   inheritDown?: 'after' | 'before';
   ignoreInherit?: boolean;
+  /** RewriteOptions was written here (per directory, a section without it keeps its parent's). */
+  optionsSet?: boolean;
 }
 
 export interface RewriteEnv {
@@ -59,6 +61,7 @@ export const newRewriteSet = (): RewriteSet => ({ engine: false, rules: [], cond
 const OTHER_OPTIONS = new Set(['allownoslash', 'allowanyuri', 'mergebase', 'ignorecontextinfo', 'legacyprefixdocroot', 'longurloptimization']);
 
 function addOptions(set: RewriteSet, args: readonly string[]): string | null {
+  set.optionsSet = true;
   for (const arg of args) {
     const o = arg.toLowerCase();
     if (o === 'inherit' || o === 'inheritbefore') set.inherit = o === 'inherit' ? 'after' : 'before';
@@ -72,7 +75,7 @@ function addOptions(set: RewriteSet, args: readonly string[]): string | null {
 /**
  * A virtual host's rules, merged with the server's as mod_rewrite does: only with RewriteOptions Inherit[Before] in the
  * host, or InheritDown[Before] in the server unless the host says IgnoreInherit; the host's rules first, or the
- * server's with *Before. shortcut: per-directory inheritance (a .htaccess taking its parent's rules) is not simulated.
+ * server's with *Before.
  */
 export function withInherited(server: RewriteSet | undefined, host: RewriteSet | undefined): RewriteSet | undefined {
   if (!server || server === host) return host;
@@ -80,6 +83,23 @@ export function withInherited(server: RewriteSet | undefined, host: RewriteSet |
   if (!order) return host;
   const own = host?.rules ?? [];
   return { ...(host ?? newRewriteSet()), engine: host?.engineSet ? host.engine : server.engine, rules: order === 'before' ? [...server.rules, ...own] : [...own, ...server.rules] };
+}
+
+/**
+ * Per directory, a section with rewrite lines (a <Directory> or a .htaccess) over its parent's, as mod_rewrite's
+ * config_perdir_merge: RewriteEngine, RewriteOptions and RewriteBase carry on unless written again; the rules are the
+ * section's alone, or followed by the parent's (Inherit) or after them (InheritBefore). They all see the path below the
+ * section's directory. A section without rewrite lines leaves its parent's as they are (the caller keeps them).
+ */
+export function mergePerDir(parent: RewriteSet | undefined, child: RewriteSet): RewriteSet {
+  if (!parent) return child;
+  const opts = child.optionsSet ? child : parent;
+  const own = child.rules;
+  const rules = opts.inherit === 'before' ? [...parent.rules, ...own] : opts.inherit === 'after' ? [...own, ...parent.rules] : own;
+  return {
+    ...child, rules, engine: child.engineSet ? child.engine : parent.engine, engineSet: child.engineSet || parent.engineSet, base: child.base ?? parent.base,
+    optionsSet: opts.optionsSet, inherit: opts.inherit, inheritDown: opts.inheritDown, ignoreInherit: opts.ignoreInherit,
+  };
 }
 
 const REDIRECTS: Readonly<Record<string, number>> = { permanent: 301, temp: 302, seeother: 303 };

@@ -110,7 +110,10 @@ export class LinuxShell extends BaseShell {
     if (this.session.closed) {
       this.exitCode = this.session.exitCode;
       if (this.remoteSession) this.closed = true;
-      else this.session = this.newSession();
+      else {
+        this.exited = true;
+        this.session = this.newSession();
+      }
     }
     return out;
   }

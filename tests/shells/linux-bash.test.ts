@@ -174,3 +174,27 @@ test('SSH accounts keep their UID when other accounts are added or removed', () 
   assert.equal(uidOf('admin'), 1000);
   assert.notEqual(uidOf('bea'), before);
 });
+
+test('exit (or Ctrl+D) ends the local shell once, so its terminal closes the window; exit inside SSH only ends that', () => {
+  const { t, pc } = lab();
+  t.settle();
+  const sh = createShell(pc, 'linux');
+  sh.run('cd /tmp');
+  assert.equal(sh.takeExit?.(), false);
+  sh.run('bash -c "exit 3"; ( exit 2 )');
+  assert.equal(sh.takeExit?.(), false, 'a child shell or a subshell is not the terminal\'s');
+  sh.run('exit');
+  assert.equal(sh.takeExit?.(), true);
+  assert.equal(sh.takeExit?.(), false, 'told once');
+  assert.deepEqual(sh.run('pwd'), ['/home/alumno'], 'a new shell behind it');
+  sh.run('ssh admin@10.0.0.2');
+  sh.run('yes');
+  sh.run('cisco');
+  sh.run('exit');
+  assert.equal(sh.takeExit?.(), false, 'the SSH session ended, not the local one');
+  sh.eof?.();
+  assert.equal(sh.takeExit?.(), true, 'Ctrl+D');
+  const cmd = createShell(pc, 'windows');
+  cmd.run('exit');
+  assert.equal(cmd.takeExit?.(), true, 'cmd.exe too');
+});

@@ -317,6 +317,7 @@ export class WindowsShell extends BaseShell {
       case 'path': return [`PATH=${windowsPathFor(this.host)}`];
       case 'exit':
         if (this.remote) this.closed = true;
+        else this.exited = true;
         return [];
       // A batch file sees its arguments as typed: a quoted one keeps its quotes in %1 (%~1 drops them).
       default: return this.cmd.batch(cmd, args.map((x) => (/[\s&()^]/.test(x) ? `"${x}"` : x))) ?? this.notFound(cmd);
