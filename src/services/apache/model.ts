@@ -63,7 +63,7 @@ export interface VHost {
   serverAdmin?: string;
   /** CustomLog/TransferLog: the file and its format (a LogFormat nickname or the format itself; '' for TransferLog). */
   customLogs?: { readonly file: string; readonly format: string }[];
-  /** mod_rewrite in the server or the virtual host (not inherited by the virtual hosts, as Apache). */
+  /** mod_rewrite in the server or the virtual host (the virtual hosts take the server's only with RewriteOptions, rewrite.ts). */
   rewrite?: RewriteSet;
 }
 

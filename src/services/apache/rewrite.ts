@@ -27,7 +27,18 @@ export interface RewriteFlags {
 
 export interface RewriteRule { readonly re: RegExp; readonly negate: boolean; readonly subst: string; readonly flags: RewriteFlags; readonly conds: readonly RewriteCond[] }
 
-export interface RewriteSet { engine: boolean; base?: string; readonly rules: RewriteRule[]; conds: RewriteCond[] }
+export interface RewriteSet {
+  engine: boolean;
+  /** RewriteEngine was written here (an inheriting virtual host keeps its own, else takes the server's). */
+  engineSet?: boolean;
+  base?: string;
+  readonly rules: RewriteRule[];
+  conds: RewriteCond[];
+  /** RewriteOptions: Inherit[Before] (a virtual host takes the server's rules), InheritDown[Before] (the server gives them), IgnoreInherit. */
+  inherit?: 'after' | 'before';
+  inheritDown?: 'after' | 'before';
+  ignoreInherit?: boolean;
+}
 
 export interface RewriteEnv {
   /** %{NAME}: HTTP_HOST, REQUEST_URI, QUERY_STRING, REQUEST_FILENAME, HTTP:Header… ('' when unknown). */
@@ -43,6 +54,33 @@ export type RewriteResult =
   | { readonly kind: 'status'; readonly status: 403 | 410 };
 
 export const newRewriteSet = (): RewriteSet => ({ engine: false, rules: [], conds: [] });
+
+/** The options Apache accepts but that change nothing here (URL checks and per-directory merging). */
+const OTHER_OPTIONS = new Set(['allownoslash', 'allowanyuri', 'mergebase', 'ignorecontextinfo', 'legacyprefixdocroot', 'longurloptimization']);
+
+function addOptions(set: RewriteSet, args: readonly string[]): string | null {
+  for (const arg of args) {
+    const o = arg.toLowerCase();
+    if (o === 'inherit' || o === 'inheritbefore') set.inherit = o === 'inherit' ? 'after' : 'before';
+    else if (o === 'inheritdown' || o === 'inheritdownbefore') set.inheritDown = o === 'inheritdown' ? 'after' : 'before';
+    else if (o === 'ignoreinherit') set.ignoreInherit = true;
+    else if (!OTHER_OPTIONS.has(o) && !o.startsWith('maxredirects=')) return `RewriteOptions: unknown option '${arg}'`;
+  }
+  return null;
+}
+
+/**
+ * A virtual host's rules, merged with the server's as mod_rewrite does: only with RewriteOptions Inherit[Before] in the
+ * host, or InheritDown[Before] in the server unless the host says IgnoreInherit; the host's rules first, or the
+ * server's with *Before. shortcut: per-directory inheritance (a .htaccess taking its parent's rules) is not simulated.
+ */
+export function withInherited(server: RewriteSet | undefined, host: RewriteSet | undefined): RewriteSet | undefined {
+  if (!server || server === host) return host;
+  const order = host?.inherit ?? (host?.ignoreInherit ? undefined : server.inheritDown);
+  if (!order) return host;
+  const own = host?.rules ?? [];
+  return { ...(host ?? newRewriteSet()), engine: host?.engineSet ? host.engine : server.engine, rules: order === 'before' ? [...server.rules, ...own] : [...own, ...server.rules] };
+}
 
 const REDIRECTS: Readonly<Record<string, number>> = { permanent: 301, temp: 302, seeother: 303 };
 
@@ -99,7 +137,8 @@ function condOf(args: readonly string[]): RewriteCond | string {
 
 /** One mod_rewrite directive into `set`: null, or the error Apache gives for it. */
 export function addRewrite(set: RewriteSet, name: string, args: readonly string[], perDir: boolean): string | null {
-  if (name === 'rewriteengine') { set.engine = (args[0] ?? '').toLowerCase() === 'on'; return null; }
+  if (name === 'rewriteengine') { set.engine = (args[0] ?? '').toLowerCase() === 'on'; set.engineSet = true; return null; }
+  if (name === 'rewriteoptions') return addOptions(set, args);
   if (name === 'rewritebase') {
     if (!perDir) return 'RewriteBase: only valid in per-directory config files';
     if (!(args[0] ?? '').startsWith('/')) return 'RewriteBase: argument is not a valid URL';
@@ -112,7 +151,7 @@ export function addRewrite(set: RewriteSet, name: string, args: readonly string[
     set.conds.push(c);
     return null;
   }
-  if (name !== 'rewriterule') return null; // RewriteOptions, RewriteMap: accepted
+  if (name !== 'rewriterule') return null; // RewriteMap: accepted
   const [pattern, subst] = args;
   if (pattern === undefined || subst === undefined || args.length > 3) return `RewriteRule: bad argument line '${args.join(' ')}'`;
   const list = flagList('RewriteRule', args[2]);
