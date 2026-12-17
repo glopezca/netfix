@@ -47,6 +47,8 @@ export const PACKAGES: readonly AptPackage[] = [
   // ISC's packaging of Kea (kea-dhcp4 and the server), as Ubuntu's kea.
   { ...dep('isc-kea', KEA_VERSION, 3, 'all'), section: 'main', deps: [dep('isc-kea-dhcp4', KEA_VERSION, 432), ...KEA], feature: 'dhcp', unit: 'kea-dhcp4-server' },
   { ...dep('apache2', '2.4.62-1ubuntu1', 90), section: 'main', deps: [dep('apache2-bin', '2.4.62-1ubuntu1', 1370), dep('apache2-data', '2.4.62-1ubuntu1', 160, 'all'), dep('apache2-utils', '2.4.62-1ubuntu1', 96), dep('libapr1t64', '1.7.5-1', 107), dep('libaprutil1t64', '1.6.3-3ubuntu1', 92), dep('ssl-cert', '1.1.3ubuntu1', 17, 'all')], feature: 'http', unit: 'apache2' },
+  // Apache's manual, served at /manual (apache/manual.ts).
+  { ...dep('apache2-doc', '2.4.62-1ubuntu1', 4096, 'all'), section: 'main', deps: [] },
   { ...dep('postfix', '3.10.2-1ubuntu1', 1305), section: 'main', deps: [dep('ssl-cert', '1.1.3ubuntu1', 17, 'all')], feature: 'mail', unit: 'postfix' },
   { ...dep('dovecot-imapd', '1:2.4.1+dfsg1-6ubuntu1', 214), section: 'main', deps: DOVECOT, feature: 'mail', unit: 'dovecot' },
   { ...dep('dovecot-pop3d', '1:2.4.1+dfsg1-6ubuntu1', 181), section: 'main', deps: DOVECOT, feature: 'mail', unit: 'dovecot' },

@@ -1,4 +1,5 @@
 /** Per-host Ubuntu system: file system (rootfs + generated config + web root + user files), accounts and programs. */
+import { localized } from '../services/default-site.ts';
 import { NSSWITCH, seededNsswitch } from './nsswitch.ts';
 import { DEFAULT_RESOLVED_CONF, parseResolvedConf, RESOLVED_CONF } from './resolved-conf.ts';
 import { setResolvedConfig } from './resolved.ts';
@@ -109,7 +110,7 @@ function webRoot(server: Server): DirMount {
   const replace = (next: readonly { name: string; content: string }[]): void => server.setServices({ ...server.services, http: { ...server.services.http, files: next } });
   return {
     list: () => files().map((f) => f.name),
-    read: (name) => files().find((f) => f.name === name)?.content,
+    read: (name) => { const f = files().find((x) => x.name === name); return f && localized(f.content); },
     write: (name, content) => replace([...files().filter((f) => f.name !== name), { name, content }]),
     remove: (name) => replace(files().filter((f) => f.name !== name)),
   };

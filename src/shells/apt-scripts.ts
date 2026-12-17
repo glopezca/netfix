@@ -4,9 +4,11 @@
  * last package that brings it goes, and libnss-resolve does the same with resolve [!UNAVAIL=return]; samba starts smbd and nmbd, and removing a package stops its units
  * (pkg-service.ts). The dependencies themselves are recorded by apt (apt-auto.ts).
  */
+import { DOC_CONF, MANUAL_DIR } from '../services/apache/manual.ts';
 import type { Vfs } from '../bash/vfs.ts';
 import { FsError } from '../bash/vfs.ts';
 import type { Host } from '../devices/host.ts';
+import type { Server } from '../devices/server.ts';
 import { hasPackage } from '../net/host-packages.ts';
 import { DEFAULT_NSSWITCH, NSSWITCH, withMdns, withResolve } from './nsswitch.ts';
 import { runsServices } from '../devices/kinds.ts';
@@ -37,9 +39,30 @@ function writeShipped(fs: Vfs, name: string): void {
   }
 }
 
+/**
+ * apache2-doc's postinst and prerm (apache2_invoke): a2enconf / a2disconf apache2-doc and a reload of a running Apache.
+ * Removing it takes the manual away and keeps the conffile, as dpkg does.
+ */
+function apacheDoc(fs: Vfs, host: Host, on: boolean): void {
+  const link = `/etc/apache2/conf-enabled/${DOC_CONF}.conf`;
+  try {
+    if (on && !fs.tryLookup(link)) fs.symlink(`../conf-available/${DOC_CONF}.conf`, link);
+    if (!on) {
+      if (fs.tryLookup(link)) fs.remove(link);
+      if (fs.tryLookup(MANUAL_DIR)) fs.remove(MANUAL_DIR, undefined, true, true);
+    }
+  } catch (e) {
+    if (!(e instanceof FsError)) throw e; // /etc/apache2 taken apart by hand: the package goes on without it
+  }
+  // a Server or GNU/Linux router (type import only: a value import of Server closes a cycle, apt-state.ts)
+  const server = runsServices(host.kind) ? host as Server : undefined;
+  if (server?.services.http.enabled) server.reloadWeb();
+}
+
 export function afterPackage(fs: Vfs, host: Host, name: string, on: boolean): void {
   // A Server or GNU/Linux router writes them from its Servicios settings (linux-files.ts); smb.conf has none.
   if (on && (!runsServices(host.kind) || ANY_HOST_FILES.has(name))) writeShipped(fs, name);
+  if (name === 'apache2-doc') apacheDoc(fs, host, on);
   if (name === 'avahi-daemon' || name === 'libnss-mdns') {
     editNsswitch(fs, (text) => withMdns(text, hasPackage(host, 'libnss-mdns')));
   }

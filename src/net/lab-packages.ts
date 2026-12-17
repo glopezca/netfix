@@ -22,7 +22,7 @@ export const TOOL_PACKAGES = ['network-manager', 'libnss-mdns', 'libnss-resolve'
 export const CATALOG_PACKAGES: readonly string[] = [...SERVICE_PACKAGES, ...TOOL_PACKAGES];
 
 /** Short names that only depend on a catalogue package: they go with it (apt cannot install them without it). */
-const SHORT: Readonly<Record<string, string>> = { ssh: 'openssh-server', kea: 'kea-dhcp4-server', 'isc-kea': 'kea-dhcp4-server', wireguard: 'wireguard-tools' };
+const SHORT: Readonly<Record<string, string>> = { ssh: 'openssh-server', kea: 'kea-dhcp4-server', 'isc-kea': 'kea-dhcp4-server', wireguard: 'wireguard-tools', 'apache2-doc': 'apache2' };
 
 /** A longer list in a file is not a list of packages (the catalogue has a handful). */
 const MAX_LIST = 64;
