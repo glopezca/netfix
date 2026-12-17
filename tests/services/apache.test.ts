@@ -113,3 +113,18 @@ test('only root may change the configuration; the changes are saved with the top
   assert.deepEqual(createShell(srv2, 'linux', 'root').run("ls --color=never /etc/apache2/sites-enabled"), ['otra.conf']);
   assert.deepEqual(createShell(pc2, 'linux').run('curl -s http://10.0.0.2/'), ['hola']);
 });
+
+test('Alias matches as mod_alias does: a trailing slash must be in the URL, and the rest is glued to the path as written', () => {
+  const { root, client } = lab();
+  const code = (url: string): string => client.run(`curl -s -o /dev/null -w "%{http_code}" ${url}`).join('');
+  root.run('mkdir -p /var/www/wiki/assets /var/www/wikiassets && echo wiki > /var/www/wiki/index.html && echo logo > /var/www/wiki/assets/a.png && echo pegado > /var/www/wikiassets/a.png');
+  root.run(`cat > /etc/apache2/conf-available/wiki.conf <<'EOF'\nAlias /wiki/ /var/www/wiki\nAlias /docs /var/www/wiki\nEOF`);
+  root.run('a2enconf wiki && systemctl reload apache2');
+  assert.equal(code('http://10.0.0.2/wiki'), '404', 'Alias /wiki/ needs the slash: /wiki is looked up in DocumentRoot');
+  assert.deepEqual(client.run('curl -s http://10.0.0.2/wiki/'), ['wiki']);
+  assert.deepEqual(client.run('curl -s http://10.0.0.2/wiki/assets/a.png'), ['pegado'], '/var/www/wiki + assets/a.png: /var/www/wikiassets/a.png');
+  assert.equal(code('http://10.0.0.2/docs'), '301', 'without the slash, /docs is the folder (mod_dir adds it)');
+  assert.deepEqual(client.run('curl -s http://10.0.0.2/docs/assets/a.png'), ['logo']);
+  assert.deepEqual(client.run('curl -s http://10.0.0.2//docs//assets/a.png'), ['logo'], 'repeated slashes match one');
+  assert.equal(code('http://10.0.0.2/docsx/a.png'), '404', 'a whole segment only');
+});

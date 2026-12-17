@@ -109,6 +109,24 @@ function userPath(cfg: ApacheConfig, fs: WebFs, url: string): string | null | un
   return under(base, rest);
 }
 
+/**
+ * mod_alias's alias_matches: how much of the URL an Alias's url-path takes (0: it does not apply). Each «/» matches one
+ * or more, a trailing «/» must be in the URL, and the last segment must end where the URL's does.
+ */
+export function aliasMatches(url: string, alias: string): number {
+  let a = 0;
+  let u = 0;
+  while (a < alias.length) {
+    if (alias[a] === '/') {
+      if (url[u] !== '/') return 0;
+      while (alias[a] === '/') a++;
+      while (url[u] === '/') u++;
+    } else if (url[u++] !== alias[a++]) return 0;
+  }
+  if (alias[a - 1] !== '/' && u < url.length && url[u] !== '/') return 0;
+  return u;
+}
+
 function mapPath(v: VHost, main: VHost, url: string): string | null {
   const all = [...v.aliases, ...main.aliases];
   for (const a of all) {
@@ -117,8 +135,9 @@ function mapPath(v: VHost, main: VHost, url: string): string | null {
   }
   const aliases = all.filter((a) => !a.regex).sort((a, b) => b.url.length - a.url.length);
   for (const a of aliases) {
-    const base = a.url.replace(/\/+$/, '');
-    if (url === base || url.startsWith(`${base}/`) || (a.url.endsWith('/') && url.startsWith(a.url))) return under(a.path, url.slice(base.length));
+    const n = aliasMatches(url, a.url);
+    // the rest glued to the path as written: «Alias /wiki/ /var/www/wiki» sends /wiki/a.png to /var/www/wikia.png
+    if (n > 0) return under('/', `${a.path}${url.slice(n)}`);
   }
   return under(v.documentRoot ?? main.documentRoot ?? DEFAULT_ROOT, url);
 }
