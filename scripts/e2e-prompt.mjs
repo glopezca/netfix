@@ -62,6 +62,22 @@ try {
   await page.click('.win-tab:has-text("Terminal GNU/Linux")');
   await box().check();
   assert.match(await prompt(), LINUX);
+  // RePág/AvPág roll the screen up and down (the command line keeps the focus and its text).
+  const term = page.locator('.terminal:visible');
+  await term.locator('input.term-input').fill('seq 1 300');
+  await term.locator('input.term-input').press('Enter');
+  const screen = term.locator('.term-screen');
+  await page.waitForFunction(() => document.querySelector('.terminal:not([hidden]) .term-screen')?.innerText.includes('300') ?? false);
+  const top = () => screen.evaluate((s) => s.scrollTop);
+  const bottom = await top();
+  await term.locator('input.term-input').fill('ls');
+  await term.locator('input.term-input').press('PageUp');
+  await page.waitForTimeout(400);
+  assert.ok(await top() < bottom, `RePág rolls up (${await top()} < ${bottom})`);
+  await term.locator('input.term-input').press('PageDown');
+  await page.waitForTimeout(400);
+  assert.equal(await top(), bottom, 'AvPág rolls back down');
+  assert.equal(await term.locator('input.term-input').inputValue(), 'ls', 'the line is kept');
   assert.deepEqual(errors, []);
   console.log('e2e prompt: ok');
 } finally {
