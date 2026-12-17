@@ -174,3 +174,32 @@ test('rules in the main server (apache2.conf, conf-enabled) reach the virtual ho
   conf('RewriteOptions Heredar');
   assert.match(root.run('apache2ctl configtest 2>&1').join('\n'), /RewriteOptions: unknown option 'Heredar'/);
 });
+
+test('a .htaccess below another merges with it as mod_rewrite: Inherit[Before] takes the parent\'s rules, the engine carries on', () => {
+  const { root, client } = lab();
+  root.run('a2enmod rewrite >/dev/null');
+  app(root);
+  root.run('mkdir -p /srv/app/sub && echo hoja > /srv/app/sub/hoja.html && echo padre > /srv/app/padre.html && echo hija > /srv/app/sub/hija.html');
+  htaccess(root, 'RewriteEngine On\nRewriteRule ^viejo$ /app/padre.html [R=302,L]\nRewriteRule ^sub/antiguo$ /app/padre.html [R=302,L]');
+  const sub = (text: string): void => { root.run(`cat > /srv/app/sub/.htaccess <<'EOF'\n${text}\nEOF`); };
+  // no .htaccess below, or one without rewrite lines: the parent's rules, matched against the path below /app
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/antiguo'), '302 http://10.0.0.2/app/padre.html');
+  sub('DirectoryIndex hoja.html');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/antiguo'), '302 http://10.0.0.2/app/padre.html');
+  // a rewrite line below replaces the parent's rules; RewriteEngine On carries on from the parent
+  sub('RewriteRule ^nuevo$ /app/sub/hija.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/nuevo'), '302 http://10.0.0.2/app/sub/hija.html', 'the engine is the parent\'s');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/antiguo'), '404', 'the parent\'s rules are gone');
+  // Inherit: the parent's rules after the child's, matched against the path below the child (here: viejo)
+  sub('RewriteOptions Inherit\nRewriteRule ^nuevo$ /app/sub/hija.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/viejo'), '302 http://10.0.0.2/app/padre.html', 'the parent\'s rule, seeing viejo');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/antiguo'), '404', 'sub/antiguo is not what it sees');
+  // InheritBefore: the parent's first
+  sub('RewriteOptions Inherit\nRewriteRule ^viejo$ /app/sub/hija.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/viejo'), '302 http://10.0.0.2/app/sub/hija.html', 'Inherit: the child\'s first');
+  sub('RewriteOptions InheritBefore\nRewriteRule ^viejo$ /app/sub/hija.html [R=302,L]');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/viejo'), '302 http://10.0.0.2/app/padre.html', 'InheritBefore: the parent\'s first');
+  // RewriteEngine Off below turns everything off, inherited rules too
+  sub('RewriteEngine Off\nRewriteOptions Inherit');
+  assert.equal(code(client, 'http://10.0.0.2/app/sub/viejo'), '404');
+});

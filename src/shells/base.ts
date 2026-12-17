@@ -20,6 +20,8 @@ export interface ShellSession {
   /** True while the shell expects a password (input must be hidden). */
   secret(): boolean;
   readonly closed: boolean;
+  /** 0.116.3: true once after the local shell ended (exit, logout, Ctrl+D): its terminal closes the window. */
+  takeExit?(): boolean;
   /** Exit status once closed (the ssh client returns it). */
   readonly exitCode?: number;
   /** Ctrl+C */
@@ -81,6 +83,8 @@ export abstract class BaseShell implements ShellSession {
   readonly host: Host;
   readonly user: string;
   closed = false;
+  /** The local session ended (not an SSH one): told once to the terminal (takeExit). */
+  protected exited = false;
   private state: State = { kind: 'local' };
   /** A command waiting live (0.92.0): its output, handed to the terminal once; the prompt is hidden meanwhile. */
   private waitOutput: Promise<string[]> | null = null;
@@ -89,6 +93,12 @@ export abstract class BaseShell implements ShellSession {
   /** Waits up to this one were interrupted (Ctrl+C): their late output is dropped. */
   private interruptedUpTo = 0;
   liveWaits = false;
+
+  takeExit(): boolean {
+    const exited = this.exited;
+    this.exited = false;
+    return exited;
+  }
 
   constructor(host: Host, user: string) {
     this.host = host;

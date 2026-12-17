@@ -2,14 +2,14 @@
  * What applies to a directory, as Apache merges it: from / down, each level's <Directory> sections (wildcards too, as
  * /home/*\/public_html), then its .htaccess when AllowOverride lets it (each directive checked against its class:
  * «… not allowed here» is a 500, as in Apache); <DirectoryMatch> and <Directory ~> last. A .htaccess may hold
- * <Files>/<FilesMatch> with Require, RedirectMatch and mod_rewrite (the deepest directory with rules wins).
+ * <Files>/<FilesMatch> with Require, RedirectMatch and mod_rewrite (merged per directory as Apache, rewrite.ts mergePerDir).
  */
 import { matchPattern } from '../../bash/glob.ts';
 import { directiveModule } from './directives.ts';
 import { fileMatcher, moduleName, redirectOf, serverPath, words } from './conf.ts';
 import type { ApacheConfig, Auth, DirBlock, FileRule, Redirect, VHost } from './model.ts';
 import type { WebFs } from './serve.ts';
-import { addRewrite, newRewriteSet } from './rewrite.ts';
+import { addRewrite, mergePerDir, newRewriteSet } from './rewrite.ts';
 import type { RewriteSet } from './rewrite.ts';
 
 export interface Effective {
@@ -76,7 +76,7 @@ function applyBlock(e: Effective, b: DirBlock, level: string): void {
   if (b.overrides) e.overrides = b.overrides;
   if (b.auth) e.auth = { ...e.auth, ...b.auth };
   if (b.requires) e.requires = b.requires;
-  if (b.rewrite) { e.rewrite = b.rewrite; e.rewriteDir = level; }
+  if (b.rewrite) { e.rewrite = mergePerDir(e.rewrite, b.rewrite); e.rewriteDir = level; }
 }
 
 /** One .htaccess directive, already allowed: null, or the error Apache gives for it. */
@@ -161,7 +161,7 @@ function readHtaccess(cfg: ApacheConfig, e: Effective, text: string, level: stri
     if (bad) return bad;
   }
   if (requires.length) e.requires = requires;
-  if (rewrite) { e.rewrite = rewrite; e.rewriteDir = level; }
+  if (rewrite) { e.rewrite = mergePerDir(e.rewrite, rewrite); e.rewriteDir = level; }
   return null;
 }
 

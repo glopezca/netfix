@@ -172,12 +172,13 @@ function shellTerminal(placed: Placed, h: Host, os: HostOs, app: WindowHost): Te
       closeEdit: () => shell.closeEdit?.() ?? [],
       screenFrame: (w, h) => shell.screenFrame?.(w, h) ?? null, screenKey: (k) => shell.screenKey?.(k) ?? [],
       applyPrompt: () => shell.applyTimestampPrompt?.(), later: () => shell.later?.() ?? null,
-      setPaused: (on) => shell.setPaused?.(on),
+      setPaused: (on) => shell.setPaused?.(on), takeExit: () => shell.takeExit?.() ?? false,
     };
     const footer = promptToggle(app.promptLock?.());
     footers.set(key, footer);
     term = new Terminal(backend, {
       intro, label: t(os === 'windows' ? 'win.cmdOf' : 'win.termOf', { name: placed.label }), afterRun: () => app.afterCommand(), footer: footer.root,
+      onExit: () => app.windows.close(h.id),
     });
     terminals.set(key, term);
     const mine = term;

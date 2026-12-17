@@ -78,6 +78,13 @@ try {
   await page.waitForTimeout(400);
   assert.equal(await top(), bottom, 'AvPág rolls back down');
   assert.equal(await term.locator('input.term-input').inputValue(), 'ls', 'the line is kept');
+  // exit closes the window, as a real terminal; reopened, the terminal starts clean
+  await term.locator('input.term-input').fill('exit');
+  await term.locator('input.term-input').press('Enter');
+  await page.locator('.window').first().waitFor({ state: 'detached', timeout: 5000 });
+  await page.dblclick('g.device:has-text("FW")');
+  await page.click('.win-tab:has-text("Terminal GNU/Linux")');
+  assert.doesNotMatch(await page.locator('.terminal:visible .term-screen').innerText(), /seq 1 300/, 'a clean terminal');
   assert.deepEqual(errors, []);
   console.log('e2e prompt: ok');
 } finally {

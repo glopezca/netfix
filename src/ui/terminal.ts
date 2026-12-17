@@ -55,6 +55,8 @@ export interface ConsoleBackend {
   later?(): Promise<string[]> | null;
   /** 0.113.0: pauses or resumes the command running (ShellSession.setPaused). */
   setPaused?(on: boolean): void;
+  /** 0.116.3: true once when the local shell ended (exit, Ctrl+D): the terminal calls its onExit. */
+  takeExit?(): boolean;
 }
 
 const MAX_LINES = 3000;
@@ -75,6 +77,7 @@ export class Terminal {
   private historyIdx = 0;
   private readonly unsubscribe: (() => void) | undefined;
   private readonly afterRun: () => void;
+  private readonly onExit: (() => void) | undefined;
   private style: AnsiStyle = {};
   private full: FullScreen | null = null;
   private lastTab = '';
@@ -85,10 +88,12 @@ export class Terminal {
   /** IOS consoles show lines starting with % (messages) in their own colour. */
   private readonly iosMessages: boolean;
 
-  constructor(backend: ConsoleBackend, opts: { intro?: string[]; label: string; afterRun?: () => void; iosMessages?: boolean; footer?: HTMLElement }) {
+  /** onExit (0.116.3): the shell ended with exit (or Ctrl+D): the window holding the terminal closes, as a real one. */
+  constructor(backend: ConsoleBackend, opts: { intro?: string[]; label: string; afterRun?: () => void; iosMessages?: boolean; footer?: HTMLElement; onExit?: () => void }) {
     this.backend = backend;
     this.iosMessages = opts.iosMessages ?? false;
     this.afterRun = opts.afterRun ?? (() => undefined);
+    this.onExit = opts.onExit;
     this.screen = el('div', { class: 'term-screen', role: 'log', 'aria-live': 'polite' });
     this.promptEl = el('span', { class: 'term-prompt' });
     this.input = el('input', {
@@ -226,6 +231,11 @@ export class Terminal {
   private after(lines: readonly string[]): void {
     this.print(lines);
     this.afterRun();
+    // a new shell is ready behind it: the next time the terminal opens, it starts clean
+    if (this.onExit && this.backend.takeExit?.()) {
+      this.screen.textContent = '';
+      this.onExit();
+    }
     this.refreshPrompt();
     this.openFullScreenIfRequested();
     this.followLater();

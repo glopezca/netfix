@@ -124,6 +124,8 @@ export const BASH_REFERENCE: readonly DocPage[] = [
         ['Ctrl+C', 'Interrupts the command (status 130) or discards the line'],
         ['Ctrl+D', 'End of input (read, cat); on an empty line, exits the shell (“exit” / “logout”)'],
         ['Ctrl+L', 'Clears the screen (like clear)'],
+        ['PgUp · PgDn', 'Scroll the screen up and down'],
+        ['exit', 'Leaves the shell and closes the window, as a real terminal (in an SSH session it only closes the connection); reopened, it starts clean'],
       ]),
       h('History expansion'),
       table(['Form', 'Replaced by'], [
