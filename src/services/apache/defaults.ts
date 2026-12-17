@@ -1,4 +1,5 @@
 import { BRAND } from '../../core/brand-data.ts';
+import { APACHE_README } from './readme.ts';
 /** /etc/apache2 as installed by Ubuntu's apache2 package (comments shortened). */
 
 export const APACHE_ROOT = '/etc/apache2';
@@ -196,5 +197,7 @@ export function seedApache(fs: SeedTarget): void {
   }
   for (const d of ['/var/log/apache2', '/usr/share/apache2', '/usr/share/apache2/icons', '/var/lib/apache2']) fs.seed(d, { kind: 'dir' }, 0o755);
   // the logo of the default page (default-site.ts), as Ubuntu's sits in the same folder (/icons/ubuntu-logo.png)
+  // the README the default page names (README.Debian.gz on Ubuntu)
+  fs.seed('/usr/doc/apache2/README.md', { kind: 'file', content: APACHE_README });
   fs.seed('/usr/share/apache2/icons/netfix-logo.webp', { kind: 'file', content: atob(BRAND.logo.slice(BRAND.logo.indexOf(',') + 1)) });
 }

@@ -1,4 +1,5 @@
 /** Static HTTP server: serves the files edited in Servicios → HTTP. */
+import { localized } from './default-site.ts';
 import { t } from '../i18n/t.ts';
 import type { AppPayload } from '../net/packets.ts';
 import type { WebFile } from './config.ts';
@@ -39,7 +40,7 @@ export function serveHttp(files: readonly WebFile[], req: HttpRequest, banner = 
   const file = findFile(files, req.path);
   const base = { app: 'HTTP' as const, kind: 'response' as const, server: banner };
   if (!file) return forMethod(req, { ...base, status: 404, reason: 'Not Found', contentType: 'text/html; charset=iso-8859-1', body: NOT_FOUND_BODY(req.path) });
-  return forMethod(req, { ...base, status: 200, reason: 'OK', contentType: contentType(file.name), body: file.content });
+  return forMethod(req, { ...base, status: 200, reason: 'OK', contentType: contentType(file.name), body: localized(file.content) });
 }
 
 export function validateFileName(name: string, existing: readonly WebFile[]): string | null {

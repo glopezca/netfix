@@ -4,6 +4,7 @@
  * /etc/nftables.conf. On a Server or a GNU/Linux router these files come from its Servicios settings instead
  * (linux-files.ts), except samba's smb.conf, which has no settings box and is written on any host.
  */
+import { manualFiles } from '../services/apache/manual.ts';
 import { bindFiles } from '../services/bind-files.ts';
 import { defaultServices } from '../services/config.ts';
 import { DEFAULT_SMB_CONF, SMB_CONF } from '../services/smb-conf.ts';
@@ -110,7 +111,7 @@ const KEA_PACKAGES: ReadonlySet<string> = new Set(['kea', 'kea-dhcp4-server', 'i
 export const SMB_CONF_PACKAGES: ReadonlySet<string> = new Set(['samba', 'smbclient', 'samba-common-bin', 'winbind']);
 
 /** Packages whose files no Servicios setting writes: they ship them on every kind. */
-export const ANY_HOST_FILES: ReadonlySet<string> = new Set([...SMB_CONF_PACKAGES, 'avahi-daemon']);
+export const ANY_HOST_FILES: ReadonlySet<string> = new Set([...SMB_CONF_PACKAGES, 'avahi-daemon', 'apache2-doc']);
 
 /** The files a package ships, by path. */
 export function shippedFiles(name: string): ReadonlyMap<string, string> {
@@ -119,5 +120,6 @@ export function shippedFiles(name: string): ReadonlyMap<string, string> {
   if (SMB_CONF_PACKAGES.has(name)) return new Map([[SMB_CONF, DEFAULT_SMB_CONF]]);
   if (name === 'nftables') return new Map([[NFTABLES_CONF, DEFAULT_NFTABLES_CONF]]);
   if (name === 'avahi-daemon') return new Map([[AVAHI_CONF, DEFAULT_AVAHI_CONF]]);
+  if (name === 'apache2-doc') return manualFiles();
   return new Map();
 }

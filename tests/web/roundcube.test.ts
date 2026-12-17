@@ -36,7 +36,7 @@ test('the login page is served on the alias; the default site keeps the root URL
   assert.equal(r.kind, 'page');
   assert.match(body(r), /<title>Roundcube Webmail :: Bienvenido a Roundcube Webmail<\/title>/);
   assert.match(body(r), /<form method="post" action="\/roundcube\/\?_task=login">/);
-  assert.match(body(web.open('http://www.aula.lab/')), /Servidor web de Netfix/);
+  assert.match(body(web.open('http://www.aula.lab/')), /Apache2 Netfix/);
 });
 
 test('log in, read the inbox, compose and send (Sent folder and delivery), log out', () => {

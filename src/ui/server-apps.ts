@@ -1,4 +1,5 @@
 /** Server → Servicios: SSH first, then DHCP, DNS, HTTP, Correo, Samba (with apt), SMB (Windows sharing), Configuración and Registros. */
+import { localized } from '../services/default-site.ts';
 import { t } from '../i18n/t.ts';
 import { firewallPanel, sysctlPanel } from './firewall-panel.ts';
 import { vpnPanel } from './vpn-panel.ts';
@@ -68,7 +69,7 @@ function httpPanel(server: Server, app: AfterChange): HTMLElement {
     const s = server.services;
     const file = s.http.files.find((f) => f.name === current);
     const editor = el('textarea', { class: 'code-editor', rows: '14', spellcheck: 'false', 'aria-label': t('srv.fileContent') });
-    editor.value = file?.content ?? '';
+    editor.value = file ? localized(file.content) : '';
     const newName = input({ placeholder: 'contacto.html' });
     const msg = message();
     const setFiles = (files: typeof s.http.files): void => {

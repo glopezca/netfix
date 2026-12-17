@@ -11,6 +11,8 @@ import { textLines } from '../../src/shells/linux.ts';
 import { validFileRecords, exportFiles, importFiles } from '../../src/bash/vfs-persist.ts';
 import { hostSystem, hostUsers } from '../../src/shells/host-system.ts';
 import { parseIp } from '../../src/core/ip.ts';
+import { setLocale } from '../../src/i18n/locale.ts';
+import { setAptInstalled } from '../../src/shells/apt-install.ts';
 
 const ip = (s: string): number => parseIp(s) ?? 0;
 const plain = (text: string): string => text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
@@ -79,14 +81,41 @@ test('sudo asks the account password and root writes the web root served by Apac
   assert.deepEqual(ana.run('sudo -v'), ['ana is not in the sudoers file.']);
 });
 
-test('the default page is Apache2\'s on Ubuntu, with the Netfix logo from /icons/ and how to browse it', () => {
-  const { t, pc } = lab();
+test('the default page is Apache2 Netfix\'s, in Netfix\'s language, with the logo from /icons/ and the README it names', () => {
+  const { t, srv, pc } = lab();
   t.settle();
   const client = createShell(pc, 'linux');
-  const page = client.run('curl -s http://10.0.0.2/').join('\n');
-  assert.match(page, /<img class="web-apache-logo" src="\/icons\/netfix-logo\.webp"/);
-  assert.match(page, /¡Funciona![\s\S]*Navegar por este servidor[\s\S]*curl http:\/\/IP\//);
+  try {
+    const page = client.run('curl -s http://10.0.0.2/').join('\n');
+    assert.match(page, /<title>Página por defecto de Apache2 Netfix: funciona<\/title>/);
+    assert.match(page, /<img class="web-apache-logo" src="\/icons\/netfix-logo\.webp"[\s\S]*¡Funciona![\s\S]*\/usr\/doc\/apache2\/README\.md/);
+    setLocale('en-GB');
+    assert.match(client.run('curl -s http://10.0.0.2/').join('\n'), /<html lang="en">[\s\S]*Apache2 Netfix Default Page[\s\S]*It works![\s\S]*fully documented in\s+\/usr\/doc\/apache2\/README\.md/);
+    const sh = createShell(srv, 'linux');
+    assert.match(sh.run('head -1 /var/www/html/index.html; grep -c "It works!" /var/www/html/index.html').join('\n'), /<!DOCTYPE html>\n1/, 'cat reads it too');
+    assert.match(sh.run('head -3 /usr/doc/apache2/README.md').join('\n'), /Contents/);
+    srv.setServices({ ...srv.services, http: { ...srv.services.http, files: [{ name: 'index.html', content: 'hola' }] } });
+    assert.equal(client.run('curl -s http://10.0.0.2/').join('\n').trim(), 'hola', 'a page of your own stays as it is');
+  } finally {
+    setLocale('es-ES');
+  }
   assert.match(client.run('curl -sI http://10.0.0.2/icons/netfix-logo.webp').join('\n'), /200 OK[\s\S]*Content-Type: image\/webp/);
+});
+
+test('apache2-doc serves the manual at /manual, and removing it takes it away', () => {
+  const { t, srv, pc } = lab();
+  t.settle();
+  const client = createShell(pc, 'linux');
+  const status = (path: string): string => client.run(`curl -sI http://10.0.0.2${path}`)[0] ?? '';
+  assert.match(status('/manual/'), /404/);
+  assert.ok(setAptInstalled(srv, 'apache2-doc', true));
+  assert.match(status('/manual/'), /200 OK/);
+  assert.match(client.run('curl -s http://10.0.0.2/manual/directives.html').join('\n'), /RewriteRule/);
+  const sh = createShell(srv, 'linux');
+  assert.deepEqual(sh.run('readlink /etc/apache2/conf-enabled/apache2-doc.conf'), ['../conf-available/apache2-doc.conf']);
+  assert.ok(setAptInstalled(srv, 'apache2-doc', false));
+  assert.match(status('/manual/'), /404/);
+  assert.deepEqual(sh.run('ls /usr/share/doc/apache2-doc/manual /etc/apache2/conf-available/apache2-doc.conf').map(plain).filter((l) => !l.startsWith('ls:')), ['/etc/apache2/conf-available/apache2-doc.conf'], 'the conffile stays');
 });
 
 test('root makes folders in the web root: their files are served, saved with the lab and back on loading', () => {

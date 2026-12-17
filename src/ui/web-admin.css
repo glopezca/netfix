@@ -142,14 +142,17 @@
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 fill-rule=%22evenodd%22 d=%22M4 3.5h16a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Zm.5 2.5v8.5h15V6Z%22/%3E%3Cpath fill=%22%23000%22 d=%22M10 17h4l.8 2.5H17a1 1 0 0 1 0 2H7a1 1 0 0 1 0-2h2.2Z%22/%3E%3C/svg%3E") center / 15px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill=%22%23000%22 fill-rule=%22evenodd%22 d=%22M4 3.5h16a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5.5a2 2 0 0 1 2-2Zm.5 2.5v8.5h15V6Z%22/%3E%3Cpath fill=%22%23000%22 d=%22M10 17h4l.8 2.5H17a1 1 0 0 1 0 2H7a1 1 0 0 1 0-2h2.2Z%22/%3E%3C/svg%3E") center / 15px no-repeat;
   }
 
-  /* The default page of a new web server (services/default-site.ts), as Apache2's on Ubuntu: its own <style> says the same. */
-  .browser-view .web-apache { font: 14px/1.5 Arial, Helvetica, sans-serif; color: #000; background: #e7e7e7; padding: 12px; margin: -16px -20px; min-height: 100%; }
-  .web-apache-main { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #b5b5b5; }
-  .web-apache-head { display: flex; align-items: center; gap: 18px; padding: 14px 18px; border-bottom: 1px solid #b5b5b5; }
-  .web-apache-title { font-size: 22px; font-weight: bold; color: #333; }
-  .web-apache-works { background: #d11d1d; color: #fff; text-align: center; font-size: 22px; font-weight: bold; padding: 8px; margin: 12px 18px; }
-  .web-apache-section { padding: 0 18px 6px; }
-  .web-apache-section h2 { font-size: 15px; background: #d4d4d4; color: #000; padding: 4px 8px; margin: 14px 0 8px; }
-  .web-apache-section pre { background: #f4f4f4; border: 1px solid #ddd; padding: 8px 12px; font-size: 13px; overflow: auto; }
-  .web-apache-foot { border-top: 1px solid #b5b5b5; padding: 8px 18px; font-size: 12px; color: #555; text-align: center; }
+  /* The default page of a new web server (services/default-site.ts), as Apache2's on Ubuntu in Netfix's palette: its own
+     <style> says the same for browsers that apply it. */
+  .browser-view .web-apache { font: 11pt Verdana, sans-serif; color: var(--ink); background: var(--ws); padding: 3px; margin: -16px -20px; min-height: 100%; }
+  .web-apache-main { max-width: 800px; margin: 3px auto; border: 2px solid var(--ink); background: var(--panel); }
+  .web-apache-head { display: flex; align-items: center; gap: 40px; min-height: 99px; padding: 0 40px; background: var(--panel-2); }
+  .web-apache-title { font-size: 180%; font-weight: bold; }
+  .web-apache-works, .web-apache-section { padding: 3px 6px; margin: 3px; text-align: center; font-weight: bold; font-size: 112%; color: var(--accent-ink); background: var(--accent); }
+  .web-apache-works { color: #fff; background: var(--down); }
+  .web-apache-text { padding: 4px 8px; margin: 3px; }
+  .web-apache-text p { margin: 0 0 6px; }
+  .web-apache-text li { padding: 4px 8px 4px 0; }
+  .web-apache-text pre { margin: 8px 0; padding: 8px; border: 1px dotted var(--ink); background: var(--panel-2); font-style: italic; overflow: auto; }
+  .web-apache-text a { font-weight: bold; text-decoration: none; color: var(--ink); background: var(--accent-soft); }
 }
