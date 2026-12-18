@@ -296,6 +296,8 @@ export class Terminal {
   }
 
   private onKey(e: KeyboardEvent): void {
+    // 0.120.0: Alt+↑/↓ and Alt+PgUp/PgDn are the window's (maximise, restore, its tabs), not the history's or the scroll's
+    if (e.altKey && !e.ctrlKey && !e.metaKey && /^(ArrowUp|ArrowDown|PageUp|PageDown)$/.test(e.key)) return;
     const ctrl = e.ctrlKey && !e.altKey;
     const k = e.key.toLowerCase();
     if (e.key === 'Enter') { e.preventDefault(); this.submit(); }

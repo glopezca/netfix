@@ -154,8 +154,30 @@ try {
   assert.ok(moved, 'an arrow goes to another device');
   assert.equal(await page.evaluate(() => document.activeElement?.closest('g.device')?.classList.contains('is-selected')), true, 'focused by keyboard: selected');
   await page.keyboard.press('Enter');
-  await page.locator('.window').first().waitFor({ state: 'visible' });
-  await page.click('.win-close');
+  const win = page.locator('.window').first();
+  await win.waitFor({ state: 'visible' });
+  // 0.120.0: the window by keyboard, from its terminal too: Alt+↑/↓ maximise and restore, Alt+PgDn/PgUp tabs, Alt+X closes.
+  const tabNow = () => win.locator('.win-tab[aria-selected="true"]').getAttribute('data-tab');
+  await win.locator('.win-tab').first().focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  assert.equal(await win.getAttribute('data-max'), 'true', 'Alt+↑ maximises');
+  await page.keyboard.press('Alt+ArrowDown');
+  assert.equal(await win.getAttribute('data-max'), 'false', 'Alt+↓ restores');
+  const first = await tabNow();
+  await page.keyboard.press('Alt+PageDown');
+  const second = await tabNow();
+  assert.notEqual(second, first, 'Alt+PgDn: the next tab');
+  await page.keyboard.press('Alt+PageUp');
+  assert.equal(await tabNow(), first, 'Alt+PgUp: back');
+  const term = win.locator('.win-tab', { hasText: /Terminal/ }).first();
+  if (await term.count()) {
+    await term.click();
+    await win.locator('input.term-input').first().focus();
+    await page.keyboard.press('Alt+PageDown');
+    assert.notEqual(await tabNow(), await term.getAttribute('data-tab'), 'from the terminal too');
+  }
+  await page.keyboard.press('Alt+KeyX');
+  await win.waitFor({ state: 'detached', timeout: 3000 });
   assert.deepEqual(errors, []);
   console.log(`e2e device menu OK: a program in a Linux router's terminal marked, paused (Reanudar offered) and stopped; right click, Shift+F10 and long press open it, arrows and Escape, Abrir, Eliminar, a click outside closes it${panned ? ', a right drag pans' : ''}, double tap still opens`);
 } finally {

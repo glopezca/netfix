@@ -241,6 +241,8 @@ entrada; `applies(placed)` decide en qué equipos sale y `run(placed)` recibe el
 `Enter`, una letra o un dígito, o `F3`-`F12`; no las del núcleo (Intro abre, F2 cambia el nombre, Espacio pausa o reanuda,
 Esc detiene, Mayús+F10 abre el menú) ni la de otra acción (`registerDeviceAction` lanza un error). El menú la muestra junto
 al texto. Con el teclado, Tab y las flechas recorren los equipos, y el que tiene el foco queda seleccionado.
+0.120.0: las ventanas de los equipos responden a Alt+↑ (maximizar), Alt+↓ (restaurar), Alt+AvPág/RePág (pestañas) y
+Alt+X (cerrar), por `e.code`; un anfitrión que ponga sus propias teclas Alt sobre Netfix debe dejar pasar estas.
 
 **Programas en marcha (0.113.0).** `registerDeviceActivity((device) => 'running' | 'paused' | null)` dice qué ejecuta
 un equipo: el lienzo lo pinta sobre su icono (en la pantalla de un PC, en las bandejas de arriba de un servidor), un ▶

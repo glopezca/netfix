@@ -117,7 +117,16 @@ export class WindowManager {
     maxBtn.addEventListener('click', () => toggleMax(root, maxBtn));
     nextBtn.addEventListener('click', () => this.cycle());
     root.addEventListener('pointerdown', handle.focus);
-    root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) handle.close(); });
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !(e.target instanceof HTMLInputElement)) return handle.close();
+      const k = e.defaultPrevented ? null : windowKey(e); // a program on screen (nano, mc) that took the key keeps it
+      if (!k) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (k === 'close') handle.close();
+      else if (k === 'max' || k === 'restore') { if ((root.dataset.max === 'true') !== (k === 'max')) toggleMax(root, maxBtn); }
+      else stepTab(root, k === 'next' ? 1 : -1);
+    });
     makeDraggable(root, header);
     this.layer.appendChild(root);
     this.open.set(key, handle);
@@ -162,6 +171,28 @@ function tabStrip(tabs: readonly Tab[], tabBar: HTMLElement, body: HTMLElement):
     tab.onShow?.();
   };
   return select;
+}
+
+export type WindowKey = 'max' | 'restore' | 'close' | 'next' | 'previous';
+
+/**
+ * 0.120.0: a window by keyboard, from anywhere in it (its terminal too): Alt+↑ maximises it, Alt+↓ brings it back,
+ * Alt+PgDn and Alt+PgUp go round its tabs, Alt+X closes it. By the key's place (e.code): Alt+X writes ≈ on a Mac.
+ */
+export function windowKey(e: { readonly code: string; readonly altKey: boolean; readonly ctrlKey: boolean; readonly metaKey: boolean; readonly shiftKey: boolean }): WindowKey | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+  return ({ ArrowUp: 'max', ArrowDown: 'restore', PageDown: 'next', PageUp: 'previous', KeyX: 'close' } as const)[e.code as 'ArrowUp'] ?? null;
+}
+
+/** The next (or previous) tab that shows, going round; the focus goes to it if it was in the tab left. */
+function stepTab(root: HTMLElement, by: 1 | -1): void {
+  const tabs = [...root.querySelectorAll<HTMLElement>('.win-tab')].filter((b) => !b.hidden);
+  const at = tabs.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+  const next = tabs[(at + by + tabs.length) % tabs.length];
+  if (!next || tabs.length < 2) return;
+  next.click();
+  const now = document.activeElement;
+  if (!(now instanceof HTMLElement) || !root.contains(now) || now.closest('[hidden]')) next.focus();
 }
 
 function toggleMax(root: HTMLElement, maxBtn: HTMLElement): void {

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Topology } from '../../src/net/topology.ts';
 import { controlRuns, keysLabel, menuEntries, registerDeviceAction, shortcutAction } from '../../src/ui/device-menu.ts';
+import { windowKey } from '../../src/ui/windows.ts';
 import { keyCombo, nearestInDirection } from '../../src/ui/device-keys.ts';
 
 test('entries: Abrir first, an extension\'s only on the devices it applies to, Eliminar last and only when editable', () => {
@@ -85,4 +86,13 @@ test('0.119.0: the keys as combinations, and the arrows to the nearest device th
   assert.equal(nearestInDirection(a, at, 'ArrowDown'), 'below', 'straight below beats the diagonal');
   assert.equal(nearestInDirection(a, at, 'ArrowLeft'), null);
   assert.equal(nearestInDirection(a, at, 'ArrowUp'), null);
+});
+
+test('0.120.0: a window\'s keys — Alt+↑/↓ maximise and restore, Alt+PgDn/PgUp its tabs, Alt+X closes; Alt alone only', () => {
+  const k = (code: string, mods: Partial<Record<'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey', boolean>> = { altKey: true }): string | null =>
+    windowKey({ code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
+  assert.deepEqual(['ArrowUp', 'ArrowDown', 'PageDown', 'PageUp', 'KeyX'].map((c) => k(c)), ['max', 'restore', 'next', 'previous', 'close']);
+  assert.equal(k('KeyX', {}), null, 'X alone is typed');
+  assert.equal(k('PageDown', { altKey: true, ctrlKey: true }), null);
+  assert.equal(k('KeyQ'), null);
 });
