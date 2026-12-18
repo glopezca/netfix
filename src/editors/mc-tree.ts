@@ -32,9 +32,14 @@ export class DirTree {
   constructor(root: string, start: string) {
     this.root = root;
     this.start = start;
-    this.expanded.add(root);
-    this.expanded.add(start);
-    for (let p = start; p !== root && p !== '/'; ) {
+    this.reveal(start);
+  }
+
+  /** Opens the folders down to `dir` (and `dir`), so that it shows (0.119.2: a folder the panel is sent to by Codefix). */
+  reveal(dir: string): void {
+    this.expanded.add(this.root);
+    this.expanded.add(dir);
+    for (let p = dir; p !== this.root && p !== '/'; ) {
       p = this.parentOf(p);
       this.expanded.add(p);
     }

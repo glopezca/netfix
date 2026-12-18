@@ -167,6 +167,7 @@ export class Panel {
   /** Shows another folder. */
   go(fs: McFs, dir: string, keep?: string): void {
     this.dir = dir;
+    this.tree?.reveal(dir); // a tree shows it rather than the nearest open folder above it
     this.marked.clear();
     this.cursor = 0;
     this.top = 0;

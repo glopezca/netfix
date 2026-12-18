@@ -85,3 +85,12 @@ test('Ctrl+R reads both panels again: a file made elsewhere shows beside the tre
   press(sh, { key: 'r', ctrl: true });
   assert.ok(right(sh).some((r) => /│ nuevo\.sh/.test(r)));
 });
+
+test('0.119.2: sent to a folder under one still closed (Codefix\'s cd), the tree opens down to it and the files follow', () => {
+  const { sh } = pc();
+  sh.run('mkdir -p /tmp/a/b/c && touch /tmp/a/b/c/dentro.txt && mc');
+  assert.equal(sh.setScreenDirectory?.('/tmp/a/b/c'), true);
+  assert.equal(sh.screenDirectory?.(), '/tmp/a/b/c', 'not the nearest open folder above it');
+  assert.match(left(sh).join('\n'), /c/);
+  assert.match(right(sh).join('\n'), /dentro\.txt/, 'the files panel shows that folder');
+});
