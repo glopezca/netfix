@@ -58,6 +58,29 @@ export function fillAnsi(target: HTMLElement, text: string): void {
   for (const r of parseAnsi(text).runs) target.appendChild(runNode(r));
 }
 
+/** Box drawing and block elements (U+2500–U+259F): mc's frames, nano's and vim's bars. */
+const BOX = /[\u2500-\u259f]/;
+
+/** A text cut where box characters start and end: each box character alone, the rest in runs (0.120.1). */
+export function boxRuns(text: string): readonly { readonly text: string; readonly box: boolean }[] {
+  const out: { text: string; box: boolean }[] = [];
+  for (const ch of text) {
+    const box = BOX.test(ch);
+    const last = out[out.length - 1];
+    if (last && !box && !last.box) last.text += ch;
+    else out.push({ text: ch, box });
+  }
+  return out;
+}
+
+/**
+ * 0.120.1: a frame's text, its box characters one cell wide each (.ed-box, 1ch): a font without them (a latin subset, as a
+ * host page's) takes them from another one, wider or narrower, and mc's borders drifted off the grid.
+ */
+function cells(cls: string, text: string): Node[] {
+  return boxRuns(text).map((r) => (r.box ? el('span', { class: `ed-box ${cls}`.trim() }, r.text) : cls ? el('span', { class: cls }, r.text) : document.createTextNode(r.text)));
+}
+
 /** Draws an editor frame; the character under the cursor gets the `ed-cursor` class. */
 export function drawFrame(target: HTMLElement, f: Frame): void {
   target.textContent = '';
@@ -69,8 +92,8 @@ export function drawFrame(target: HTMLElement, f: Frame): void {
       const cursorHere = f.cursor?.row === i && f.cursor.col >= col && f.cursor.col < col + s.text.length;
       if (cursorHere && f.cursor) {
         const at = f.cursor.col - col;
-        row.append(el('span', { class: cls || undefined }, s.text.slice(0, at)), el('span', { class: `ed-cursor ${cls}`.trim() }, s.text[at] ?? ' '), el('span', { class: cls || undefined }, s.text.slice(at + 1)));
-      } else row.appendChild(cls ? el('span', { class: cls }, s.text) : document.createTextNode(s.text));
+        row.append(...cells(cls, s.text.slice(0, at)), el('span', { class: `ed-cursor ${cls}`.trim() }, s.text[at] ?? ' '), ...cells(cls, s.text.slice(at + 1)));
+      } else row.append(...cells(cls, s.text));
       col += s.text.length;
     }
     if (f.cursor?.row === i && f.cursor.col >= col) row.append(' '.repeat(f.cursor.col - col), el('span', { class: 'ed-cursor' }, ' '));

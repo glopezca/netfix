@@ -1,4 +1,5 @@
 /** IOS router / switch → «Equipo»: name in the workspace and, derived from it, the `hostname` of the running configuration. */
+import { deviceTitle } from './icons.ts';
 import { el, replaceKeepingFocus } from './dom.ts';
 import { field, input, message, onCommit } from './forms.ts';
 import type { IosDevice } from '../ios/device.ts';
@@ -18,7 +19,7 @@ export function iosDeviceSettings(placed: Placed, d: IosDevice, app: { afterComm
   const msg = message();
   const root = el('div', { class: 'pane' });
   const refresh = (): void => {
-    app.retitle(`${placed.label} · ${d.hostname}`);
+    app.retitle(deviceTitle(placed.label, d));
     const label = input({ value: placed.label, maxlength: String(MAX_LABEL), name: 'label' });
     // As on the Linux devices, the hostname is derived from the name: shown, never edited.
     const hostname = input({ value: d.hostname, readonly: '', class: 'mono', name: 'hostname', tabindex: '-1' });

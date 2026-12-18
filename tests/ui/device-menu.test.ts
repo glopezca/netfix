@@ -96,3 +96,18 @@ test('0.120.0: a window\'s keys — Alt+↑/↓ maximise and restore, Alt+PgDn/P
   assert.equal(k('PageDown', { altKey: true, ctrlKey: true }), null);
   assert.equal(k('KeyQ'), null);
 });
+
+test('0.120.1: a frame\'s box characters go one per cell (boxRuns), the rest in runs', async () => {
+  const { boxRuns } = await import('../../src/ui/term-render.ts');
+  assert.deepEqual(boxRuns('│ab─┐ c'), [{ text: '│', box: true }, { text: 'ab', box: false }, { text: '─', box: true }, { text: '┐', box: true }, { text: ' c', box: false }]);
+  assert.deepEqual(boxRuns('plain'), [{ text: 'plain', box: false }]);
+  assert.deepEqual(boxRuns(''), []);
+});
+
+test('0.120.1: every device window is titled by its name and type, as Codefix names a computer', async () => {
+  const { deviceTitle } = await import('../../src/ui/icons.ts');
+  const t = new Topology();
+  const kinds = ['pc', 'server', 'router', 'switch', 'linuxrouter', 'cloud'] as const;
+  const titles = kinds.map((k) => { const p = t.add(k, 0, 0); return deviceTitle(p.label, p.device); });
+  assert.deepEqual(titles.map((s) => s.replace(/^\S+ · /, '')), ['(PC Windows)', '(Servidor GNU/Linux)', '(Router IOS)', '(Switch IOS)', '(Router GNU/Linux)', '(WAN del ISP)']);
+});

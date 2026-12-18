@@ -1,4 +1,5 @@
 /** Window contents: IOS CLI for routers/switches; desktop tabs for PCs and Server. */
+import { deviceTitle } from './icons.ts';
 import { iosDeviceSettings } from './ios-device-settings.ts';
 import { iosInterfaces } from './ios-interfaces.ts';
 import { hostInterfaces } from './host-interfaces.ts';
@@ -132,8 +133,8 @@ export function openDeviceWindow(placed: Placed, host: WindowHost): void {
   }
   if (d instanceof Cloud) {
     let handle: { setTitle(t: string): void } | undefined;
-    const equipo: Tab = { id: 'host', label: t('win.host'), render: () => cloudSettings(placed, d, { afterCommand: () => host.afterCommand(), retitle: (name) => handle?.setTitle(t('win.cloud', { name })) }) };
-    handle = host.windows.show(d.id, t('win.cloud', { name: placed.label }), allowed(host, d.kind, [equipo, ...cloudTabs(d, { afterCommand: () => host.afterCommand(), connected: (port) => host.peerLabel?.(d.id, port) })]));
+    const equipo: Tab = { id: 'host', label: t('win.host'), render: () => cloudSettings(placed, d, { afterCommand: () => host.afterCommand(), retitle: (name) => handle?.setTitle(deviceTitle(name, d)) }) };
+    handle = host.windows.show(d.id, deviceTitle(placed.label, d), allowed(host, d.kind, [equipo, ...cloudTabs(d, { afterCommand: () => host.afterCommand(), connected: (port) => host.peerLabel?.(d.id, port) })]));
     return;
   }
   if (!iosOf(d)) return;
@@ -141,7 +142,7 @@ export function openDeviceWindow(placed: Placed, host: WindowHost): void {
   let handle: { setTitle(t: string): void } | undefined;
   const device = iosDeviceSettings(placed, d, { afterCommand: () => host.afterCommand(), retitle: (title) => handle?.setTitle(title) });
   const ifaces = iosInterfaces(d, { afterCommand: () => host.afterCommand(), peer: (port) => host.peerLabel?.(d.id, port) });
-  handle = host.windows.show(d.id, `${placed.label} · ${d.hostname}`, allowed(host, d.kind, [
+  handle = host.windows.show(d.id, deviceTitle(placed.label, d), allowed(host, d.kind, [
     { id: 'host', label: t('win.host'), render: () => device.root, onShow: () => device.refresh() },
     { id: 'ifaces', label: t('win.ifaces'), render: () => ifaces.root, onShow: () => ifaces.refresh() },
     ...(on(host, d.kind, 'cli') ? [{ id: 'cli', label: 'CLI', render: () => term.root, onShow: () => term.focus() }] : []),
@@ -206,9 +207,8 @@ function openHostWindow(placed: Placed, h: Host, app: WindowHost, again?: { init
   const peer = (port: string): string | undefined => app.peerLabel?.(h.id, port);
   const ipTab: Tab = { id: 'ip', label: t('win.ip'), render: view(() => hostIpConfig(h, app)) };
   const order: HostOs[] = h.os === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
-  const model = h instanceof LinuxRouter ? 'Ubuntu' : h instanceof Server ? 'Server' : 'PC';
   let handle: { setTitle(t: string): void } | undefined;
-  const settingsTab: Tab = { id: 'host', label: t('win.host'), render: view(() => hostSettings(placed, h, { afterCommand: () => app.afterCommand(), retitle: (t) => handle?.setTitle(`${t} · ${model}`) })) };
+  const settingsTab: Tab = { id: 'host', label: t('win.host'), render: view(() => hostSettings(placed, h, { afterCommand: () => app.afterCommand(), retitle: (name) => handle?.setTitle(deviceTitle(name, h)) })) };
   // «Equipo», «Interfaces» and «Configuración» always; the rest as the lab allows and the device's own tab says.
   const has = (id: FeatureId): boolean => appAvailable(h, id);
   const ifTab: Tab = { id: 'ifaces', label: t('win.ifaces'), render: view(() => (h instanceof LinuxRouter ? routerInterfaces(h, app, peer) : hostInterfaces(h, app, peer))) };
@@ -221,9 +221,9 @@ function openHostWindow(placed: Placed, h: Host, app: WindowHost, again?: { init
   const config: Tab = { id: 'apps', label: t('dev.tab'), render: () => deviceConfig(h, () => app.afterCommand()) };
   const tabs: Tab[] = [settingsTab, ifTab, ...(h instanceof LinuxRouter ? svc : [...svc, ...(has('ip') ? [ipTab] : []), ...pcApps]), ...order.filter(has).map(terminal), config];
   openHosts.set(h.id, { placed, app });
-  handle = app.windows.show(h.id, `${placed.label} · ${model}`, allowed(app, h.kind, tabs), () => { openHosts.delete(h.id); disposers.forEach((f) => f()); }, again ?? {});
+  handle = app.windows.show(h.id, deviceTitle(placed.label, h), allowed(app, h.kind, tabs), () => { openHosts.delete(h.id); disposers.forEach((f) => f()); }, again ?? {});
   // hostnamectl set-hostname renames the device from its terminal: the title follows at once.
-  disposers.push(h.onChange(() => handle?.setTitle(`${placed.label} · ${model}`)));
+  disposers.push(h.onChange(() => handle?.setTitle(deviceTitle(placed.label, h))));
 }
 
 /** Host windows open now, to redraw them when their boxes change. */
