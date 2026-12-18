@@ -85,3 +85,15 @@ test('folder hooks: the shell\'s folder read and set without typing (bash and cm
   assert.equal(cmd.setScreenDirectory?.('C:\\Users'), true);
   assert.equal(cmd.screenDirectory?.(), 'C:\\Users');
 });
+
+test('mc follows the shell into the web root (/var/www, a folder the server lays out): Codefix\'s cd www stays there', () => {
+  const t = new Topology();
+  const srv = t.add('server', 0, 0).device as Server;
+  const bash = createShell(srv, 'linux');
+  bash.run('cd /var && mc');
+  assert.equal(bash.changeDirectory?.('www'), true);
+  assert.equal(bash.setScreenDirectory?.('/var/www'), true, 'mc enters it');
+  assert.equal(bash.screenDirectory?.(), '/var/www');
+  assert.equal(bash.setScreenDirectory?.('/var/www/html'), true);
+  assert.equal(bash.screenDirectory?.(), '/var/www/html');
+});

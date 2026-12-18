@@ -99,6 +99,7 @@ export class McApp implements Editor {
   goToFolder(dir: string): boolean {
     if (typeof this.fs.list(dir) === 'string') return false;
     this.panel.go(this.fs, dir);
+    this.follow(); // a tree panel: the files panel shows that folder, as when its cursor moves
     return true;
   }
 
