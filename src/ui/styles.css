@@ -302,6 +302,8 @@
   .ansi-bold { font-weight: 700; } .ansi-dim { opacity: .7; } .ansi-italic { font-style: italic; } .ansi-underline { text-decoration: underline; }
   /* full-screen editors (nano, vim) */
   .term-editor { flex: 1; padding: 8px 12px; white-space: pre; overflow: hidden; outline: none; }
+  /* 0.120.1: a box character exactly one cell wide, whatever font draws it (term-render.ts). */
+  .ed-box { display: inline-block; width: 1ch; overflow: hidden; text-align: center; vertical-align: top; }
   .term-editor:focus-visible { box-shadow: inset 0 0 0 2px var(--console-msg); }
   .ed-row { min-height: 1.25em; line-height: 1.25; }
   .ed-inverse { background: var(--console-ink); color: var(--console); }

@@ -2,6 +2,9 @@
 export const UI_ES = {
   'win.console': 'Consola de {name}',
   'win.cloud': '{name} · WAN del ISP',
+  'win.title': '{name} · ({type})',
+  'win.typePc': 'PC {system}',
+  'win.typeServer': 'Servidor {system}',
   'win.webAdmin': 'Gestión web',
   'win.windowsIntro': 'Microsoft Windows [Versión 10.0.20348.2700] · cmd.exe en Netfix',
   'win.windowsHelp': 'Ayuda: help o la pestaña Ayuda. Editores: edit, nano.exe y vim.exe; gestor de archivos: mc.exe (en %PATH%).',

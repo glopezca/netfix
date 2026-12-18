@@ -108,7 +108,10 @@ export class WindowManager {
         this.open.delete(key);
         this.order = this.order.filter((k) => k !== key);
         this.updateCounts();
-        this.focusTop();
+        // 0.120.1: a device's window (its key is the device's id) gives the focus back to its icon, for the keyboard
+        const icon = uiRoot().querySelector<SVGGElement>(`g.device[data-id="${CSS.escape(key)}"]`);
+        if (icon) icon.focus({ preventScroll: true });
+        else this.focusTop();
         onClose();
       },
       cleanup: onClose,

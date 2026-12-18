@@ -322,6 +322,17 @@ export class Canvas {
       const placed = this.edits().addDevice(device, clamp(x, 40, WORLD_W - 40), clamp(y, 40, WORLD_H - 40));
       this.setTool({ kind: 'select' });
       this.events.placed(placed, system);
+      // 0.120.1: the new device selected, and focused for the keyboard (after the press moved the focus), unless
+      // something it opened (a PC's system dialog) has it
+      const id = placed.device.id;
+      setTimeout(() => {
+        const now = document.activeElement;
+        if (now && now !== document.body && !this.root.contains(now)) return;
+        this.selected = id;
+        this.group.clear();
+        this.markSelection();
+        this.focusDevice(id);
+      }, 0);
       return;
     }
     this.pendingEnd = null;

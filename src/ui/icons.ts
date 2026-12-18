@@ -4,7 +4,7 @@ import { isBuiltinKind, type BuiltinDeviceKind, type DeviceKind } from '../net/d
 import { deviceUi } from './device-kind-ui.ts';
 import { markOf, withMark, type IconSystem } from './device-marks.ts';
 import { deviceMarks } from './preferences.ts';
-import { deviceApps, type AppsDevice } from '../net/device-apps.ts';
+import { deviceApps, hasSystem, type AppsDevice } from '../net/device-apps.ts';
 
 export const ICON_W = 64;
 export const ICON_H = 48;
@@ -85,3 +85,17 @@ export function modelLabel(kind: DeviceKind): string {
   return kind === 'cloud' ? t('model.cloud') : MODEL_LABEL[kind];
 }
 
+
+/**
+ * 0.120.1: a device's window title, its name and its type, as Codefix (FixIT) names a computer: «PC0 · (PC MultiOS)»,
+ * «WEB · (Servidor GNU/Linux)», «R1 · (Router IOS)», «SW1 · (Switch IOS)». A registered kind brings its own title.
+ */
+export function deviceTitle(name: string, d: { readonly kind: DeviceKind; readonly os?: unknown }): string {
+  if (!isBuiltinKind(d.kind)) return name;
+  if (d.kind !== 'pc' && d.kind !== 'server') return t('win.title', { name, type: t(`kind.${d.kind}`) });
+  const apps = d as unknown as AppsDevice;
+  const linux = hasSystem(apps, 'linux');
+  const windows = hasSystem(apps, 'windows');
+  const system = linux && windows ? 'MultiOS' : windows ? 'Windows' : 'GNU/Linux';
+  return t('win.title', { name, type: t(d.kind === 'pc' ? 'win.typePc' : 'win.typeServer', { system }) });
+}
