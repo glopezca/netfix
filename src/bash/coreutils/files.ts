@@ -4,6 +4,8 @@ import { normalize, basename as base, FsError } from '../vfs.ts';
 import { gnuOpts, usageError, q, lq, errMsg, readInputs } from './common.ts';
 
 /** Groups of the system (/etc/group of Ubuntu) that chown and chgrp accept by name besides the users' own. */
+/** 0.121.0: the system accounts every /etc/passwd has (rootfs.ts), which `chown` and `id` know by name too. */
+export const SYSTEM_USERS: Readonly<Record<string, { readonly uid: number; readonly gid: number }>> = { 'www-data': { uid: 33, gid: 33 }, nobody: { uid: 65534, gid: 65534 } };
 const SYSTEM_GROUPS: Readonly<Record<string, number>> = { root: 0, adm: 4, sudo: 27, 'www-data': 33, shadow: 42, users: 100, nogroup: 65534 };
 
 function* cat(ctx: Ctx): Gen<number> {
@@ -305,7 +307,7 @@ function chown(groupOnly: boolean): CommandFn {
     if (spec === undefined || !files.length) return usageError(ctx, spec === undefined ? 'missing operand' : `missing operand after ${q(spec)}`);
     const users = ctx.sh.env.users();
     const [u, g] = groupOnly ? [undefined, spec] : spec.split(/[:.]/);
-    const uid = u ? users.find((x) => x.name === u)?.uid ?? (/^\d+$/.test(u) ? Number(u) : undefined) : undefined;
+    const uid = u ? users.find((x) => x.name === u)?.uid ?? (/^\d+$/.test(u) ? Number(u) : SYSTEM_USERS[u]?.uid) : undefined;
     const gid = g ? users.find((x) => x.name === g)?.gid ?? (/^\d+$/.test(g) ? Number(g) : SYSTEM_GROUPS[g]) : undefined;
     if (u && uid === undefined) { ctx.err(`${name}: invalid user: ${q(spec)}\n`); return 1; }
     if (g && gid === undefined) { ctx.err(`${name}: invalid group: ${q(spec)}\n`); return 1; }

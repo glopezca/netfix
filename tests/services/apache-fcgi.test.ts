@@ -111,3 +111,11 @@ test('a package of an extension: its scripts lay out files, its unit starts with
   assert.match(root.run('systemctl restart test-app').join('\n'), /Job for test-app\.service failed/);
   assert.match(root.run('journalctl -u test-app --no-pager').join('\n'), /ERROR: bad pool/);
 });
+
+test('chown and id know the system accounts of /etc/passwd (www-data, nobody), as web folders need', () => {
+  const { root } = lab();
+  root.run('mkdir /var/www/datos && chown www-data:www-data /var/www/datos && touch /var/www/n.txt && chown nobody /var/www/n.txt');
+  assert.deepEqual(root.run('stat -c "%U %G" /var/www/datos /var/www/n.txt'), ['www-data www-data', 'nobody root']);
+  assert.deepEqual(root.run('id www-data'), ['uid=33(www-data) gid=33(www-data) groups=33(www-data)']);
+  assert.match(root.run('chown nadie /var/www/datos').join(''), /invalid user: 'nadie'/);
+});

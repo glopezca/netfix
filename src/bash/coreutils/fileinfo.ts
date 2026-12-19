@@ -5,11 +5,12 @@ import { normalize, basename as base, dirname as dir } from '../vfs.ts';
 import { gnuOpts, usageError, q, errMsg } from './common.ts';
 import { modeString, humanSize } from './ls.ts';
 import { strftime } from '../prompt.ts';
+import { SYSTEM_USERS } from './files.ts';
 
 const KIND: Readonly<Record<string, string>> = { file: 'regular file', dir: 'directory', link: 'symbolic link', dev: 'character special file' };
 
 function userName(ctx: Ctx, uid: number): string {
-  return ctx.sh.env.users().find((u) => u.uid === uid)?.name ?? 'UNKNOWN';
+  return ctx.sh.env.users().find((u) => u.uid === uid)?.name ?? Object.entries(SYSTEM_USERS).find(([, s]) => s.uid === uid)?.[0] ?? 'UNKNOWN';
 }
 
 function statFormat(ctx: Ctx, fmt: string, name: string, st: StatInfo): string {
