@@ -24,6 +24,7 @@ const BY_MODULE: Readonly<Record<string, readonly string[]>> = {
   ssl: ['sslengine', 'sslcertificatefile', 'sslcertificatekeyfile', 'sslcertificatechainfile', 'sslcacertificatefile', 'sslprotocol', 'sslciphersuite', 'sslhonorcipherorder', 'sslrandomseed', 'sslsessioncache', 'sslsessioncachetimeout', 'sslpassphrasedialog', 'sslstapling', 'sslcompression', 'sslverifyclient', 'ssloptions'],
   headers: ['header', 'requestheader'],
   userdir: ['userdir'],
+  proxy_fcgi: ['proxyfcgibackendtype', 'proxyfcgisetenvif'],
   proxy: ['proxypass', 'proxypassreverse', 'proxypreservehost', 'proxyrequests', 'proxypassmatch', 'proxytimeout', 'proxyset', 'proxyvia'],
   expires: ['expiresactive', 'expiresbytype', 'expiresdefault'],
   info: ['addmoduleinfo'],

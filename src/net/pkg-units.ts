@@ -27,6 +27,10 @@ export interface PkgUnit {
   readonly base?: boolean;
   /** Its program, when not /usr/sbin/<process>. */
   readonly path?: string;
+  /** 0.121.0, a unit an extension registers: why its process exits as it starts (its journal lines), else null. */
+  readonly startError?: (host: AppsDevice) => string | null;
+  /** 0.121.0: what the process logs once it runs (a unit of Netfix's own says it in pkg-service.ts). */
+  readonly startLines?: (host: AppsDevice) => readonly string[];
 }
 
 /** systemd-resolved: the system's resolver (resolvectl, the «resolve» source of nsswitch.conf, LLMNR and mDNS). */
@@ -179,4 +183,13 @@ export function panelGroups(d: AppsDevice, ids: readonly string[]): [('linux' | 
   const win = ids.filter(isWin);
   const linux = ids.filter((id) => !isWin(id));
   return ([['linux', linux], ['windows', win]] as [('linux' | 'windows'), string[]][]).filter(([, list]) => list.length > 0);
+}
+
+/**
+ * 0.121.0: a service a package of an extension brings (its package defined by the extension too). Netfix's own names
+ * are refused; registering the same name again does nothing.
+ */
+export function registerPkgUnit(u: PkgUnit): void {
+  if (PKG_UNITS.some((x) => x.name === u.name)) return;
+  (PKG_UNITS as PkgUnit[]).push(u);
 }

@@ -31,7 +31,7 @@ export interface Effective {
 
 /** An error log entry: its module and level, and the message. */
 export interface LogEntry { readonly module: string; readonly level: string; readonly message: string }
-export type Outcome = { readonly status: 0 } | { readonly status: 401 | 403 | 404 | 410 | 500; readonly log?: LogEntry; readonly realm?: string };
+export type Outcome = { readonly status: 0 } | { readonly status: 401 | 403 | 404 | 410 | 500 | 503; readonly log?: LogEntry; readonly realm?: string };
 
 /** The class AllowOverride must grant for each directive a .htaccess may hold (the rest are server configuration only). */
 const CLASS: Readonly<Record<string, string>> = Object.fromEntries([

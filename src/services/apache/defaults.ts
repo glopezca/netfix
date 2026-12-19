@@ -137,13 +137,13 @@ const DEFAULT_SSL = `<VirtualHost *:443>
 export const MODULES: Readonly<Record<string, boolean>> = {
   access_compat: true, alias: true, auth_basic: true, authn_core: true, authn_file: true, authz_core: true, authz_host: true, authz_user: true,
   autoindex: true, deflate: true, dir: true, env: true, filter: true, mime: true, mpm_event: true, negotiation: true, reqtimeout: true,
-  setenvif: true, status: true, rewrite: false, ssl: false, headers: false, userdir: false, proxy: false, proxy_http: false, cgi: false,
+  setenvif: true, status: true, rewrite: false, ssl: false, headers: false, userdir: false, proxy: false, proxy_http: false, proxy_fcgi: false, cgi: false,
   expires: false, include: false, info: false, socache_shmcb: false, http2: false, remoteip: false, vhost_alias: false, auth_digest: false,
 };
 
 /** a2enmod also enables these. */
 export const MODULE_DEPS: Readonly<Record<string, readonly string[]>> = {
-  ssl: ['setenvif', 'mime', 'socache_shmcb'], proxy_http: ['proxy'], userdir: [], auth_basic: ['authn_core'],
+  ssl: ['setenvif', 'mime', 'socache_shmcb'], proxy_http: ['proxy'], proxy_fcgi: ['proxy'], userdir: [], auth_basic: ['authn_core'],
 };
 
 const MOD_CONF: Readonly<Record<string, string>> = {

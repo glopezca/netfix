@@ -18,6 +18,8 @@ import { authorize } from './authz.ts';
 import { runRewrite, withInherited } from './rewrite.ts';
 import type { RewriteEnv, RewriteResult, RewriteSet } from './rewrite.ts';
 import type { Effective, LogEntry, Outcome } from './htaccess.ts';
+import { callFastCgi, handlerOf, handlerTarget, noProtocol, proxyTarget } from './fcgi.ts';
+import type { FastCgiAnswer, FastCgiRequest, FastCgiTarget } from './fcgi.ts';
 
 export type FsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly code: 'ENOENT' | 'EACCES' | 'ENOTDIR' };
 
@@ -43,6 +45,8 @@ export interface ServeContext {
   readonly local?: string;
   readonly now: number;
   readonly log: (file: string, line: string) => void;
+  /** 0.121.0: the host's FastCGI servers (mod_proxy_fcgi); none answers when absent. */
+  readonly fastCgi?: (r: FastCgiRequest) => FastCgiAnswer | null;
 }
 
 const DEFAULT_ROOT = '/var/www/html';
@@ -156,6 +160,7 @@ const TEXTS: Readonly<Record<number, readonly [string, ...string[]]>> = {
   500: ['Internal Server Error', 'The server encountered an internal error or misconfiguration and was unable to complete your request.',
     'Please contact the server administrator at ADMIN to inform them of the time this error occurred, and the actions you performed just before this error.',
     'More information about this error may be available in the server error log.'],
+  503: ['Service Unavailable', 'The server is temporarily unable to service your request due to maintenance downtime or capacity problems. Please try again later.'],
 };
 
 interface Site { readonly cfg: ApacheConfig; readonly v: VHost; readonly fs: WebFs; readonly banner: string; readonly host: string; readonly port: number; readonly req: HttpRequest; readonly ip: string }
@@ -199,6 +204,15 @@ function errorPage(s: Site, status: number, docs: Readonly<Record<number, string
 const escapeLog = (m: string): string => m.replace(/[\x00-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`);
 
 /** "[Tue Dec 15 10:12:01.123456 2026] [core:alert] [pid 2318:tid 140245170644864] [client 10.0.0.2:51234] …" when LogLevel lets it. */
+/** mod_proxy_fcgi: the backend's answer (its stderr to the error log), or 503 when nothing listens (fcgi.ts). */
+function viaFastCgi(s: Site, ctx: ServeContext | undefined, t: FastCgiTarget, fail: (o: Outcome) => HttpResponse): HttpResponse {
+  const root = s.v.documentRoot ?? s.cfg.main.documentRoot ?? DEFAULT_ROOT;
+  const r = callFastCgi(ctx?.fastCgi, s.req, t, { client: ctx?.client ?? '', local: ctx?.local, port: s.port, host: s.host, root, banner: s.banner });
+  const last = r.log.at(-1);
+  for (const entry of 'res' in r ? r.log : r.log.slice(0, -1)) writeLog(s, ctx, entry);
+  return 'res' in r ? r.res : fail({ status: r.status, ...(last ? { log: last } : {}) });
+}
+
 function writeLog(s: Site, ctx: ServeContext | undefined, entry: LogEntry | undefined): void {
   if (!ctx || !entry) return;
   const limit = LEVELS.indexOf(s.cfg.logLevel);
@@ -243,10 +257,13 @@ function decodePath(raw: string): string {
 }
 
 /** The directory's contents: its index, the autoindex listing or 403. */
-function serveDir(s: Site, req: HttpRequest, url: string, path: string, e: Effective, fail: (o: Outcome) => HttpResponse): HttpResponse {
+function serveDir(s: Site, req: HttpRequest, url: string, path: string, e: Effective, fail: (o: Outcome) => HttpResponse, ctx?: ServeContext): HttpResponse {
   if (!url.endsWith('/')) return respond(s.banner, 301, '', { location: `http://${req.headers?.host ?? req.host}${url}/` });
   for (const name of e.index) {
-    const file = s.fs.read(`${path === '/' ? '' : path}/${name}`);
+    const full = `${path === '/' ? '' : path}/${name}`;
+    const file = s.fs.read(full);
+    const fcgi = file.ok && s.cfg.modules.has('proxy_fcgi') ? handlerTarget(handlerOf(s.cfg, full), full, url + name) : null;
+    if (fcgi) return viaFastCgi(s, ctx, fcgi, fail);
     if (file.ok) return respond(s.banner, 200, file.value, {}, contentType(name));
   }
   const noIndex: Outcome = { status: 403, log: { module: 'autoindex', level: 'error', message: `AH01276: Cannot serve directory ${path}/: No matching DirectoryIndex (${e.index.join(',')}) found, and server-generated directory index forbidden by Options directive` } };
@@ -336,6 +353,10 @@ function answer(run: Run, req: HttpRequest, depth: number, noRewrite: boolean): 
     // A substitution whose first component exists on disk is a file path, else a URL path (as mod_rewrite).
     if (r.kind === 'url') { url = r.path; query = r.query; if (/^\/[^/]+/.test(url) && fs.kind(/^\/[^/]+/.exec(url)?.[0] ?? '').ok) file = under('/', url) ?? undefined; }
   }
+  const proxied = proxyTarget(v, cfg.main, url);
+  if (proxied?.scheme === 'fcgi') {
+    return cfg.modules.has('proxy_fcgi') ? viaFastCgi(s, ctx, proxied, fail) : fail({ status: 500, log: noProtocol(proxied.url) });
+  }
   const redirect = redirectFor([...v.redirects, ...cfg.main.redirects], url, query);
   if (redirect) return redirect.location ? moved(s, redirect.status, redirect.location) : errorPage(s, redirect.status, docs);
   const path = file ?? userPath(cfg, fs, url) ?? mapPath(v, cfg.main, url);
@@ -368,7 +389,9 @@ function serveFile(run: Run, s: Site, url: string, query: string, path: string, 
     if (kind.code === 'EACCES') return fail({ status: 403, log: { module: 'core', level: 'error', message: `AH00035: access to ${url} denied (filesystem path '${path}') because search permissions are missing on a component of the path` } });
     return fail({ status: 404, log: { module: 'core', level: 'info', message: `AH00128: File does not exist: ${path}` } });
   }
-  if (kind.value === 'dir') return serveDir(s, req, url, path, e, fail);
+  if (kind.value === 'dir') return serveDir(s, req, url, path, e, fail, ctx);
+  const fcgi = cfg.modules.has('proxy_fcgi') ? handlerTarget(handlerOf(cfg, path), path, url) : null;
+  if (fcgi) return viaFastCgi(s, ctx, fcgi, fail);
   const body = fs.read(path);
   return body.ok ? respond(s.banner, 200, body.value, {}, contentType(path)) : fail({ status: body.code === 'EACCES' ? 403 : 404 });
 }

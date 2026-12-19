@@ -10,6 +10,7 @@ import { loadApacheConfig } from '../services/apache/conf.ts';
 import type { ApacheConfig } from '../services/apache/conf.ts';
 import { apacheLogFiles, serveApache } from '../services/apache/serve.ts';
 import { confReader, webFs } from '../services/apache/vfs-view.ts';
+import type { FastCgiAnswer, FastCgiBackend, FastCgiRequest } from '../services/apache/fcgi.ts';
 import { serveHttp, SERVER_BANNER, IIS_BANNER } from '../services/http-service.ts';
 import type { HttpRequest, HttpResponse } from '../web/http.ts';
 import { pathOnly } from '../web/http.ts';
@@ -30,6 +31,19 @@ export function registerWebApp(name: 'roundcube' | 'admin', handler: WebAppHandl
 function underAlias(path: string, alias: string): boolean {
   return path === alias || path.startsWith(`${alias}/`);
 }
+
+/** 0.121.0: FastCGI servers of an extension (mod_proxy_fcgi asks each until one answers; services/apache/fcgi.ts). */
+const fastCgiBackends: FastCgiBackend[] = [];
+export function registerFastCgi(backend: FastCgiBackend): void {
+  if (!fastCgiBackends.includes(backend)) fastCgiBackends.push(backend);
+}
+const fastCgiOn = (host: object) => (r: FastCgiRequest): FastCgiAnswer | null => {
+  for (const b of fastCgiBackends) {
+    const answer = b(host, r);
+    if (answer) return answer;
+  }
+  return null;
+};
 
 export class ServerWeb {
   config: ApacheConfig | null = null;
@@ -131,6 +145,6 @@ export class ServerWeb {
       if (file.startsWith('|') || file.startsWith('syslog:')) return; // piped logs and syslog: not simulated
       try { fs.writeFile(file, `${line}\n`, undefined, true, 0o644); } catch { /* the log cannot be written */ }
     };
-    return serveApache(cfg, webFs(fs), req, port, SERVER_BANNER, { client: `${formatIp(peer.ip)}:${peer.port}`, local: local === undefined ? undefined : formatIp(local), now: this.server.clock.now(), log });
+    return serveApache(cfg, webFs(fs), req, port, SERVER_BANNER, { client: `${formatIp(peer.ip)}:${peer.port}`, local: local === undefined ? undefined : formatIp(local), now: this.server.clock.now(), log, fastCgi: fastCgiOn(this.server) });
   }
 }

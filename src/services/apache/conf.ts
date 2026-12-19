@@ -155,6 +155,13 @@ class Reader {
     return { name, file, line, skip: false };
   }
 
+  /** ProxyPass URL TARGET / ProxyPassMatch REGEX TARGET (`!` excludes: not kept, nothing is proxied there). */
+  private proxy(match: boolean, args: string[], scope: VHost, file: string, line: number): void {
+    const [url = '', target = ''] = args;
+    if (target === '!' || !target) return;
+    (scope.proxies ??= []).push(match ? { url, target, regex: compileOrThrow(url, file, line) } : { url, target });
+  }
+
   private directive(name: string, args: string[], file: string, line: number, top: Frame | undefined): void {
     const lower = name.toLowerCase();
     const mod = directiveModule(lower);
@@ -190,6 +197,9 @@ class Reader {
       case 'errordocument': scope.errorDocs[Number(args[0])] = args.slice(1).join(' '); break;
       case 'options': if (top?.dir) applyOptions(top.dir, args); break;
       case 'require': this.require(args, top); break;
+      // shortcut: SetHandler counts inside <Files>/<FilesMatch> (the usual way to hand files to FastCGI), not on a whole <Directory>.
+      case 'sethandler': if (top?.files) top.files.handler = args[0]; break;
+      case 'proxypass': case 'proxypassmatch': this.proxy(lower === 'proxypassmatch', args, scope, file, line); break;
       case 'allowoverride': if (!top?.dir) throw new SyntaxError(file, line, 'AllowOverride not allowed here'); top.dir.overrides = overridesOf(args, file, line); break;
       case 'accessfilename': this.config.accessFileName = args[0] ?? '.htaccess'; break;
       case 'authtype': case 'authname': case 'authuserfile': if (top?.dir) setAuth(top.dir, lower, args[0] ?? ''); break;

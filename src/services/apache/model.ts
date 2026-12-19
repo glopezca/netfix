@@ -23,10 +23,18 @@ export interface DirBlock {
   rewrite?: RewriteSet;
 }
 
-/** <Files>/<FilesMatch>: the file names it applies to and its Require lines. */
+/** <Files>/<FilesMatch>: the file names it applies to, its Require lines and its SetHandler (mod_proxy_fcgi, fcgi.ts). */
 export interface FileRule {
   readonly match: (name: string) => boolean;
   readonly requires: string[][];
+  handler?: string;
+}
+
+/** ProxyPass (a URL prefix) or ProxyPassMatch (a regex, the target with $1…): where mod_proxy sends the request. */
+export interface ProxyRule {
+  readonly url: string;
+  readonly target: string;
+  readonly regex?: RegExp;
 }
 
 export interface Auth {
@@ -65,6 +73,8 @@ export interface VHost {
   customLogs?: { readonly file: string; readonly format: string }[];
   /** mod_rewrite in the server or the virtual host (the virtual hosts take the server's only with RewriteOptions, rewrite.ts). */
   rewrite?: RewriteSet;
+  /** ProxyPass/ProxyPassMatch (0.121.0: fcgi:// targets are served, fcgi.ts). */
+  proxies?: ProxyRule[];
 }
 
 export interface Redirect { readonly url: string; readonly target: string; readonly status: number; readonly regex?: RegExp }
