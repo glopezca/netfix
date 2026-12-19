@@ -109,5 +109,5 @@ test('0.120.1: every device window is titled by its name and type, as Codefix na
   const t = new Topology();
   const kinds = ['pc', 'server', 'router', 'switch', 'linuxrouter', 'cloud'] as const;
   const titles = kinds.map((k) => { const p = t.add(k, 0, 0); return deviceTitle(p.label, p.device); });
-  assert.deepEqual(titles.map((s) => s.replace(/^\S+ · /, '')), ['(PC Windows)', '(Servidor GNU/Linux)', '(Router IOS)', '(Switch IOS)', '(Router GNU/Linux)', '(WAN del ISP)']);
+  assert.deepEqual(titles.map((s) => s.replace(/^\S+ · /, '')), ['PC Windows', 'Servidor GNU/Linux', 'Router IOS', 'Switch IOS', 'Router GNU/Linux', 'WAN del ISP']);
 });

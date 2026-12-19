@@ -4,7 +4,7 @@ import type { UiKey } from '../es-ES/ui.ts';
 export const UI_EN: Readonly<Record<UiKey, string>> = {
   'win.console': 'Console of {name}',
   'win.cloud': '{name} · ISP WAN',
-  'win.title': '{name} · ({type})',
+  'win.title': '{name} · {type}',
   'win.typePc': '{system} PC',
   'win.typeServer': '{system} server',
   'win.webAdmin': 'Web management',

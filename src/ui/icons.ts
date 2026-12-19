@@ -87,8 +87,8 @@ export function modelLabel(kind: DeviceKind): string {
 
 
 /**
- * 0.120.1: a device's window title, its name and its type, as Codefix (FixIT) names a computer: «PC0 · (PC MultiOS)»,
- * «WEB · (Servidor GNU/Linux)», «R1 · (Router IOS)», «SW1 · (Switch IOS)». A registered kind brings its own title.
+ * 0.120.1: a device's window title, its name and its type, as Codefix (FixIT) names a computer: «PC0 · PC MultiOS»,
+ * «WEB · Servidor GNU/Linux», «R1 · Router IOS», «SW1 · Switch IOS» (0.120.2: no parentheses). A registered kind brings its own title.
  */
 export function deviceTitle(name: string, d: { readonly kind: DeviceKind; readonly os?: unknown }): string {
   if (!isBuiltinKind(d.kind)) return name;
