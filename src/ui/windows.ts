@@ -81,6 +81,7 @@ export class WindowManager {
     const existing = this.open.get(key);
     if (existing) {
       existing.focus();
+      enter(existing.root);
       return existing;
     }
     const titleEl = el('h2', { class: 'win-title', id: `wt-${key}` }, title);
@@ -136,8 +137,15 @@ export class WindowManager {
     handle.focus();
     const first = tabs.find((tab) => tab.id === opts.initial) ?? tabs[0];
     if (first) select(first);
+    enter(root);
     return handle;
   }
+}
+
+/** 0.120.2: an opened window takes the keyboard (its tab, or × with no tabs), unless its tab already focused something of it. */
+function enter(root: HTMLElement): void {
+  if (root.contains(document.activeElement)) return;
+  (root.querySelector<HTMLElement>('.win-tabs:not([hidden]) .win-tab[aria-selected="true"]') ?? root.querySelector<HTMLElement>('.win-close'))?.focus({ preventScroll: true });
 }
 
 /** First position of a window: fully inside the layer (the mount, not the viewport: a host's page may have its own bar above) and below Netfix's top bar. */

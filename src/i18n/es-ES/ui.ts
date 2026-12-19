@@ -2,7 +2,7 @@
 export const UI_ES = {
   'win.console': 'Consola de {name}',
   'win.cloud': '{name} · WAN del ISP',
-  'win.title': '{name} · ({type})',
+  'win.title': '{name} · {type}',
   'win.typePc': 'PC {system}',
   'win.typeServer': 'Servidor {system}',
   'win.webAdmin': 'Gestión web',

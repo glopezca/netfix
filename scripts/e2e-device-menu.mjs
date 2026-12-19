@@ -153,14 +153,14 @@ try {
   }
   assert.ok(moved, 'an arrow goes to another device');
   assert.equal(await page.evaluate(() => document.activeElement?.closest('g.device')?.classList.contains('is-selected')), true, 'focused by keyboard: selected');
+  const opened = await focused();
   await page.keyboard.press('Enter');
   const win = page.locator('.window').first();
   await win.waitFor({ state: 'visible' });
-  assert.match(await win.locator('.win-title').innerText(), / · \((Router IOS|Switch IOS|PC \S+|Servidor \S+|Router GNU\/Linux|WAN del ISP)\)$/, '0.120.1: name · (type)');
-  const opened = await focused();
+  assert.match(await win.locator('.win-title').innerText(), / · (Router IOS|Switch IOS|PC \S+|Servidor \S+|Router GNU\/Linux|WAN del ISP)$/, '0.120.2: name · type');
+  assert.equal(await page.evaluate(() => document.activeElement?.matches('.window .win-tab[aria-selected="true"]')), true, '0.120.2: opened, the focus is on its first tab');
   // 0.120.0: the window by keyboard, from its terminal too: Alt+↑/↓ maximise and restore, Alt+PgDn/PgUp tabs, Alt+X closes.
   const tabNow = () => win.locator('.win-tab[aria-selected="true"]').getAttribute('data-tab');
-  await win.locator('.win-tab').first().focus();
   await page.keyboard.press('Alt+ArrowUp');
   assert.equal(await win.getAttribute('data-max'), 'true', 'Alt+↑ maximises');
   await page.keyboard.press('Alt+ArrowDown');
@@ -190,7 +190,7 @@ try {
   assert.ok(newId && newId !== opened, `the new device has the focus (${newId})`);
   assert.equal(await page.locator(`g.device[data-id="${newId}"]`).evaluate((g) => g.classList.contains('is-selected')), true, 'and is selected');
   await page.keyboard.press('Enter');
-  await page.locator('.window .win-title', { hasText: '(Switch IOS)' }).waitFor({ timeout: 3000 });
+  await page.locator('.window .win-title', { hasText: '· Switch IOS' }).waitFor({ timeout: 3000 });
   await page.keyboard.press('Alt+KeyX');
   assert.deepEqual(errors, []);
   console.log(`e2e device menu OK: a program in a Linux router's terminal marked, paused (Reanudar offered) and stopped; right click, Shift+F10 and long press open it, arrows and Escape, Abrir, Eliminar, a click outside closes it${panned ? ', a right drag pans' : ''}, double tap still opens`);
