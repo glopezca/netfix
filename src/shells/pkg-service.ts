@@ -39,10 +39,11 @@ function nmbdError(host: Host): string | null {
 }
 
 /** Why the unit's process exits as it starts (its journal lines), or null when it starts. */
-const startError = (host: Host, u: PkgUnit): string | null => (isNft(u) ? loadNftablesConf(host) : u.name === 'nmbd' ? nmbdError(host) : null);
+const startError = (host: Host, u: PkgUnit): string | null => (u.startError ? u.startError(host) : isNft(u) ? loadNftablesConf(host) : u.name === 'nmbd' ? nmbdError(host) : null);
 
 /** What the service itself logs as it starts; resolved reads resolved.conf then (and only then). */
-function startLines(host: Host, u: PkgUnit): string[] {
+function startLines(host: Host, u: PkgUnit): readonly string[] {
+  if (u.startLines) return u.startLines(host);
   if (u.name === 'avahi-daemon') return avahiStartLines(host);
   if (u !== RESOLVED_UNIT) return [`${u.process} version ${SAMBA_VERSION} started.`];
   const conf = parseResolvedConf(readHostFile(host, RESOLVED_CONF) ?? '');
@@ -96,7 +97,7 @@ export function reloadPkgUnit(host: Host, u: PkgUnit): string[] {
   if (!pkgUnitState(host, u).active) return [`Failed to reload ${u.name}.service: Unit ${u.name}.service is not active.`];
   const t = host.clock.now();
   pkgLog(host, u, t, `Reloading ${u.name}.service - ${u.description}...`, true);
-  const error = isNft(u) ? loadNftablesConf(host) : null;
+  const error = isNft(u) ? loadNftablesConf(host) : u.startError?.(host) ?? null;
   if (error !== null) {
     logFailure(host, u, t, error, 'reload');
     return [`Job for ${u.name}.service failed because the control process exited with error code.`, `See "systemctl status ${u.name}.service" and "journalctl -xeu ${u.name}.service" for details.`];

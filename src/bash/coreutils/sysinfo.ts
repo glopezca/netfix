@@ -1,4 +1,5 @@
 /** System information: date whoami id groups uname hostname uptime ps free env printenv which tty who w users nproc arch lsb_release clear. */
+import { SYSTEM_USERS } from './files.ts';
 import type { CommandFn, Ctx, Gen } from '../types.ts';
 import { gnuOpts, usageError } from './common.ts';
 import { strftime } from '../prompt.ts';
@@ -43,7 +44,8 @@ function date(ctx: Ctx): number {
 
 function idLine(ctx: Ctx, name?: string): string | null {
   const users = ctx.sh.env.users();
-  const u = name === undefined ? users.find((x) => x.uid === ctx.cred.uid) : users.find((x) => x.name === name);
+  const sys = name === undefined ? undefined : SYSTEM_USERS[name];
+  const u = name === undefined ? users.find((x) => x.uid === ctx.cred.uid) : users.find((x) => x.name === name) ?? (sys && { name, ...sys, groups: [sys.gid] });
   if (!u) return null;
   const gname = (g: number): string => GROUP_NAMES[g] ?? users.find((x) => x.gid === g)?.name ?? String(g);
   const groups = [u.gid, ...u.groups.filter((g) => g !== u.gid)];

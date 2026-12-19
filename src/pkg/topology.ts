@@ -52,3 +52,11 @@ export { consoleAccountError, setConsoleAccount } from '../shells/console-accoun
 export { hashPassword } from '../shells/system-accounts.ts';
 export type { ConsoleAccount } from '../shells/console-account.ts';
 export { windowsAccount } from '../shells/win-system.ts';
+// FastCGI servers of an extension (0.121.0): Apache's mod_proxy_fcgi hands them requests; the package
+// that brings one runs its maintainer scripts and its systemd unit, as Netfix's own packages.
+export { registerFastCgi } from '../devices/server-web.ts';
+export type { FastCgiAnswer, FastCgiBackend, FastCgiRequest } from '../services/apache/fcgi.ts';
+export { registerPackageScript } from '../shells/apt-scripts.ts';
+export type { PackageScript } from '../shells/apt-scripts.ts';
+export { registerPkgUnit } from '../net/pkg-units.ts';
+export type { PkgUnit } from '../net/pkg-units.ts';

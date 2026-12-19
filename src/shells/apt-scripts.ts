@@ -59,6 +59,23 @@ function apacheDoc(fs: Vfs, host: Host, on: boolean): void {
   if (server?.services.http.enabled) server.reloadWeb();
 }
 
+/** 0.121.0: what a package of an extension does as dpkg installs (on) or removes it, before its units start or stop. */
+export type PackageScript = (fs: Vfs, host: Host, on: boolean) => void;
+const scripts = new Map<string, PackageScript>();
+
+/** Its maintainer scripts (postinst, prerm) for a package an extension defines; once per name. */
+export function registerPackageScript(name: string, script: PackageScript): void {
+  if (!scripts.has(name)) scripts.set(name, script);
+}
+
+function runScript(fs: Vfs, host: Host, name: string, on: boolean): void {
+  try {
+    scripts.get(name)?.(fs, host, on);
+  } catch (e) {
+    if (!(e instanceof FsError)) throw e; // a directory taken apart by hand: the package goes on without its files
+  }
+}
+
 export function afterPackage(fs: Vfs, host: Host, name: string, on: boolean): void {
   // A Server or GNU/Linux router writes them from its Servicios settings (linux-files.ts); smb.conf has none.
   if (on && (!runsServices(host.kind) || ANY_HOST_FILES.has(name))) writeShipped(fs, name);
@@ -67,6 +84,7 @@ export function afterPackage(fs: Vfs, host: Host, name: string, on: boolean): vo
     editNsswitch(fs, (text) => withMdns(text, hasPackage(host, 'libnss-mdns')));
   }
   if (name === 'libnss-resolve') editNsswitch(fs, (text) => withResolve(text, on));
+  runScript(fs, host, name, on);
   if (on) pkgInstalled(host, name);
   else pkgRemoved(host, name);
   if (WITH_PANELS.has(name)) notifyAppsChange(host);
