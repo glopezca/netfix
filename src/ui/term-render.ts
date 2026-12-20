@@ -38,9 +38,15 @@ function runNode(r: AnsiRun): Node {
   const cls = runClasses(r);
   const fg = r.inverse ? r.bg : r.fg;
   const bg = r.inverse ? r.fg : r.bg;
-  const style = [fg !== undefined && fg >= PALETTE_SIZE ? `color:${xterm256(fg)}` : '', bg !== undefined && bg >= PALETTE_SIZE ? `background:${xterm256(bg)}` : ''].filter(Boolean).join(';');
-  if (!cls && !style) return document.createTextNode(r.text);
-  return el('span', { class: cls || undefined, style: style || undefined }, r.text);
+  const fgx = fg !== undefined && fg >= PALETTE_SIZE ? xterm256(fg) : '';
+  const bgx = bg !== undefined && bg >= PALETTE_SIZE ? xterm256(bg) : '';
+  if (!cls && !fgx && !bgx) return document.createTextNode(r.text);
+  const span = el('span', { class: cls || undefined }, r.text);
+  // Through the CSSOM, not a style="" attribute: a host page whose CSP has no 'unsafe-inline' for styles blocks the
+  // attribute (and with it every 256-colour, such as batcat's), but not element.style.
+  if (fgx) span.style.color = fgx;
+  if (bgx) span.style.background = bgx;
+  return span;
 }
 
 /** One output row; returns the SGR state for the next row (colours may span lines). */
