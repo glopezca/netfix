@@ -53,7 +53,7 @@ test('moving on the tree changes the other panel; → opens a folder, ← closes
 test('Left › Tree turns the tree off: two listings again', () => {
   const { sh } = pc();
   sh.run('mc');
-  press(sh, 'F9', 'b');
+  press(sh, 'F9', 'ArrowDown', 'b');
   assert.match(screen(sh)[1] ?? '', /^┌─+ ~ ─+┐┌─+ ~ ─+┐$/);
   assert.ok(right(sh).some((r) => /│\/docs/.test(r)), 'folders back in the other panel');
 });
@@ -69,12 +69,12 @@ test('Codefix IDE: one over the other, the tree on top and the files below; the 
   assert.ok(rows.slice(bottom).some((r) => /│ b\.txt/.test(r)) && !rows.slice(bottom).some((r) => /│\/docs/.test(r)), 'the files below');
 });
 
-test('Options › Panel split (M-,) switches it from the menu', () => {
+test('Options has no Panel split item, as mc 4.8.30; Alt+, still switches the split', () => {
   const { sh } = pc();
   sh.run('mc .');
-  press(sh, 'F9', 'ArrowRight', 'ArrowRight', 'ArrowRight');
-  assert.ok(screen(sh).some((r) => /Disposición de paneles +M-,/.test(r)));
-  press(sh, 'd');
+  press(sh, 'F9', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown');
+  assert.ok(screen(sh).some((r) => r.includes('Presentación...')) && !screen(sh).some((r) => /M-,/.test(r)));
+  press(sh, 'Escape', { key: ',', alt: true });
   assert.equal(screen(sh).filter((r) => /^┌─+ ~ ─+┐$/.test(r)).length, 2);
 });
 

@@ -62,7 +62,7 @@ export const MC_MENUS: readonly McMenu[] = [
     it('Edit &extension file', '', 'editExt'), it('Edit &menu file', '', 'editMenu'), it('Edit hi&ghlighting group file', '', 'editHighlight'),
   ] },
   { title: '&Options', items: [
-    it('&Configuration...', '', 'config'), it('&Layout...', '', 'layout'), it('Panel spli&t', 'M-,', 'split'), it('&Panel options...', '', 'panelOptions'),
+    it('&Configuration...', '', 'config'), it('&Layout...', '', 'layout'), it('&Panel options...', '', 'panelOptions'),
     it('C&onfirmation...', '', 'confirm'), it('&Appearance...', '', 'appearance'), it('&Display bits...', '', 'displayBits'),
     it('Learn &keys...', '', 'learnKeys'), it('&Virtual FS...', '', 'vfs'), null, it('&Save setup', '', 'saveSetup'),
   ] },
@@ -72,6 +72,8 @@ export const MC_MENUS: readonly McMenu[] = [
 export interface MenuState {
   readonly menu: number;
   readonly item: number;
+  /** The menu is open under its title; false: only the bar is active (F9 with Drop down menus off, mc's default). */
+  readonly dropped: boolean;
 }
 
 const GAP = 5;
@@ -100,18 +102,18 @@ function columns(width: number, horizontal: boolean): number[] {
   });
 }
 
-function hotSpans(label: string, selected: boolean, base: Span['style']): Span[] {
+function hotSpans(label: string, selected: boolean, base: Span['style'], active = true): Span[] {
   const { text, hot } = hotLabel(mcT(label));
   const style = selected ? 'menuSel' : base;
-  if (hot < 0) return [{ text, style }];
+  if (hot < 0 || !active) return [{ text, style }];
   return [{ text: text.slice(0, hot), style }, { text: text.slice(hot, hot + 1), style: selected ? 'hotkeySel' : 'hotkey' }, { text: text.slice(hot + 1), style }];
 }
 
-/** The bar (row 0), its open menu highlighted. */
+/** The bar (row 0): the hotkeys marked only while it is active (F9), its open menu highlighted, as mc. */
 export function menuBar(width: number, open: MenuState | null, horizontal = false): Span[] {
   const spans: Span[] = [{ text: '  ', style: 'menu' }];
   const g = gap(width, horizontal);
-  MC_MENUS.forEach((_, i) => spans.push(...hotSpans(menuTitle(i, horizontal), open?.menu === i, 'menu'), { text: ' '.repeat(g), style: 'menu' }));
+  MC_MENUS.forEach((_, i) => spans.push(...hotSpans(menuTitle(i, horizontal), open?.menu === i, 'menu', open !== null), { text: ' '.repeat(g), style: 'menu' }));
   const used = spans.reduce((n, s) => n + s.text.length, 0);
   return sliceSpans([...spans, { text: fit('', Math.max(0, width - used)), style: 'menu' }], 0, width);
 }
@@ -119,7 +121,7 @@ export function menuBar(width: number, open: MenuState | null, horizontal = fals
 /** The open menu's box over the screen rows (row 0 is the bar). */
 export function drawMenu(rows: Span[][], st: MenuState, width: number, horizontal = false): void {
   const m = MC_MENUS[st.menu];
-  if (!m) return;
+  if (!m || !st.dropped) return;
   const labels = m.items.map((x) => (x ? hotLabel(mcT(x.label)).text.length + (x.keys ? x.keys.length + 3 : 0) : 0));
   const inner = Math.min(width - 2, Math.max(...labels) + 2);
   const left = Math.max(0, Math.min(columns(width, horizontal)[st.menu] ?? 0, width - inner - 2));
@@ -147,17 +149,30 @@ function step(m: McMenu, from: number, by: number): number {
   return i;
 }
 
-const first = (menu: number): MenuState => ({ menu, item: 0 });
+const first = (menu: number, dropped = true): MenuState => ({ menu, item: 0, dropped });
 
 const hotOf = (label: string): string => {
   const h = hotLabel(mcT(label));
   return (h.text[h.hot] ?? '').toLowerCase();
 };
 
-/** A key while the menu is open: moves, switches menu, runs an item (Enter or its hotkey) or closes it. */
+const titleOf = (c: string, horizontal: boolean): number => MC_MENUS.findIndex((_, i) => hotOf(menuTitle(i, horizontal)) === c);
+
+/** A key while only the bar is active, as mc: the arrows move between titles, ↓ or Enter drops one, a title's hotkey opens it. */
+function barKey(st: MenuState, k: KeyInput, horizontal: boolean): MenuState {
+  const n = MC_MENUS.length;
+  if (k.key === 'ArrowLeft') return first((st.menu + n - 1) % n, false);
+  if (k.key === 'ArrowRight') return first((st.menu + 1) % n, false);
+  if (k.key === 'ArrowDown' || k.key === 'Enter') return first(st.menu);
+  const menu = titleOf(k.key.toLowerCase(), horizontal);
+  return menu >= 0 ? first(menu) : st;
+}
+
+/** A key while the menu bar is active: moves, switches menu, runs an item (Enter or its hotkey) or closes it. */
 export function menuKey(st: MenuState, k: KeyInput, horizontal = false): { readonly state: MenuState | null; readonly item?: McItem } {
   const m = MC_MENUS[st.menu];
   if (!m || ['Escape', 'F9', 'F10'].includes(k.key) || (k.ctrl && ['c', 'g'].includes(k.key.toLowerCase()))) return { state: null };
+  if (!st.dropped) return { state: barKey(st, k, horizontal) };
   const n = MC_MENUS.length;
   switch (k.key) {
     case 'ArrowLeft': return { state: first((st.menu + n - 1) % n) };
@@ -172,6 +187,6 @@ export function menuKey(st: MenuState, k: KeyInput, horizontal = false): { reado
   const c = k.key.toLowerCase();
   const hit = m.items.find((x) => x !== null && hotOf(x.label) === c);
   if (hit) return { state: null, item: hit };
-  const menu = MC_MENUS.findIndex((_, i) => hotOf(menuTitle(i, horizontal)) === c);
+  const menu = titleOf(c, horizontal);
   return { state: menu >= 0 ? first(menu) : st };
 }

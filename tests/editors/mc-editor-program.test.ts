@@ -66,3 +66,29 @@ test('a host without an editor program keeps nano on F4 and the viewer on Enter'
   assert.match(screen(sh), /GNU nano/);
   assert.deepEqual(opened, []);
 });
+
+test('Enter runs an executable as mc does (here: its output); Confirmation › Execute asks first', () => {
+  opened.length = 0;
+  const sh = pc('linux', true);
+  sh.run('mc docs');
+  press(sh, 'ArrowDown', 'ArrowDown', 'Enter');
+  assert.match(screen(sh), /\.\/run\.sh\nhi\n/, 'run.sh ran in the shell from its folder');
+  assert.deepEqual(opened, [], 'not opened in the editor');
+  press(sh, ' ', 'F9', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'o', 'j', 'Enter', 'Enter');
+  assert.match(screen(sh), /¿Realmente quiere ejecutar\?/);
+});
+
+test('Use internal view (F3 and Enter: the viewer) or only Use internal edit (Enter: the editor) keep files out of the program', () => {
+  opened.length = 0;
+  const sh = pc('linux', true);
+  sh.run('mc docs');
+  press(sh, 'ArrowDown', 'F3');
+  assert.deepEqual(opened, ['/home/alumno/docs/a.txt'], 'with the program and internal view off, F3 opens it too');
+  press(sh, 'F9', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'c');
+  assert.match(screen(sh), /\[ \] usar Visor interno/);
+  press(sh, 'v', 'Enter', 'Enter');
+  assert.match(screen(sh), /Line: 1\/2/, 'Enter: mc\'s viewer');
+  press(sh, 'q', 'F9', 'ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'c', 'v', 'e', 'Enter', 'Enter');
+  assert.match(screen(sh), /GNU nano/, 'Enter: mc\'s own editor');
+  assert.equal(opened.length, 1);
+});

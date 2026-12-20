@@ -6,11 +6,12 @@
 import type { KeyInput } from './buffer.ts';
 import { expandTabs } from './buffer.ts';
 import type { McApp } from './mc.ts';
-import type { McOption } from './mc-dialog.ts';
+import type { McOption } from './mc-option-box.ts';
 import { joinPath } from './mc-fs.ts';
 import { MC_MENUS, type McAction } from './mc-menu.ts';
 import { humanSize, mcTime, type Panel, type SortKey } from './mc-panel.ts';
-import { iniDir, iniPath, saveSetup } from './mc-setup.ts';
+import { iniDir } from './mc-setup.ts';
+import { optionAction } from './mc-options.ts';
 import { hotLabel, mcFormat, mcT } from './mc-i18n.ts';
 
 const MAX_SIZE_NODES = 5000;
@@ -275,38 +276,6 @@ function histories(app: McApp, files: boolean): void {
   };
 }
 
-function config(app: McApp): void {
-  const s = app.setup;
-  options(app, mcT('Configure options'), [check('Use internal edi&t', s.useInternalEdit), check('A&uto save setup', s.autoSaveSetup)],
-    ([edit, autoSave]) => app.changeSetup({ useInternalEdit: edit === true, autoSaveSetup: autoSave === true }));
-}
-
-function layout(app: McApp): void {
-  const s = app.setup;
-  options(app, mcT('Layout'), [heading('Panel split'), radio('&Vertical', 'split', !s.horizontalSplit), radio('&Horizontal', 'split', s.horizontalSplit),
-    check('&Menubar visible', s.menubarVisible), check('&Keybar visible', s.keybarVisible), check('Command &prompt', s.commandPrompt)],
-  ([, , horizontal, menubar, keybar, prompt]) => app.changeSetup({ horizontalSplit: horizontal === true, menubarVisible: menubar === true, keybarVisible: keybar === true, commandPrompt: prompt === true }));
-}
-
-function panelOptions(app: McApp): void {
-  const s = app.setup;
-  options(app, mcT('Panel options'), [check('Show &hidden files', s.showDotFiles), check('Mi&x all files', s.mixAllFiles), check('Ma&rk moves down', s.markMovesDown), check('Show mi&ni-status', s.showMiniInfo)],
-    ([hidden, mix, down, mini]) => app.changeSetup({ showDotFiles: hidden === true, mixAllFiles: mix === true, markMovesDown: down === true, showMiniInfo: mini === true }));
-}
-
-function confirmation(app: McApp): void {
-  const s = app.setup;
-  options(app, mcT('Confirmation'), [check('Confirmation|&Delete', s.confirmDelete), check('Confirmation|E&xit', s.confirmExit)],
-    ([del, exit]) => app.changeSetup({ confirmDelete: del === true, confirmExit: exit === true }));
-}
-
-function save(app: McApp): void {
-  const err = saveSetup(app.fs, app.setup);
-  if (err) { app.fail(err); return; }
-  app.dirty = false;
-  app.dialog = { kind: 'message', title: label('saveSetup'), lines: [mcFormat(mcT('Setup saved to %s'), app.shown(iniPath(app.fs)))], error: false };
-}
-
 const FKEY: Partial<Record<McAction, number>> = { view: 3, edit: 4, copy: 5, rename: 6, mkdir: 7, delete: 8, exit: 10 };
 const MC_FILES: Partial<Record<McAction, string>> = { editExt: 'mc.ext.ini', editMenu: 'menu', editHighlight: 'filehighlight.ini' };
 
@@ -354,19 +323,6 @@ function commandAction(app: McApp, a: McAction): boolean {
     case 'history': histories(app, false); return true;
     case 'fileHistory': histories(app, true); return true;
     case 'hotlist': hotlist(app); return true;
-    default: return false;
-  }
-}
-
-function optionAction(app: McApp, a: McAction): boolean {
-  switch (a) {
-    case 'config': config(app); return true;
-    case 'layout': layout(app); return true;
-    case 'panelOptions': panelOptions(app); return true;
-    case 'confirm': confirmation(app); return true;
-    case 'saveSetup': save(app); return true;
-    // Alt+, changes the layout for this session only: nothing for Auto save setup to write.
-    case 'split': app.setup = { ...app.setup, horizontalSplit: !app.setup.horizontalSplit }; return true;
     default: return false;
   }
 }
