@@ -3,7 +3,8 @@ import type { CommandFn, Ctx, Gen } from '../types.ts';
 import { gnuOpts, usageError } from './common.ts';
 import { isTty } from '../io.ts';
 import { errMsg } from './common.ts';
-import { highlight, languageByName, languageFor, LANGUAGE_LIST } from './syntax.ts';
+import { highlight, languageByName, languageFor, LANGUAGE_LIST, vimAnsi } from './syntax.ts';
+import { detectFiletype } from '../../editors/vim-syntax.ts';
 import type { Language } from './syntax.ts';
 import { manSection } from '../../docs/index.ts';
 
@@ -23,6 +24,8 @@ interface Style {
 interface Input {
   readonly name: string;
   readonly text: string;
+  /** The file's absolute path (what vim's filetype detection reads); none for standard input. */
+  readonly path?: string;
 }
 
 function styleFrom(value: string | true | undefined, plain: number, numbers: boolean, tty: boolean): Style {
@@ -51,7 +54,9 @@ function render(ctx: Ctx, input: Input, o: { style: Style; color: boolean; lang?
   const raw = o.all ? showAll(input.text) : input.text;
   const body = raw.endsWith('\n') ? raw.slice(0, -1) : raw;
   const lang = o.lang ?? languageFor(input.name, input.text);
-  const lines = (o.color && !o.all ? highlight(body, lang) : body).split('\n');
+  // 0.122.0: a file bat's own table calls plain text gets vim's filetype (sshd_config, zones, nftables, logs…)
+  const ft = lang === 'text' && !o.lang ? detectFiletype(input.path ?? input.name, input.text) : null;
+  const lines = (o.color && !o.all ? (ft ? vimAnsi(body, ft) : highlight(body, lang)) : body).split('\n');
   const [from, to] = lineRange(o.range, lines.length);
   const g = (s: string): string => (o.color ? `${GRID}${s}${RESET}` : s);
   const rule = (mid: string): string => g(`${'─'.repeat(GUTTER)}${mid}${'─'.repeat(cols - GUTTER - 1)}`);
@@ -74,8 +79,8 @@ function render(ctx: Ctx, input: Input, o: { style: Style; color: boolean; lang?
 function* readInput(ctx: Ctx, name: string): Gen<Input | string> {
   if (name === '-') return { name, text: yield* ctx.readAll() };
   try {
-    const text = ctx.sh.env.fs.readFile(ctx.resolve(name), ctx.cred);
-    return { name, text };
+    const path = ctx.resolve(name);
+    return { name, text: ctx.sh.env.fs.readFile(path, ctx.cred), path };
   } catch (e) {
     const why = errMsg(e);
     return why === 'Is a directory' ? `'${name}' is a directory.` : `'${name}': ${why} (os error ${why === 'Permission denied' ? 13 : 2})`;

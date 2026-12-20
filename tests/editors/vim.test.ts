@@ -116,3 +116,29 @@ test(':set nu shows line numbers, :N goes to a line and long lines wrap', () => 
   assert.deepEqual(ed.frame(W, H).cursor, { row: 2, col: 4 });
   assert.match(last(ed), /2,1 +All$/);
 });
+
+test('0.122.0: syntax on by default (Ubuntu\'s vim): the filetype from the path, :syntax off/on, :set syntax=', () => {
+  const styles = (ed: VimEditor): string[] => [...new Set(ed.frame(W, H).rows.flat().map((s) => s.style ?? '').filter((s) => s.startsWith('syn-')))].sort();
+  const ssh = vim('# comentario\nPort 22\n', { path: '/etc/ssh/sshd_config' });
+  assert.deepEqual(styles(ssh), ['syn-comment', 'syn-number', 'syn-statement']);
+  assert.equal(screen(ssh.frame(W, H))[1], 'Port 22', 'the text is the same, only painted');
+  keys(ssh, ':syntax off<CR>');
+  assert.deepEqual(styles(ssh), []);
+  keys(ssh, ':syntax on<CR>');
+  assert.equal(styles(ssh).length, 3);
+  const notes = vim('hola # no es un comentario\n');
+  assert.deepEqual(styles(notes), [], 'plain text: no filetype');
+  keys(notes, ':set syntax=sh<CR>');
+  assert.deepEqual(styles(notes), ['syn-comment']);
+  keys(notes, ':set syntax=off<CR>');
+  assert.deepEqual(styles(notes), []);
+  assert.deepEqual(styles(vim('#!/bin/bash\necho $HOME\n', { path: '/home/alumno/arranca' })), ['syn-comment', 'syn-preproc', 'syn-statement'], 'a shebang makes it sh');
+});
+
+test('0.122.0: highlighted lines keep tabs and wrap with their colours', () => {
+  const ed = vim(`\tPort 22 ${'x'.repeat(70)} # fin\n`, { path: '/etc/ssh/sshd_config' });
+  const rows = ed.frame(W, H).rows;
+  assert.equal(screen({ rows, cursor: null })[0], `        Port 22 ${'x'.repeat(W - 16)}`);
+  assert.equal(rows[0]?.reduce((n, s) => n + s.text.length, 0), W);
+  assert.equal(rows[1]?.find((s) => s.text.includes('# fin'))?.style, 'syn-comment');
+});

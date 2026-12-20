@@ -129,6 +129,20 @@ export function filetypeOf(path: string): Filetype {
   return 'conf';
 }
 
+/** The filetypes vim knows here (`:set syntax=…` takes these names). */
+export const FILETYPES: ReadonlySet<string> = new Set(Object.keys(SYNTAX));
+
+/**
+ * The filetype vim (and bat) gives a file it opens, or null for plain text: the path as filetypeOf says, except that
+ * vim's last resort, `conf`, is only for a file whose first lines start with a `#` comment (vim's filetype.vim).
+ */
+export function detectFiletype(path: string, text: string): Filetype | null {
+  const ft = filetypeOf(path);
+  if (ft !== 'conf') return ft;
+  if (/^#!\S*\b(?:ba|da|z)?sh\b/.test(text) || /^#!\S*\/env\s+(?:ba|da|z)?sh\b/.test(text)) return 'sh';
+  return text.split('\n', 5).some((l) => l.startsWith('#')) ? 'conf' : null;
+}
+
 const WORD = /[A-Za-z0-9_]+/y;
 
 /** Appends a span, joining it to the previous one when it has the same group. */

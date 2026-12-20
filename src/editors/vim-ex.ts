@@ -2,6 +2,8 @@
 import type { TextBuffer } from './buffer.ts';
 import { byteLength } from './buffer.ts';
 import { isCatastrophic } from '../bash/regex-guard.ts';
+import { FILETYPES } from './vim-syntax.ts';
+import type { Filetype } from './vim-syntax.ts';
 
 /** What the ex commands need from the editor. */
 export interface ExTarget {
@@ -10,6 +12,8 @@ export interface ExTarget {
   readOnly: boolean;
   isNew: boolean;
   number: boolean;
+  syntaxOn: boolean;
+  filetype: Filetype | null;
   closed: boolean;
   readonly original: string;
   save(path: string, content: string): string | null;
@@ -41,13 +45,27 @@ function quit(t: ExTarget, force: boolean): void {
   t.closed = true;
 }
 
+/** `:set syntax=NAME`: that filetype's highlighting (off, or a name vim has no file for here: none), as vim. */
+function setSyntax(t: ExTarget, name: string): void {
+  t.filetype = FILETYPES.has(name) ? (name as Filetype) : null;
+  if (t.filetype) t.syntaxOn = true;
+}
+
+/** `:syntax on|enable|off|clear`; `:syntax` alone lists nothing here (vim lists the groups). */
+function syntaxCommand(t: ExTarget, arg: string): void {
+  if (arg === 'on' || arg === 'enable') t.syntaxOn = true;
+  else if (arg === 'off' || arg === 'clear') t.syntaxOn = false;
+  else if (arg !== '') t.message(`E28: No such highlight group name: ${arg}`, true);
+}
+
 function setOption(t: ExTarget, args: string): void {
   for (const opt of args.split(/\s+/).filter(Boolean)) {
     if (opt === 'nu' || opt === 'number') t.number = true;
     else if (opt === 'nonu' || opt === 'nonumber') t.number = false;
     else if (opt === 'ro' || opt === 'readonly') t.readOnly = true;
     else if (opt === 'noro' || opt === 'noreadonly') t.readOnly = false;
-    else if (/^(no)?(hlsearch|hls|ic|ignorecase|ai|autoindent|paste|list|wrap|ruler|showmode|syntax=\w+|ts=\d+|sw=\d+|et|expandtab)$/.test(opt)) continue;
+    else if (/^(?:syntax|syn)=/.test(opt)) setSyntax(t, opt.slice(opt.indexOf('=') + 1));
+    else if (/^(no)?(hlsearch|hls|ic|ignorecase|ai|autoindent|paste|list|wrap|ruler|showmode|ts=\d+|sw=\d+|et|expandtab)$/.test(opt)) continue;
     else { t.message(`E518: Unknown option: ${opt}`, true); return; }
   }
 }
@@ -120,6 +138,7 @@ export function runEx(t: ExTarget, input: string): void {
       t.message(fileInfo(t));
       return;
     case 'set': case 'se': setOption(t, arg); return;
+    case 'syntax': case 'sy': case 'syn': syntaxCommand(t, arg.trim()); return;
     case 'noh': case 'nohlsearch': return;
     case 'd': case 'delete': t.buf.checkpoint(); t.buf.removeLines(1); return;
     case 'h': case 'help': t.message('E149: Sorry, no help for Netfix (usa la pestaña Ayuda)', true); return;

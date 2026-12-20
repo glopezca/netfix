@@ -44,6 +44,7 @@ export const VIM_EX: readonly (readonly [string, string])[] = [
   [':s/a/b/ · :s/a/b/g · :%s/a/b/g', 'Sustituir en la línea / en todo el fichero (& y \\1 en el reemplazo)'],
   [':d', 'Borrar la línea'],
   [':set nu · :set nonu', 'Mostrar u ocultar los números de línea'],
+  [':syntax off · :syntax on · :set syntax=sh', 'Colores de sintaxis (activados por defecto, como en Ubuntu): quitarlos, volver a ponerlos o elegir el tipo de archivo'],
   [':set ro · :set noro', 'Solo lectura'],
 ];
 
