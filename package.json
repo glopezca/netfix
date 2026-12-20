@@ -1,6 +1,6 @@
 {
   "name": "@glopezca/netfix",
-  "version": "0.124.1",
+  "version": "0.125.0",
   "description": "Simulador de redes orientado a los servicios en red e Internet y con un enfoque especial en las tareas realizadas desde sistemas operativos reales emulados. Ejecutable desde un navegador.",
   "type": "module",
   "exports": {
@@ -15,6 +15,10 @@
     "./authoring": {
       "types": "./dist/pkg/pkg/authoring.d.ts",
       "default": "./dist/pkg/pkg/authoring.js"
+    },
+    "./syntax": {
+      "types": "./dist/pkg/pkg/syntax.d.ts",
+      "default": "./dist/pkg/pkg/syntax.js"
     },
     "./ui": {
       "types": "./dist/pkg/pkg/ui.d.ts",

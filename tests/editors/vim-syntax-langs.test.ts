@@ -101,3 +101,11 @@ test('Apache\'s logs: error levels, modules, clients, dates, AH codes; requests,
     ['Constant:10.0.0.5', 'Type:[20/Dec/2026:10:00:00 +0100]', 'String:"GET /chat.php HTTP/1.1"', 'Error:404'],
   ]);
 });
+
+test('0.125.0: Batch (dosbatch): comments, labels, variables, keywords; .bat and .cmd', () => {
+  assert.deepEqual(['/x/a.bat', '/x/b.CMD'].map(filetypeOf), ['dosbatch', 'dosbatch']);
+  paints('dosbatch', '@echo off\nREM saluda\n:inicio\nset /p NOMBRE=Nombre: \nif "%NOMBRE%"=="" goto inicio\necho Hola, %1 & exit /b 0 :: fin', [
+    ['Special:@', 'Statement:echo', 'Statement:off'], ['Comment:REM saluda'], ['Statement::inicio'], ['Statement:set'],
+    ['Statement:if', 'String:"%NOMBRE%"', 'Statement:goto'], ['Statement:echo', 'Identifier:%1', 'Statement:exit', 'Number:0'],
+  ]);
+});
