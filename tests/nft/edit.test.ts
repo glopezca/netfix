@@ -67,3 +67,13 @@ test('apply-and-save writes /etc/nftables.conf, enables nftables.service and sur
   assert.match(listed.ok ? listed.output.join('\n') : '', /tcp dport 22 accept/);
   assert.doesNotMatch(listed.ok ? listed.output.join('\n') : '', /dport 80/, 'the unsaved CLI rule is lost on reboot');
 });
+
+test('/etc/nftables.conf is executable (755, as Ubuntu ships it) and runs: its #!/usr/sbin/nft -f loads the rules', () => {
+  const t = new Topology();
+  const sh = createShell(t.add('server', 0, 0).device as Server, 'linux');
+  assert.match(sh.run('ls -l /etc/nftables.conf').join('\n'), /^-rwxr-xr-x 1 root root /);
+  assert.deepEqual(sh.run('for p in nft sysctl netplan a2enmod kea-dhcp4 postfix; do command -v $p; done'), ['/usr/sbin/nft', '/usr/sbin/sysctl', '/usr/sbin/netplan', '/usr/sbin/a2enmod', '/usr/sbin/kea-dhcp4', '/usr/sbin/postfix'], 'where Ubuntu installs them');
+  sh.run('sudo sed -i "s/filter {/filter {\\n\\tchain extra { }/" /etc/nftables.conf');
+  assert.deepEqual(sh.run('sudo /etc/nftables.conf; echo rc=$?'), ['rc=0']);
+  assert.match(sh.run('sudo nft list ruleset').join('\n'), /chain extra/);
+});
