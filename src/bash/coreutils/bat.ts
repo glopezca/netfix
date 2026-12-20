@@ -4,6 +4,7 @@ import { gnuOpts, usageError } from './common.ts';
 import { isTty } from '../io.ts';
 import { errMsg } from './common.ts';
 import { highlight, languageByName, languageFor, LANGUAGE_LIST, vimAnsi } from './syntax.ts';
+import { systemFiletype } from '../../editors/syntax-system.ts';
 import { detectFiletype } from '../../editors/vim-syntax.ts';
 import type { Language } from './syntax.ts';
 import { manSection } from '../../docs/index.ts';
@@ -54,8 +55,11 @@ function render(ctx: Ctx, input: Input, o: { style: Style; color: boolean; lang?
   const raw = o.all ? showAll(input.text) : input.text;
   const body = raw.endsWith('\n') ? raw.slice(0, -1) : raw;
   const lang = o.lang ?? languageFor(input.name, input.text);
-  // 0.122.0: a file bat's own table calls plain text gets vim's filetype (sshd_config, zones, nftables, logs…)
-  const ft = lang === 'text' && !o.lang ? detectFiletype(input.path ?? input.name, input.text) : null;
+  // 0.122.0: a file bat's own table calls plain text gets vim's filetype (sshd_config, zones, nftables, logs…);
+  // 0.124.0: so does a system file it knows only by a generic extension (resolv.conf, nsswitch.conf, main.cf).
+  const sys = input.path ? systemFiletype(input.path) : null;
+  const generic = (lang === 'apache' || lang === 'ini') && sys !== null && sys !== 'apache';
+  const ft = o.lang ? null : lang === 'text' ? detectFiletype(input.path ?? input.name, input.text) : generic ? sys : null;
   const lines = (o.color && !o.all ? (ft ? vimAnsi(body, ft) : highlight(body, lang)) : body).split('\n');
   const [from, to] = lineRange(o.range, lines.length);
   const g = (s: string): string => (o.color ? `${GRID}${s}${RESET}` : s);
