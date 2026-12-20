@@ -57,6 +57,10 @@ assert.ok(new cls.WorkLimitError() instanceof Error);
 // Class/module identity across subpaths: classroom's work limit must stop topology's simulation (shared net/network.js).
 const json = topo.EXAMPLES[0].build().toJSON();
 assert.throws(() => cls.withWorkLimit(1, () => topo.Topology.fromJSON(json)), cls.WorkLimitError);
+// syntax (0.125.0): the highlighter alone, the same module as topology's registerFiletype.
+const syn = await import('@glopezca/netfix/syntax');
+assert.equal(syn.registerFiletype, topo.registerFiletype);
+assert.deepEqual(syn.highlight('# x', 'sh'), [[{ text: '# x', group: 'Comment' }]]);
 // authoring: same values as classroom/topology, and an import graph without the simulator (light for a browser editor).
 const auth = await import('@glopezca/netfix/authoring');
 assert.equal(auth.parseRestrictions, cls.parseRestrictions);

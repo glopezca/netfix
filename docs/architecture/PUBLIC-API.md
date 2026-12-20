@@ -180,6 +180,7 @@ clases y simulación se comparten entre subrutas. Quitar o cambiar uno es incomp
 | Subruta | Símbolos |
 |---|---|
 | `netfix/topology` | `deviceKindDef`, `macFromSeed`, `formatIp`, `formatMask`, `parseIp`, `parseMask`, `DETACHED`, `macPlus`, `CloudPort`, `defaultPort`, `portFromJson`, `portToJson`, `validatePort`, `Host`, `createShell`, `defaultUser`, `defaultLinuxUser`, `hostSystem`, `hostUsers`, `windowsAccount`, `registerProgram`, `hostFiles`, `registerLab`, `missionById` (0.99.0); `registerFastCgi`, `registerPackageScript`, `registerPkgUnit` (0.121.0, tipos `FastCgiAnswer`, `FastCgiBackend`, `FastCgiRequest`, `PackageScript`, `PkgUnit`); `registerFiletype`, `syntaxOf` (0.123.0, tipos `SynGroup`, `Syntax`, `SyntaxRegion`, `SyntaxRule`); `choosePcSystem`, `hasSystem` (0.100.0: el sistema de un PC y sus terminales, MultiOS = `'both'`); tipos `Example`, `ExtensionLab`, `Mission`, `MissionItem`, `LabGroupId`, `Server`, `Pc`, `Switch` (0.99.0), `PcSystem` (0.100.0), `NetDevice`, `Frame`, `IpPacket`, `SimClock`, `DeviceHooks`, `CloudPortSettings`, `HostOs`, `Cred`, `Vfs`, `ProgramDef`, `ProgramCall`, `ProgramDoc`, `ProgramSystem`, `HostFiles`, `FileEntry` |
+| `netfix/syntax` | `highlight`, `isFiletype`, `registerFiletype`, `syntaxOf` (0.125.0: el resaltado de vim sin el simulador; mismo módulo que `netfix/topology`); tipos `Filetype`, `SynGroup`, `SynSpan`, `Syntax`, `SyntaxRegion`, `SyntaxRule` |
 | `netfix/classroom` | `checkKind` (y los ya citados `registerCheckKind`, `checkFields`, `runOnHost`) |
 | `netfix/ui` | `registerDeviceUi`, `deviceUi`, `registerDeviceAction`, `registerDeviceActivity` (0.113.0), `registerDeviceRuns` (0.114.0), `el`, `uiRoot`, `button`, `field`, `input`, `message`, `onCommit`, `livePanel`, `forwardsSection`, `Terminal`, `checkMount`, `getLocale`, `onLocaleChange`, `setLocale` (0.86.0: un `netfix.code` del anfitrión en su idioma), `setStoryNames`, `setMissionChapters`, `shownDocGroups(missions?)`, `searchDocs`, `docBlock`, `docGroupIcon` (0.87.0: la documentación en la ayuda del anfitrión; los bloques y los iconos, con docs.css dentro de un `.netfix-root`); tipos `DeviceUi`, `DeviceWindowContext`, `Tab`, `Locale`, `DeviceAction`, `DeviceActivity`, `DeviceActivitySource`, `DeviceRun`, `DeviceRunsSource`, `StoryNames`, `DocGroup`, `DocPage`, `DocBlock`, `SearchHit` |
 
@@ -208,7 +209,10 @@ a qué archivos se aplica; un tipo registrado se prueba antes que los de Netfix.
 hace nada. Desde 0.124.0 una sintaxis puede dar `plain` (el grupo del texto que ninguna regla reconoce: el interior de
 una cadena de varias líneas) y una región puede tener `delimiter: null` (sus delimitadores sin color, como las llaves
 de CSS); Netfix trae además CSS, Python, C, C++, Java, C#, Go, Rust, Kotlin, Swift, Ruby, SQL, TypeScript, XML, YAML,
-Markdown y los ficheros de sistema que leen sus servicios.
+Markdown y los ficheros de sistema que leen sus servicios. El subpaquete `@glopezca/netfix/syntax` (0.125.0) trae lo
+mismo sin el simulador, y además `highlight(texto, tipo)`, el resaltador puro: las líneas del texto como tramos `{
+text, group }` con el grupo de vim (o null), para que una página anfitriona pinte sus propios bloques de código con
+sus colores; `isFiletype(nombre)` dice si un tipo existe. 0.125.0 añade también `dosbatch` (.bat, .cmd).
 
 **Servidores FastCGI y paquetes de una extensión (0.121.0).** Apache trae `mod_proxy_fcgi` (`a2enmod proxy_fcgi`, que
 activa `proxy`): `SetHandler "proxy:unix:RUTA|fcgi://localhost"` dentro de `<Files>`/`<FilesMatch>` (también para el

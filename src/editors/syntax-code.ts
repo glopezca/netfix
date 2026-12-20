@@ -136,6 +136,13 @@ export const CODE_SYNTAX: Readonly<Record<string, Syntax>> = {
     types: 'Int Double Float Bool String Character Array Dictionary Optional Void Any', constants: 'true false nil',
     before: [ANNOTATION], regions: [TRIPLE],
   }),
+  // vim's syntax/dosbatch.vim (0.125.0): REM and :: comments, labels, %variables% and !delayed!, @ before a command.
+  dosbatch: {
+    rules: [{ re: /@?(?:rem(?![\w.])|::).*/iy, group: 'Comment', bol: true }, { re: /:\w+/y, group: 'Statement', bol: true }, { re: /@/y, group: 'Special', bol: true },
+      { re: /%~?[\w$]*\d|%%~?\w|%[\w.:~,=-]+%|![\w]+!/y, group: 'Identifier' }, STRING,
+      { re: kw('echo set if else for in do goto call exit pause setlocal endlocal shift not exist defined errorlevel equ neq lss leq gtr geq cls title cd md mkdir rd del copy move type dir start choice ver off on', 'i'), group: 'Statement' },
+      CODE_NUMBER],
+  },
   // vim's syntax/ruby.vim: symbols Constant, @instance and $global variables Identifier.
   ruby: {
     block: ['=begin', '=end'],
@@ -167,7 +174,7 @@ const EXTENSIONS: Readonly<Record<string, Filetype>> = {
   html: 'html', htm: 'html', xhtml: 'html', xml: 'xml', svg: 'xml', xsd: 'xml', xsl: 'xml', css: 'css',
   js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', mts: 'typescript', cts: 'typescript', tsx: 'typescript',
   py: 'python', pyw: 'python', c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', cxx: 'cpp', hpp: 'cpp', hh: 'cpp', java: 'java', cs: 'cs',
-  go: 'go', rs: 'rust', kt: 'kotlin', kts: 'kotlin', swift: 'swift', rb: 'ruby', sql: 'sql', yaml: 'yaml', yml: 'yaml', md: 'markdown', markdown: 'markdown',
+  bat: 'dosbatch', cmd: 'dosbatch', go: 'go', rs: 'rust', kt: 'kotlin', kts: 'kotlin', swift: 'swift', rb: 'ruby', sql: 'sql', yaml: 'yaml', yml: 'yaml', md: 'markdown', markdown: 'markdown',
 };
 
 /** The filetype of a file name's extension (main.py → python), or null. */
