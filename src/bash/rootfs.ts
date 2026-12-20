@@ -187,7 +187,8 @@ export function seedRootfs(fs: Vfs, o: RootfsOptions): void {
   seedEtc(fs, o);
   seedUsers(fs, o.users);
   for (const p of o.programs) {
-    const dir = /^(systemctl|dhclient|ip|ss|sshd|service|useradd)$/.test(p) ? '/usr/sbin' : '/usr/bin';
+    // Where Ubuntu installs them: a #! line such as nftables.conf's «#!/usr/sbin/nft -f» needs the exact path.
+    const dir = /^(systemctl|dhclient|ip|ss|sshd|service|useradd|nft|sysctl|netplan|a2(en|dis)(mod|site|conf)|apache2?ctl|kea-dhcp4|rndc|postconf|postfix)$/.test(p) ? '/usr/sbin' : '/usr/bin';
     fs.seed(`${dir}/${p}`, { kind: 'file', content: `${BINARY_MARK}${p}\n` }, 0o755);
   }
   fs.seed('/usr/bin/vi', { kind: 'link', target: 'vim' });
