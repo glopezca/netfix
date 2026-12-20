@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { filetypeOf, highlight, SYNMAXCOL } from '../../src/editors/vim-syntax.ts';
+import { detectFiletype, filetypeOf, highlight, isFiletype, registerFiletype, syntaxOf, SYNMAXCOL } from '../../src/editors/vim-syntax.ts';
 import type { SynSpan } from '../../src/editors/vim-syntax.ts';
 
 /** The text of each group in a line, e.g. ['Statement:PermitRootLogin', 'Constant:no']. */
@@ -107,4 +107,37 @@ test('shell scripts: no false positives (options, words with hyphens, # inside a
   assert.deepEqual(groups(highlight('ls -la a-b x-y /usr/bin/test my-test foo#bar', 'sh')[0]!), []);
   assert.deepEqual(groups(highlight('[ -n "$v" ] && test -eq', 'sh')[0]!), ['Statement:-n', 'String:"$v"', 'Statement:test', 'Statement:-eq']);
   assert.deepEqual(['/home/x/profile', '/etc/profile', '/home/ana/.bash_aliases'].map(filetypeOf), ['conf', 'sh', 'sh']);
+});
+
+test('0.123.0: HTML: tags, attributes, values, entities, comments over lines, and JavaScript inside <script>', () => {
+  const text = '<!DOCTYPE html>\n<p class="x" hidden>Hola &amp; <b>adiós</b></p>\n<!-- uno\ndos -->\n<script>\nlet n = 1; // js\n</script>\n<a href=\'/\'>if</a>';
+  const lines = highlight(text, 'html');
+  assert.deepEqual(lines.map((l) => l.map((s) => s.text).join('')), text.split('\n'), 'every character kept');
+  assert.deepEqual(groups(lines[0] ?? []), ['PreProc:<!DOCTYPE html>']);
+  assert.deepEqual(groups(lines[1] ?? []), ['Statement:<p', 'Type:class', 'String:"x"', 'Type:hidden', 'Statement:>', 'Special:&amp;', 'Statement:<b>', 'Statement:</b></p>']);
+  assert.deepEqual(groups(lines[3] ?? []), ['Comment:dos -->']);
+  assert.deepEqual(groups(lines[5] ?? []), ['Identifier:let', 'Number:1', 'Comment:// js']);
+  assert.deepEqual(groups(lines[6] ?? []), ['Statement:</script>']);
+  assert.deepEqual(groups(lines[7] ?? []), ['Statement:<a', 'Type:href', "String:'/'", 'Statement:>', 'Statement:</a>'], '"if" outside a script is text');
+});
+
+test('0.123.0: JavaScript: keywords, declarations, literals, strings of three quotes, comments, numbers', () => {
+  const [a, b] = highlight("const f = async () => { return `x${1}` ?? 'y' + \"z\"; }; /* a\nb */ if (null) x.size = 0x1F;", 'javascript');
+  assert.deepEqual(groups(a ?? []), ['Identifier:const', 'Statement:async', 'Statement:return', 'String:`x${1}`', "String:'y'", 'String:"z"', 'Comment:/* a']);
+  assert.deepEqual(groups(b ?? []), ['Comment:b */', 'Statement:if', 'Constant:null', 'Number:0x1F']);
+  assert.deepEqual(['/srv/web/app.js', '/srv/web/m.mjs', '/var/www/html/index.html', '/var/www/html/a.htm'].map(filetypeOf), ['javascript', 'javascript', 'html', 'html']);
+});
+
+test('0.123.0: an extension registers a filetype built on Netfix\'s (regions of its own inside HTML); tried first', () => {
+  const html = syntaxOf('html');
+  assert.ok(html);
+  registerFiletype('plantilla', { ...html, regions: [{ start: /\{\{/y, end: '}}', inner: 'javascript', delimiter: 'Special' }, ...(html.regions ?? [])] }, (p) => p.endsWith('.tpl'));
+  assert.equal(detectFiletype('/srv/a.tpl', ''), 'plantilla');
+  assert.equal(isFiletype('plantilla'), true);
+  const [line] = highlight('<b>{{ true }}</b>', 'plantilla');
+  assert.deepEqual(groups(line ?? []), ['Statement:<b>', 'Special:{{', 'Constant:true', 'Special:}}', 'Statement:</b>']);
+  assert.throws(() => registerFiletype('suelta', { rules: [{ re: /x/, group: 'Type' }] }, () => false), /sticky/);
+  registerFiletype('html', { rules: [] }, () => true); // Netfix's names cannot be replaced
+  assert.equal(detectFiletype('/x/index.html', ''), 'html');
+  assert.equal(isFiletype('nada'), false);
 });

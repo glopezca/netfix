@@ -59,4 +59,7 @@ export type { FastCgiAnswer, FastCgiBackend, FastCgiRequest } from '../services/
 export { registerPackageScript } from '../shells/apt-scripts.ts';
 export type { PackageScript } from '../shells/apt-scripts.ts';
 export { registerPkgUnit } from '../net/pkg-units.ts';
+// 0.123.0: an extension's filetype for vim and batcat (syntax highlighting), built on Netfix's (syntaxOf('html')).
+export { registerFiletype, syntaxOf } from '../editors/vim-syntax.ts';
+export type { SynGroup, Syntax, SyntaxRegion, SyntaxRule } from '../editors/vim-syntax.ts';
 export type { PkgUnit } from '../net/pkg-units.ts';

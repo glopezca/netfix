@@ -67,3 +67,9 @@ test('0.122.0: a file bat\'s own table calls text gets vim\'s filetype (sshd_con
   assert.equal(runScript('printf "# c\\n" > reglas.nft && batcat -p reglas.nft').out, '# c\n', 'not a terminal: no colours');
   assert.doesNotMatch(runScript('printf "hola # no\\n" > n.txt && batcat -p n.txt', { tty: true }).out, /\x1b/, 'plain text stays plain');
 });
+
+test('0.123.0: batcat colours JavaScript with vim\'s filetype (its own table has none)', () => {
+  const out = runScript('printf "const x = 1; // c\\n" > app.js && batcat -p app.js', { tty: true }).out;
+  assert.match(out, /\x1b\[38;5;\d+mconst\x1b\[0m/);
+  assert.equal(strip(out), 'const x = 1; // c\n');
+});

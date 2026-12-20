@@ -2,7 +2,7 @@
 import type { TextBuffer } from './buffer.ts';
 import { byteLength } from './buffer.ts';
 import { isCatastrophic } from '../bash/regex-guard.ts';
-import { FILETYPES } from './vim-syntax.ts';
+import { isFiletype } from './vim-syntax.ts';
 import type { Filetype } from './vim-syntax.ts';
 
 /** What the ex commands need from the editor. */
@@ -47,7 +47,7 @@ function quit(t: ExTarget, force: boolean): void {
 
 /** `:set syntax=NAME`: that filetype's highlighting (off, or a name vim has no file for here: none), as vim. */
 function setSyntax(t: ExTarget, name: string): void {
-  t.filetype = FILETYPES.has(name) ? (name as Filetype) : null;
+  t.filetype = isFiletype(name) ? name : null;
   if (t.filetype) t.syntaxOn = true;
 }
 
