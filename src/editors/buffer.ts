@@ -12,7 +12,11 @@ export interface KeyInput {
   readonly code?: string;
 }
 
+import type { SynGroup } from './vim-syntax.ts';
+
 export type SpanStyle = 'inverse' | 'bold' | 'dim' | 'accent' | 'error'
+  /** 0.122.0: vim's highlight groups (vim-syntax.ts), painted with vim's default colours. */
+  | `syn-${Lowercase<SynGroup>}`
   /** Midnight Commander skin. */
   | 'panel' | 'panelHead' | 'cursor' | 'marked' | 'dir' | 'exec' | 'link' | 'menu' | 'keynum' | 'keylabel' | 'dialog' | 'dialogFocus' | 'viewer'
   /** Microsoft Edit: access letters of the menus and the selected menu item. */

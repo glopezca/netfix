@@ -59,3 +59,11 @@ test('batcat styles, plain output when piped, ranges and errors', () => {
   assert.match(runScript('batcat --list-languages').out, /^Bourne Again Shell \(bash\):sh,bash/m);
   assert.equal(runScript('printf "a b\\tc\\n" > f; batcat -A -p f | cat').out, 'a·b├──┤c␊\n');
 });
+
+test('0.122.0: a file bat\'s own table calls text gets vim\'s filetype (sshd_config, zones, nftables, logs); not when piped', () => {
+  const nft = runScript('printf "# c\\ntable inet filter {\\n" > reglas.nft && batcat -p reglas.nft', { tty: true }).out;
+  assert.match(nft, /\x1b\[38;5;242m# c\x1b\[0m/);
+  assert.equal(strip(nft), '# c\ntable inet filter {\n');
+  assert.equal(runScript('printf "# c\\n" > reglas.nft && batcat -p reglas.nft').out, '# c\n', 'not a terminal: no colours');
+  assert.doesNotMatch(runScript('printf "hola # no\\n" > n.txt && batcat -p n.txt', { tty: true }).out, /\x1b/, 'plain text stays plain');
+});

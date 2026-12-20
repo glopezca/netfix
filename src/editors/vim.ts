@@ -13,6 +13,8 @@ import type { ExTarget } from './vim-ex.ts';
 import { ruler, statusLine, textRows } from './vim-view.ts';
 import { isCatastrophic } from '../bash/regex-guard.ts';
 import type { VimView } from './vim-view.ts';
+import { detectFiletype } from './vim-syntax.ts';
+import type { Filetype } from './vim-syntax.ts';
 
 type Mode = { kind: 'normal' } | { kind: 'insert' } | { kind: 'cmdline'; prefix: ':' | '/' | '?'; text: string };
 
@@ -25,6 +27,9 @@ export class VimEditor implements Editor, ExTarget {
   readOnly: boolean;
   isNew: boolean;
   number = false;
+  /** 0.122.0: `syntax on`, as Ubuntu's vim (defaults.vim); `:syntax off` and `:set syntax=…` change it. */
+  syntaxOn = true;
+  filetype: Filetype | null;
   closed = false;
   private readonly io: EditorIO;
   private mode: Mode = { kind: 'normal' };
@@ -46,10 +51,11 @@ export class VimEditor implements Editor, ExTarget {
     this.original = spec.content;
     this.io = io;
     this.path = spec.path;
+    this.filetype = detectFiletype(spec.path, spec.content);
     this.readOnly = spec.readOnly;
     this.isNew = !spec.exists;
     if (spec.line !== undefined) { this.buf.row = spec.line - 1; this.buf.clamp(false); }
-    this.view = { lines: this.buf.lines, row: 0, col: 0, number: false, top: 0 };
+    this.view = { lines: this.buf.lines, row: 0, col: 0, number: false, syntax: null, top: 0 };
     const tag = spec.readOnly && spec.exists ? ' [readonly]' : '';
     this.msg = !spec.path ? null : spec.exists ? { text: fileInfo(this, tag) } : { text: `"${spec.path}" [New]` };
   }
@@ -311,7 +317,7 @@ export class VimEditor implements Editor, ExTarget {
     this.height = height;
     const textHeight = Math.max(1, height - 1);
     const b = this.buf;
-    this.view = { lines: b.lines, row: b.row, col: b.col, number: this.number, top: this.view.top };
+    this.view = { lines: b.lines, row: b.row, col: b.col, number: this.number, syntax: this.syntaxOn ? this.filetype : null, top: this.view.top };
     const area = textRows(this.view, width, textHeight);
     const m = this.mode;
     let left: Span | null = this.msg;

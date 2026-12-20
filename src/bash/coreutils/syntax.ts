@@ -1,4 +1,6 @@
 /** Line-based syntax highlighting for batcat (colours of bat's default Monokai Extended theme). */
+import { highlight as vimHighlight } from '../../editors/vim-syntax.ts';
+import type { Filetype, SynGroup } from '../../editors/vim-syntax.ts';
 
 export type Language = 'bash' | 'apache' | 'html' | 'json' | 'yaml' | 'python' | 'dns' | 'ini' | 'markdown' | 'text';
 
@@ -57,6 +59,17 @@ export function highlight(text: string, lang: Language): string {
   const rules = RULES[lang];
   if (rules.length === 0) return text;
   return text.split('\n').map((l) => highlightLine(l, rules)).join('\n');
+}
+
+/** vim's highlight groups in bat's Monokai Extended colours. */
+const GROUP_COLOR: Readonly<Record<SynGroup, Color>> = {
+  Comment: C.comment, Constant: C.number, String: C.string, Number: C.number, Identifier: C.variable,
+  Statement: C.keyword, PreProc: C.key, Type: C.key, Special: C.func, Error: C.keyword,
+};
+
+/** 0.122.0: `text` highlighted as vim's `filetype`, with bat's colours (the files bat's own table has no syntax for). */
+export function vimAnsi(text: string, filetype: Filetype): string {
+  return vimHighlight(text, filetype).map((spans) => spans.map((s) => (s.group ? `\x1b[38;5;${GROUP_COLOR[s.group]}m${s.text}\x1b[0m` : s.text)).join('')).join('\n');
 }
 
 const BY_NAME: Readonly<Record<string, Language>> = {
