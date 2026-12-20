@@ -5,11 +5,11 @@
  * per filetype, not a port of vim's syntax engine: enough for the configuration files and logs the interface shows.
  */
 
-export type SynGroup = 'Comment' | 'Constant' | 'String' | 'Number' | 'Identifier' | 'Statement' | 'PreProc' | 'Type' | 'Special' | 'Error';
-type BuiltinFiletype = 'sshdconfig' | 'json' | 'named' | 'bindzone' | 'apache' | 'pfmain' | 'dovecot' | 'sysctl' | 'nftables' | 'dosini' | 'messages' | 'sh' | 'conf'
-  | 'html' | 'javascript' | 'htmltag';
-/** A filetype's name: one of Netfix's or one an extension registered (registerFiletype, 0.123.0). */
-export type Filetype = string;
+import { CODE_SYNTAX, codeFiletype, shebangFiletype } from './syntax-code.ts';
+import type { Filetype, SynGroup, Syntax } from './syntax-rules.ts';
+import { SYSTEM_SYNTAX, systemFiletype } from './syntax-system.ts';
+
+export type { Filetype, SynGroup, Syntax, SyntaxRegion, SyntaxRule } from './syntax-rules.ts';
 
 export interface SynSpan {
   readonly text: string;
@@ -17,154 +17,15 @@ export interface SynSpan {
   readonly group: SynGroup | null;
 }
 
-/** A token: a sticky regular expression (it must match exactly where the scan is) and its highlight group. */
-export interface SyntaxRule {
-  readonly re: RegExp;
-  readonly group: SynGroup;
-  /** Only as the first word of the line. */
-  readonly bol?: boolean;
-}
-type Rule = SyntaxRule;
-
-/** 0.123.0: another filetype inside this one (JavaScript in <script>, a language's code between its tags). */
-export interface SyntaxRegion {
-  /** Sticky: what opens it, painted with `delimiter`. */
-  readonly start: RegExp;
-  /** The text that closes it (checked before the inner rules), painted with `delimiter`. */
-  readonly end: string;
-  readonly inner: Filetype;
-  readonly delimiter: SynGroup;
-}
-
-export interface Syntax {
-  readonly rules: readonly SyntaxRule[];
-  /** Comments that may span lines: C's /* *\/ (true) or other delimiters (HTML's <!-- -->). */
-  readonly block?: true | readonly [string, string];
-  readonly regions?: readonly SyntaxRegion[];
-}
-
-/** A sticky regular expression (it must match exactly where the scan is). */
-const re = (source: string, flags = ''): RegExp => new RegExp(source, `y${flags}`);
-/** Whole words of a list (longest first, so «allow-query» wins over «allow»). */
-const words = (list: string, flags = ''): RegExp => re(`(?:${list.split(/\s+/).sort((a, b) => b.length - a.length).map((w) => w.replace(/[.$]/g, '\\$&')).join('|')})(?![\\w.-])`, flags);
 /** Like vim's 'synmaxcol': columns beyond this are not highlighted (a hostile one-line file stays fast). */
 export const SYNMAXCOL = 1000;
 
-const HASH: Rule = { re: re('#.*'), group: 'Comment' };
-const SLASHES: Rule = { re: re('//.*'), group: 'Comment' };
-const STRING: Rule = { re: re('"(?:[^"\\\\]|\\\\.)*"?'), group: 'String' };
-/** Numbers, IPv4 addresses and prefixes (10, 8.8.8.8, 192.168.1.0/24). */
-const NUMBER: Rule = { re: re('\\d+(?:\\.\\d+){0,3}(?:/\\d+)?(?![\\w.])'), group: 'Number' };
-const BOOL = (extra = ''): Rule => ({ re: words(`yes no on off true false ${extra}`.trim(), 'i'), group: 'Constant' });
+/** Netfix's filetypes (0.124.0: from syntax-system.ts and syntax-code.ts). */
+const SYNTAX: Readonly<Record<string, Syntax>> = { ...SYSTEM_SYNTAX, ...CODE_SYNTAX };
 
-const NAMED_WORDS = 'options zone type file directory forwarders forward allow-query allow-recursion allow-transfer '
-  + 'allow-update recursion listen-on listen-on-v6 acl view key masters primaries also-notify notify include logging '
-  + 'channel category severity response-policy dnssec-validation querylog auth-nxdomain controls server '
-  + 'master slave primary secondary hint only first max-cache-ttl max-ncache-ttl version minimal-responses';
-
-/** Keywords and builtins that vim's sh.vim highlights as Statement (longest first, as words() does). */
-const SH_WORDS = 'function continue readonly declare export select return source printf break local while until shift unset elif else then done case esac exit echo read test for set if fi do in cd'.split(' ');
-
-const SYNTAX: Readonly<Record<BuiltinFiletype, Syntax>> = {
-  sshdconfig: { rules: [HASH, { re: re('[A-Za-z]\\w*'), group: 'Statement', bol: true }, BOOL('prohibit-password without-password forced-commands-only any none'), NUMBER] },
-  json: {
-    block: true,
-    rules: [SLASHES, HASH, { re: re('"(?:[^"\\\\]|\\\\.)*"(?=\\s*:)'), group: 'Statement' }, STRING, { re: words('true false null'), group: 'Constant' },
-      { re: re('-?\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?(?![\\w.])'), group: 'Number' }],
-  },
-  named: { block: true, rules: [SLASHES, HASH, STRING, { re: words(NAMED_WORDS), group: 'Statement' }, BOOL('none any localhost localnets auto'), NUMBER] },
-  bindzone: {
-    rules: [{ re: re(';.*'), group: 'Comment' }, { re: re('\\$(?:TTL|ORIGIN|INCLUDE|GENERATE)(?![\\w])'), group: 'PreProc' },
-      { re: words('IN CH HS'), group: 'Statement' }, { re: words('SOA NS A AAAA MX CNAME TXT PTR SRV CAA DNAME SPF NAPTR DS DNSKEY'), group: 'Type' },
-      // (?=(…))\\1 is an atomic group: no backtracking over the labels of a long name.
-      { re: re('(?=((?:[\\w-]+\\.)+))\\1(?![\\w-])'), group: 'Identifier' }, { re: re('@'), group: 'Special' }, STRING, NUMBER],
-  },
-  apache: {
-    rules: [HASH, { re: re('</?[A-Za-z]+'), group: 'Type' }, { re: re('>'), group: 'Type' }, { re: re('[A-Za-z]\\w*'), group: 'Identifier', bol: true },
-      { re: re('\\$\\{\\w+\\}'), group: 'Special' }, STRING, BOOL('all none granted denied')],
-  },
-  pfmain: { rules: [HASH, { re: re('\\w+(?=\\s*=)'), group: 'Statement', bol: true }, { re: re('\\$(?:\\{\\w+\\}|\\w+)'), group: 'Identifier' }, BOOL()] },
-  dovecot: {
-    rules: [HASH, { re: re('(?=([a-z_]+))\\1(?=[^={]*\\{)'), group: 'Type', bol: true }, { re: re('[\\w-]+(?=\\s*=)'), group: 'Statement', bol: true },
-      STRING, BOOL(), NUMBER],
-  },
-  sysctl: { rules: [HASH, { re: re(';.*'), group: 'Comment' }, { re: re('[\\w./-]+(?=\\s*=)'), group: 'Identifier', bol: true }, NUMBER] },
-  nftables: {
-    rules: [HASH, STRING, { re: words('inet ip ip6 arp bridge netdev'), group: 'Type' },
-      { re: words('table chain type hook priority policy accept drop reject counter log prefix ct state established related '
-        + 'invalid new iifname oifname iif oif saddr daddr tcp udp icmp icmpv6 dport sport flush ruleset define masquerade snat dnat '
-        + 'to jump goto return comment filter nat route input output forward prerouting postrouting limit rate set map elements '
-        + 'meta l4proto th echo-request echo-reply'), group: 'Statement' },
-      { re: re('\\$\\w+'), group: 'Identifier' }, { re: re('@\\w+'), group: 'Special' }, NUMBER],
-  },
-  dosini: { rules: [HASH, { re: re(';.*'), group: 'Comment' }, { re: re('\\[[^\\]]*\\]'), group: 'Special', bol: true }, { re: re('[\\w.-]+(?=\\s*=)'), group: 'Identifier', bol: true }, NUMBER] },
-  // vim's syntax/messages.vim (syslog, journalctl): date, time, host, program and PID; a line with an error word is
-  // ErrorMsg from its text on. The time and the program also match the web GUI's «HH:MM:SS unit: text».
-  messages: {
-    rules: [
-      { re: re(String.raw`[A-Z][a-z]{2} [ \d]\d(?= \d\d:)`), group: 'Constant', bol: true },
-      { re: re(String.raw`(?<=^(?:[A-Z][a-z]{2} [ \d]\d )?)\d\d:\d\d:\d\d(?:\.\d+)?`), group: 'Type' },
-      { re: re(String.raw`(?<=^[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d(?:\.\d+)? )[\w.-]+(?= [\w./@-]+(?:\[\d+\])?: )`), group: 'Identifier' },
-      { re: re(String.raw`(?<=^(?:[A-Z][a-z]{2} [ \d]\d )?\d\d:\d\d:\d\d(?:\.\d+)? (?:[\w.-]+ )?)[\w./@-]+(?=(?:\[\d+\])?: )`), group: 'Statement' },
-      { re: re(String.raw`\[\d+\](?=: )`), group: 'Constant' },
-      { re: re(String.raw`(?<=: )(?=.*\b(?:fatal|errors?|failed|failure)\b).*`, 'i'), group: 'Error' },
-      { re: re(String.raw`\d{1,3}(?:\.\d{1,3}){3}(?![\w.])`), group: 'Constant' },
-    ],
-  },
-  // vim's syntax/sh.vim: $var and ${…} (shDeref → PreProc) before #, so `$#` is not a comment; keywords and builtins
-  // (Conditional, Repeat, shStatement → Statement), test operators like -d, quotes (String) and numbers.
-  sh: {
-    rules: [
-      { re: re(String.raw`\$(?:\{[^}]*\}|[A-Za-z_]\w*|[0-9#@*?$!-])`), group: 'PreProc' },
-      // A comment starts only at the beginning of a word (foo#bar is one word).
-      { re: re(String.raw`(?<![^\s;&|()])#.*`), group: 'Comment' },
-      { re: re(String.raw`'[^']*'?`), group: 'String' }, STRING,
-      // Keywords and builtins as whole words, not inside paths or hyphenated words (/usr/bin/test, my-test).
-      { re: re(String.raw`(?<![\w./-])(?:${SH_WORDS.join('|')})(?![\w.-])`), group: 'Statement' },
-      // Test operators of test, [ and [[ (shTestOpr), after a blank or a bracket: not the options of ls -la.
-      { re: re(String.raw`(?<=[\s[(])-(?:eq|ne|lt|le|gt|ge|ef|nt|ot|[abcdefghknoprstuvwxzGLNOS])(?![\w-])`), group: 'Statement' }, NUMBER,
-    ],
-  },
-  conf: { rules: [HASH, STRING, NUMBER] },
-  // vim's syntax/html.vim: tag names Statement, attributes Type, values String, entities Special; a tag's inside is
-  // its own region (attributes only there), <script> holds JavaScript.
-  html: {
-    block: ['<!--', '-->'],
-    rules: [{ re: re('<!DOCTYPE[^>]*>', 'i'), group: 'PreProc' }, { re: re('&(?:#\\d+|#x[\\da-f]+|\\w+);', 'i'), group: 'Special' }],
-    regions: [
-      { start: re('<script\\b[^>]*>', 'i'), end: '</script>', inner: 'javascript', delimiter: 'Statement' },
-      { start: re('</?[A-Za-z][\\w-]*'), end: '>', inner: 'htmltag', delimiter: 'Statement' },
-    ],
-  },
-  htmltag: { rules: [{ re: re('[\\w:@.-]+'), group: 'Type' }, STRING, { re: re("'[^']*'?"), group: 'String' }, { re: re('/'), group: 'Statement' }] },
-  // vim's syntax/javascript.vim: keywords Statement, declarations Identifier, literals Constant, strings and numbers.
-  javascript: {
-    block: true,
-    rules: [SLASHES, STRING, { re: re("'(?:[^'\\\\]|\\\\.)*'?"), group: 'String' }, { re: re('`(?:[^`\\\\]|\\\\.)*`?'), group: 'String' },
-      { re: words('if else for while do return break continue switch case default try catch finally throw new delete typeof instanceof in of import export from as async await yield this super'), group: 'Statement' },
-      { re: words('var let const function class extends'), group: 'Identifier' },
-      { re: words('true false null undefined NaN Infinity'), group: 'Constant' },
-      { re: re('(?:0[xX][\\da-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)(?![\\w.])'), group: 'Number' }],
-  },
-};
-
-/** vim's filetype for a configuration file (from its path, as filetype.vim does). */
+/** vim's filetype for a file (from its path, as filetype.vim does): a system file's, its extension's, or `conf`. */
 export function filetypeOf(path: string): Filetype {
-  const name = path.slice(path.lastIndexOf('/') + 1);
-  if (path.startsWith('/etc/ssh/sshd_config')) return 'sshdconfig';
-  if (path.startsWith('/etc/kea/') || name.endsWith('.json')) return 'json';
-  if (path.startsWith('/etc/bind/')) return name.startsWith('named.conf') ? 'named' : 'bindzone';
-  if (path.startsWith('/etc/apache2/')) return 'apache';
-  if (name === 'main.cf') return 'pfmain';
-  if (path.startsWith('/etc/dovecot/')) return 'dovecot';
-  if (name === 'sysctl.conf' || path.startsWith('/etc/sysctl.d/')) return 'sysctl';
-  if (name === 'nftables.conf' || name.endsWith('.nft')) return 'nftables';
-  if (path.startsWith('/etc/wireguard/') || name.endsWith('.ini')) return 'dosini';
-  if (path.startsWith('/var/log/')) return 'messages';
-  if (/\.html?$/.test(name)) return 'html';
-  if (/\.[mc]?js$/.test(name)) return 'javascript';
-  if (/\.(?:sh|bash)$/.test(name) || ['.bashrc', '.bash_profile', '.bash_logout', '.bash_aliases', '.profile', 'bash.bashrc'].includes(name) || path === '/etc/profile') return 'sh';
-  return 'conf';
+  return systemFiletype(path) ?? codeFiletype(path) ?? 'conf';
 }
 
 interface Registered {
@@ -179,15 +40,15 @@ const REGISTERED = new Map<string, Registered>();
  * a registered filetype is tried before Netfix's. Rules must be sticky (flag y). Registering a name again does nothing.
  */
 export function registerFiletype(name: string, syntax: Syntax, matches: (path: string) => boolean): void {
-  if (name in SYNTAX || REGISTERED.has(name)) return;
-  const rules = [...syntax.rules, ...(syntax.regions ?? []).map((r) => ({ re: r.start, group: r.delimiter }))];
-  if (rules.some((r) => !r.re.sticky)) throw new Error(`registerFiletype(${name}): rules and region starts must be sticky (flag y)`);
+  if (Object.hasOwn(SYNTAX, name) || REGISTERED.has(name)) return;
+  const res = [...syntax.rules.map((r) => r.re), ...(syntax.regions ?? []).map((r) => r.start)];
+  if (res.some((r) => !r.sticky)) throw new Error(`registerFiletype(${name}): rules and region starts must be sticky (flag y)`);
   REGISTERED.set(name, { syntax, matches });
 }
 
 /** A filetype's syntax, Netfix's or registered (to build on, as an extension does with html). */
 export function syntaxOf(name: Filetype): Syntax | undefined {
-  return REGISTERED.get(name)?.syntax ?? (name in SYNTAX ? SYNTAX[name as BuiltinFiletype] : undefined);
+  return REGISTERED.get(name)?.syntax ?? (Object.hasOwn(SYNTAX, name) ? SYNTAX[name] : undefined);
 }
 
 /** Whether vim knows this filetype (`:set syntax=…` takes these names). */
@@ -201,6 +62,8 @@ export function detectFiletype(path: string, text: string): Filetype | null {
   for (const [name, r] of REGISTERED) if (r.matches(path)) return name;
   const ft = filetypeOf(path);
   if (ft !== 'conf') return ft;
+  const shebang = shebangFiletype(text);
+  if (shebang) return shebang;
   if (/^#!\S*\b(?:ba|da|z)?sh\b/.test(text) || /^#!\S*\/env\s+(?:ba|da|z)?sh\b/.test(text)) return 'sh';
   return text.split('\n', 5).some((l) => l.startsWith('#')) ? 'conf' : null;
 }
@@ -230,7 +93,7 @@ interface Frame {
   readonly syntax: Syntax;
   /** What closes this region (none for the file's own syntax). */
   readonly end?: string;
-  readonly delimiter?: SynGroup;
+  readonly delimiter?: SynGroup | null;
   /** The end of a block comment still open, or null. */
   comment: string | null;
 }
@@ -263,7 +126,7 @@ function token(stack: Frame[], text: string, i: number, bol: boolean): { text: s
   if (hit) return hit;
   // Normal text: a whole word at once, so no rule matches inside a word («no» in «nothing»).
   WORD.lastIndex = i;
-  return { text: WORD.exec(text)?.[0] ?? text[i] ?? '', group: null };
+  return { text: WORD.exec(text)?.[0] ?? text[i] ?? '', group: f.syntax.plain ?? null };
 }
 
 /** One line, from and to the state `stack` (regions and comments go on across lines). */

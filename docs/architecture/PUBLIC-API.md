@@ -205,7 +205,10 @@ reglas con expresiones regulares fijas (`y`) y su grupo de resaltado de vim, com
 otros tipos (lo que abre la región, el texto que la cierra y el tipo de dentro), que pueden ser de Netfix:
 `syntaxOf('html')` da la sintaxis de HTML (con JavaScript en `<script>`) para construir encima. `coincide(ruta)` dice
 a qué archivos se aplica; un tipo registrado se prueba antes que los de Netfix. Registrar otra vez el mismo nombre no
-hace nada.
+hace nada. Desde 0.124.0 una sintaxis puede dar `plain` (el grupo del texto que ninguna regla reconoce: el interior de
+una cadena de varias líneas) y una región puede tener `delimiter: null` (sus delimitadores sin color, como las llaves
+de CSS); Netfix trae además CSS, Python, C, C++, Java, C#, Go, Rust, Kotlin, Swift, Ruby, SQL, TypeScript, XML, YAML,
+Markdown y los ficheros de sistema que leen sus servicios.
 
 **Servidores FastCGI y paquetes de una extensión (0.121.0).** Apache trae `mod_proxy_fcgi` (`a2enmod proxy_fcgi`, que
 activa `proxy`): `SetHandler "proxy:unix:RUTA|fcgi://localhost"` dentro de `<Files>`/`<FilesMatch>` (también para el

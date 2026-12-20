@@ -1,7 +1,7 @@
 /** whereis and batcat (bat on Ubuntu). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runScript } from './harness.ts';
+import { makeEnv, runScript } from './harness.ts';
 import { highlight, languageFor } from '../../src/bash/coreutils/syntax.ts';
 
 const strip = (t: string): string => t.replace(/\x1b\[[0-9;]*m/g, '');
@@ -72,4 +72,13 @@ test('0.123.0: batcat colours JavaScript with vim\'s filetype (its own table has
   const out = runScript('printf "const x = 1; // c\\n" > app.js && batcat -p app.js', { tty: true }).out;
   assert.match(out, /\x1b\[38;5;\d+mconst\x1b\[0m/);
   assert.equal(strip(out), 'const x = 1; // c\n');
+});
+
+test('0.124.0: batcat colours a system .conf with its own filetype (resolv.conf), not Apache\'s', () => {
+  const env = makeEnv();
+  env.fs.seed('/etc/resolv.conf', { kind: 'file', content: 'nameserver 127.0.0.53\n' });
+  env.fs.seed('/tmp/x.conf', { kind: 'file', content: 'nameserver 127.0.0.53\n' });
+  const [resolv, other] = runScript('batcat -p /etc/resolv.conf; batcat -p /tmp/x.conf', { tty: true, env }).out.split('\n');
+  assert.match(resolv ?? '', /\x1b\[38;5;\d+m127\.0\.0\.53\x1b\[0m/, 'vim\'s resolv: the address is one Constant');
+  assert.doesNotMatch(other ?? '', /m127\.0\.0\.53\x1b/, 'another .conf keeps bat\'s Apache colours');
 });
