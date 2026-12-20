@@ -74,6 +74,8 @@ export class Panel {
   filesOnly = false;
   /** Options › Panel options, shared by both panels. */
   hidden = true;
+  /** Options › Panel options › Show backup files: names ending in ~. */
+  backups = true;
   mix = false;
   /** Command › Show directory sizes: what each directory holds, until the panel is read again. */
   readonly sizes = new Map<string, number>();
@@ -92,7 +94,7 @@ export class Panel {
     } else {
       this.error = null;
       const re = this.filter ? globRe(this.filter) : null;
-      const shown = listed.filter((e) => (this.hidden || !e.name.startsWith('.')) && (e.dir ? !this.filesOnly : !re || re.test(e.name)));
+      const shown = listed.filter((e) => (this.hidden || !e.name.startsWith('.')) && (this.backups || e.dir || !e.name.endsWith('~')) && (e.dir ? !this.filesOnly : !re || re.test(e.name)));
       const sign = this.reverse ? -1 : 1;
       const sorted = [...shown].sort((a, b) => (this.mix ? 0 : Number(b.dir) - Number(a.dir)) || sign * compare(this.sort, a, b));
       this.entries = this.dir === (fs.root ?? '/') || this.filesOnly ? sorted : [UP, ...sorted];

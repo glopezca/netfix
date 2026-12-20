@@ -20,8 +20,8 @@ const has = (sh: ShellSession, text: string): boolean => screen(sh).some((r) => 
 const ctrl = (key: string): KeyInput => ({ key, ctrl: true });
 const alt = (key: string): KeyInput => ({ key, alt: true });
 const stacked = (sh: ShellSession): number => screen(sh).filter((r) => /^┌─+ ~ ─+┐$/.test(r)).length;
-/** F9 (the left panel's menu, Left), `right` menus further on, then an item's hotkey. */
-const menu = (sh: ShellSession, right: number, hotkey: string): void => press(sh, 'F9', ...Array<string>(right).fill('ArrowRight'), hotkey);
+/** F9 (the bar, Left active), `right` titles further on, ↓ to drop that menu, then an item's hotkey. */
+const menu = (sh: ShellSession, right: number, hotkey: string): void => press(sh, 'F9', ...Array<string>(right).fill('ArrowRight'), 'ArrowDown', hotkey);
 const OPTIONS = 3;
 const COMMAND = 2;
 
@@ -40,10 +40,14 @@ test('every menu title and item has its Spanish text from mc\'s translation', ()
   }
 });
 
-test('F9 opens the active panel\'s menu; arrows move between menus, Esc closes', () => {
+test('F9 activates the bar (as mc, Drop down menus off): a title\'s hotkey or ↓ opens it, arrows move, Esc closes', () => {
   const { sh } = pc();
   sh.run('mc .');
   press(sh, 'F9');
+  assert.ok(!has(sh, 'forMato de listado...'), 'only the bar: no menu dropped');
+  press(sh, 'o');
+  assert.ok(has(sh, 'Presentación...') && !has(sh, 'Ordenar...'), 'Spanish O: Opciones, not Izquierdo › Ordenar');
+  press(sh, 'Escape', 'F9', 'ArrowDown');
   assert.ok(has(sh, 'forMato de listado...') && has(sh, 'conexión por FTP...'), 'Izquierdo');
   press(sh, 'ArrowRight');
   assert.ok(has(sh, 'cambiar Permisos...') && has(sh, 'C-x c'), 'Archivo, with its shortcuts');
@@ -68,12 +72,12 @@ test('Options › Layout: the split, the menu bar and the key bar; Save setup wr
   menu(sh, OPTIONS, 'g');
   assert.ok(has(sh, 'Configuración guardada en /home/alumno/.config/mc/ini'));
   press(sh, 'Enter');
-  assert.match(hostSystem(host).fs.readFile('/home/alumno/.config/mc/ini'), /\[Layout\]\nhorizontal_split=true\nmenubar_visible=true/);
-  press(sh, 'F10', 'Enter');
+  assert.match(hostSystem(host).fs.readFile('/home/alumno/.config/mc/ini'), /\[Layout\]\n(?:\w+=\w*\n)*horizontal_split=true\n/);
+  press(sh, 'F10');
   sh.run('mc .');
   assert.equal(stacked(sh), 2, 'read again when mc starts');
   menu(sh, OPTIONS, 'p');
-  press(sh, 'ArrowDown', 'ArrowDown', ' ', 'ArrowDown', ' ', 'Enter');
+  press(sh, 'm', 'b', 'Enter'); // barra de Menú visible, Barra de teclas visible
   assert.doesNotMatch(screen(sh)[0] ?? '', /aRriba/, 'no menu bar');
   assert.doesNotMatch(screen(sh).join('\n'), /1Ayuda/, 'no key bar');
   press(sh, 'F9');
@@ -87,21 +91,23 @@ test('Alt+, and Esc , switch the split for the session, without writing the setu
   assert.equal(stacked(sh), 2);
   press(sh, 'Escape', ',');
   assert.match(screen(sh)[1] ?? '', /^┌─+ ~ ─+┐┌─+ ~ ─+┐$/);
-  press(sh, alt(','), 'F10', 'Enter');
+  press(sh, alt(','), 'F10');
   assert.equal(hostSystem(host).fs.exists('/home/alumno/.config/mc/ini'), false);
 });
 
-test('Options: confirmation off quits at once; panel options hide dot files', () => {
+test('Options: Confirmation › Exit asks before quitting (off by default, as mc); panel options hide dot files', () => {
   const { sh } = pc();
   sh.run('touch .oculto && mc .');
   assert.ok(screen(sh).some((r) => r.includes('.oculto')));
   menu(sh, OPTIONS, 'l');
-  press(sh, ' ', 'Enter');
+  press(sh, 'o', 'Enter');
   assert.ok(!screen(sh).some((r) => r.includes('.oculto')), 'mostrar archivos Ocultos off');
   menu(sh, OPTIONS, 'o');
-  assert.ok(has(sh, '[x] Borrar') && has(sh, '[x] saliR'), 'mc\'s Spanish shows the hotkey as a capital');
+  assert.ok(has(sh, '[x] Borrar') && has(sh, '[ ] saliR') && has(sh, '[ ] eJecutar'), 'mc\'s Spanish shows the hotkey as a capital');
   press(sh, 'r', 'Enter', 'F10');
-  assert.equal(sh.screenFrame?.(W, H), null, 'no question');
+  assert.ok(has(sh, '¿Desea realmente salir del Midnight Commander?'), 'now it asks');
+  press(sh, 'Enter');
+  assert.equal(sh.screenFrame?.(W, H), null);
 });
 
 test('File: select group (+), invert (*), chmod (C-x c), symlink (C-x s), quick cd (M-c), as the user', () => {
@@ -165,14 +171,14 @@ test('Command: history (M-h), hotlist (C-\\), compare directories (C-x d), direc
 test('Left/Right: sort order, filter, brief listing, quick view and info', () => {
   const { sh } = pc();
   sh.run('mc .');
-  press(sh, 'F9', 'o');
+  press(sh, 'F9', 'ArrowDown', 'o');
   assert.ok(has(sh, 'Ordenar') && has(sh, '(*) Nombre') && has(sh, '[ ] inveRtir'));
-  press(sh, 'Escape', 'F9', 'f', 'Backspace');
+  press(sh, 'Escape', 'F9', 'ArrowDown', 'f', 'Backspace');
   type(sh, 'c*');
   press(sh, 'Enter');
   const left = screen(sh).map((r) => r.slice(0, W / 2));
   assert.ok(!left.some((r) => /│ b\.txt/.test(r)) && left.some((r) => /│ c\.txt/.test(r)), 'only c.txt left in that panel');
-  press(sh, 'F9', 'm', 'b', 'Enter');
+  press(sh, 'F9', 'ArrowDown', 'm', 'b', 'Enter');
   assert.match(screen(sh)[2] ?? '', /^│\.n {2}Nombre +│Nombre/, 'Brief: two columns of names');
   press(sh, 'End', ctrl('x'), 'q');
   assert.ok(has(sh, 'yy'), 'the right panel shows the file');
@@ -183,7 +189,7 @@ test('Left/Right: sort order, filter, brief listing, quick view and info', () =>
 test('what has nothing to act on in Netfix says so, in mc\'s words', () => {
   const { sh } = pc();
   sh.run('mc .');
-  press(sh, 'F9', 'p');
+  press(sh, 'F9', 'ArrowDown', 'p');
   assert.ok(has(sh, 'No implementado todavía'), 'Izquierdo › conexión por FTP');
   press(sh, 'Enter', 'F2');
   assert.ok(has(sh, 'No implementado todavía'), 'F2: the user menu');

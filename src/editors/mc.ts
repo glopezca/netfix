@@ -6,7 +6,6 @@
  * texts (Spanish when Netfix is). Alt+, splits the panels top and bottom or side by side, as Options › Layout does. What
  * is typed goes to the command line under the panels, and Enter runs it in the shell from the active panel's folder.
  */
-import { mcCredits } from './mc-credits.ts';
 import type { Editor, Frame, KeyInput, Span } from './buffer.ts';
 import { fit, expandTabs } from './buffer.ts';
 import type { McFs } from './mc-fs.ts';
@@ -17,25 +16,12 @@ import type { Dialog } from './mc-dialog.ts';
 import { drawMenu, menuBar, menuKey, type McAction, type MenuState } from './mc-menu.ts';
 import { asideLines, ctrlXAction, keyAction, runAction } from './mc-commands.ts';
 import { loadSetup, saveSetup, type McSetup } from './mc-setup.ts';
-import { mcFormat, mcQ, mcT } from './mc-i18n.ts';
+import { mcFormat, mcT } from './mc-i18n.ts';
 import { NanoEditor } from './nano.ts';
 import { t } from '../i18n/t.ts';
-import { aboutInfo } from '../docs/about.ts';
 
-const KEYS: readonly [string, string][] = [['1', 'Help'], ['2', 'Menu'], ['3', 'View'], ['4', 'Edit'], ['5', 'Copy'], ['6', 'RenMov'], ['7', 'Mkdir'], ['8', 'Delete'], ['9', 'PullDn'], ['10', 'Quit']];
+import { help, keyBar, outputFrame, viewerFrame, viewerKey, type Viewer } from './mc-viewer.ts';
 import { NO_DRIVE, copyOrMove, makeDir, removePicked } from './mc-ops.ts';
-
-/** F1: Netfix's help, then the credits of Netfix and GNU Midnight Commander. */
-function help(): string[] {
-  const a = aboutInfo();
-  return [t('mc.help.1'), t('mc.help.2'), t('mc.help.3'), t('mc.help.4'), t('mc.help.5'), t('mc.help.about'), '', t('mc.footer', { version: a.version, author: a.author }), '', ...mcCredits()];
-}
-
-interface Viewer {
-  readonly name: string;
-  readonly lines: readonly string[];
-  top: number;
-}
 
 export class McApp implements Editor {
   closed = false;
@@ -58,7 +44,9 @@ export class McApp implements Editor {
   private editor: NanoEditor | null = null;
   private escPending = false;
   private ctrlXPending = false;
-  private height = 24;
+  /** The screen's size at the last frame (Options › Layout shows the panels' widths). */
+  rows = 24;
+  columns = 80;
 
   /** `tree`: mc opened with no folder named — the left (top) panel is the tree, the other one that folder's files. */
   constructor(fs: McFs, left: string, right: string, tree = false) {
@@ -109,7 +97,7 @@ export class McApp implements Editor {
 
   /** Options › Panel options reach both panels; then both are read again. */
   applyPanelOptions(): void {
-    for (const p of this.panels) { p.hidden = this.setup.showDotFiles; p.mix = this.setup.mixAllFiles; }
+    for (const p of this.panels) { p.hidden = this.setup.showDotFiles; p.backups = this.setup.showBackups; p.mix = this.setup.mixAllFiles; }
     this.reload();
   }
 
@@ -123,7 +111,7 @@ export class McApp implements Editor {
 
   key(k: KeyInput): void {
     if (this.editor) { this.editorKey(k); return; }
-    if (this.viewer) { this.viewerKey(this.viewer, k); return; }
+    if (this.viewer) { if (viewerKey(this.viewer, k, this.rows)) this.viewer = null; return; }
     if (this.output) { this.output = null; return; }
     const open = this.dialog;
     if (open) {
@@ -176,14 +164,15 @@ export class McApp implements Editor {
     if (tree && !k.ctrl && !k.alt) {
       if (k.key === 'Enter' && this.other.mode === 'list') { this.active = this.active === 0 ? 1 : 0; return; }
       const treeKey = k.key.length > 1 || (this.line === '' && (k.key === '+' || k.key === '-'));
-      if (treeKey && tree.key(k, this.fs, this.setup.showDotFiles, Math.max(1, this.height - 8))) { this.follow(); return; }
+      if (treeKey && tree.key(k, this.fs, this.setup.showDotFiles, Math.max(1, this.rows - 8))) { this.follow(); return; }
     }
     if (this.commandKey(k)) return;
     const p = this.panel;
-    const page = Math.max(1, this.height - 8);
+    const page = Math.max(1, this.rows - 8);
     const c = k.key.toLowerCase();
     if (k.ctrl && c === 't') { p.toggleMark(this.setup.markMovesDown); return; }
     if (k.ctrl && (c === 'c' || c === 'g')) return;
+    if (this.setup.lynxMotion && this.line === '' && (k.key === 'ArrowRight' || k.key === 'ArrowLeft')) { this.lynx(k.key === 'ArrowRight'); return; }
     switch (k.key) {
       case 'ArrowUp': p.move(-1); break;
       case 'ArrowDown': p.move(1); break;
@@ -193,9 +182,54 @@ export class McApp implements Editor {
       case 'End': p.cursor = p.entries.length - 1; break;
       case 'Tab': if (this.other.mode === 'list' || this.other.mode === 'tree') this.active = this.active === 0 ? 1 : 0; break;
       case 'Insert': p.toggleMark(this.setup.markMovesDown); break;
-      case 'Enter': if (!p.enter(this.fs)) this.fkey(this.fs.edit && p.current()?.exec === false ? 4 : 3); break; // a host editor opens text files
+      case 'Enter': if (!p.enter(this.fs)) this.open(); break;
       default: break;
     }
+  }
+
+  /** Lynx-like motion: → enters the folder under the cursor, ← goes up (to ..). */
+  private lynx(right: boolean): void {
+    const p = this.panel;
+    if (right) { if (p.current()?.dir) p.enter(this.fs); return; }
+    p.cursor = 0;
+    if (p.current()?.name === '..') p.enter(this.fs);
+  }
+
+  /**
+   * Enter on a file, as mc: an executable runs in the shell (Confirmation › Execute asks first); any other file opens in
+   * the host's editor program (as mc's external viewer or editor) unless Use internal view or edit is on, else in mc's
+   * own viewer, or its editor when only Use internal edit is on.
+   */
+  private open(): void {
+    const p = this.panel;
+    const cur = p.current();
+    if (!cur || cur.dir) return;
+    const path = joinPath(p.dir, cur.name);
+    const run = this.fs.run;
+    if (cur.exec && run && !this.fs.windows) { this.execute(run, `./${cur.name.replace(/[^\w.+-]/g, (c) => `\\${c}`)}`); return; }
+    const { useInternalView: view, useInternalEdit: edit } = this.setup;
+    if (this.fs.edit && !view && !edit) this.external(this.fs.edit, path);
+    else if (edit && !view) this.edit(path);
+    else this.view(path);
+  }
+
+  private execute(run: NonNullable<McFs['run']>, line: string): void {
+    const go = (): void => { this.line = line; this.runLine(run); };
+    if (!this.setup.confirmExecute) { go(); return; }
+    this.dialog = { kind: 'confirm', title: mcT('The Midnight Commander'), text: mcT('Do you really want to execute?'), yes: true, onYes: go };
+  }
+
+  /** F3: mc's viewer, or with Use internal view off the host's editor program (as $VIEWER). */
+  private viewer3(path: string): void {
+    if (this.fs.edit && !this.setup.useInternalView) this.external(this.fs.edit, path);
+    else this.view(path);
+  }
+
+  /** The host's editor program takes the file; mc stays on its panels. */
+  private external(edit: NonNullable<McFs['edit']>, path: string): void {
+    const err = edit(path);
+    if (err) this.fail(err);
+    else this.remember(path);
   }
 
   /** Typing, Backspace and Enter on the command line (only where the shell can run it and the line shows). */
@@ -225,13 +259,13 @@ export class McApp implements Editor {
     switch (n) {
       case 1: this.viewer = { name: t('mc.help.title'), lines: help(), top: 0 }; break;
       case 2: this.act('userMenu'); break;
-      case 3: if (cur && !cur.dir) this.view(joinPath(p.dir, cur.name)); break;
+      case 3: if (cur && !cur.dir) this.viewer3(joinPath(p.dir, cur.name)); break;
       case 4: if (cur && !cur.dir) this.edit(joinPath(p.dir, cur.name)); break;
       case 5: copyOrMove(this, 'copy'); break;
       case 6: copyOrMove(this, 'move'); break;
       case 7: this.dialog = { kind: 'input', title: mcT('Create a new Directory'), label: mcT('Enter directory name:'), value: '', onOk: (v) => makeDir(this, v) }; break;
       case 8: removePicked(this); break;
-      case 9: this.menu = { menu: this.active === 0 ? 0 : 4, item: 0 }; break;
+      case 9: this.menu = { menu: this.active === 0 ? 0 : 4, item: 0, dropped: this.setup.dropMenus }; break; // Drop down menus: off, as mc
       case 10: this.quit(); break;
       default: break;
     }
@@ -297,26 +331,9 @@ export class McApp implements Editor {
     this.viewer = { name, lines: lines.map(expandTabs), top: 0 };
   }
 
-  private viewerKey(v: Viewer, k: KeyInput): void {
-    const page = Math.max(1, this.height - 2);
-    const max = Math.max(0, v.lines.length - page);
-    if (['F3', 'F10', 'Escape', 'q'].includes(k.key)) this.viewer = null;
-    else if (k.key === 'ArrowDown' || k.key === 'Enter') v.top = Math.min(max, v.top + 1);
-    else if (k.key === 'ArrowUp') v.top = Math.max(0, v.top - 1);
-    else if (k.key === 'PageDown' || k.key === ' ') v.top = Math.min(max, v.top + page);
-    else if (k.key === 'PageUp' || k.key === 'b') v.top = Math.max(0, v.top - page);
-    else if (k.key === 'Home') v.top = 0;
-    else if (k.key === 'End') v.top = max;
-  }
-
   /** F4: the host's editor program (as $EDITOR, unless Use internal edit is on) or nano; `create` opens a new file empty. */
   edit(path: string, create = false): void {
-    if (this.fs.edit && !this.setup.useInternalEdit) { // the host's editor program: it takes the file, mc stays on its panels
-      const err = this.fs.edit(path);
-      if (err) this.fail(err);
-      else this.remember(path);
-      return;
-    }
+    if (this.fs.edit && !this.setup.useInternalEdit) { this.external(this.fs.edit, path); return; }
     const r = this.fs.read(path);
     if (typeof r !== 'string' && !create) { this.cannotOpen(path, r.error); return; }
     this.remember(path);
@@ -339,17 +356,18 @@ export class McApp implements Editor {
   // ------------------------------------------------------------ screen
 
   frame(width: number, height: number): Frame {
-    this.height = height;
+    this.rows = height;
+    this.columns = width;
     if (this.editor) return this.editor.frame(width, height);
-    if (this.viewer) return this.viewerFrame(this.viewer, width, height);
-    if (this.output) return this.outputFrame(this.output, width, height);
+    if (this.viewer) return viewerFrame(this.viewer, width, height);
+    if (this.output) return outputFrame(this.output, width, height);
     const s = this.setup;
     const bar = s.menubarVisible || this.menu !== null;
     const rows: Span[][] = bar ? [menuBar(width, this.menu, s.horizontalSplit)] : [];
     rows.push(...this.panelRows(width, Math.max(6, height - Number(bar) - Number(s.commandPrompt) - Number(s.keybarVisible))));
     const prompt = this.fs.prompt(this.panel.dir);
     if (s.commandPrompt) rows.push([{ text: fit(prompt + this.line, width) }]);
-    if (s.keybarVisible) rows.push(this.keyBar(width));
+    if (s.keybarVisible) rows.push(keyBar(width));
     if (this.menu) drawMenu(rows, this.menu, width, s.horizontalSplit);
     const cursor = this.dialog ? drawDialog(this.dialog, rows, width)
       : s.commandPrompt && !this.menu ? { row: rows.length - 1 - Number(s.keybarVisible), col: Math.min(width - 1, prompt.length + this.line.length) } : null;
@@ -366,28 +384,5 @@ export class McApp implements Editor {
     const leftW = Math.floor(width / 2);
     const right = draw(1, width - leftW, height);
     return draw(0, leftW, height).map((row, i) => [...row, ...(right[i] ?? [])]);
-  }
-
-  private keyBar(width: number, labels: (key: string) => string = (k) => mcQ(`ButtonBar|${k}`)): Span[] {
-    const cell = Math.max(4, Math.floor(width / KEYS.length));
-    const spans: Span[] = [];
-    for (const [n, label] of KEYS) spans.push({ text: n, style: 'keynum' }, { text: fit(labels(label), cell - n.length), style: 'keylabel' });
-    return spans;
-  }
-
-  /** The output of a command-line line, as the terminal shows it, until a key brings the panels back. */
-  private outputFrame(lines: readonly string[], width: number, height: number): Frame {
-    const shown = [...lines.flatMap((l) => expandTabs(l).split('\n')), mcT('Press any key to continue...')].slice(-height);
-    return { rows: shown.map((l) => [{ text: l.slice(0, width) }]), cursor: null };
-  }
-
-  private viewerFrame(v: Viewer, width: number, height: number): Frame {
-    const body = height - 2;
-    const pct = v.lines.length <= body ? 100 : Math.round(((v.top + body) * 100) / v.lines.length);
-    const head = `${v.name}`.slice(0, width - 22);
-    const rows: Span[][] = [[{ text: fit(`${head}  Line: ${v.top + 1}/${v.lines.length}  ${Math.min(100, pct)}%`, width), style: 'menu' }]];
-    for (let i = 0; i < body; i++) rows.push([{ text: fit(v.lines[v.top + i] ?? '', width), style: 'viewer' }]);
-    rows.push(this.keyBar(width, (k) => mcQ(`ButtonBar|${k === 'View' ? 'Quit' : k}`)));
-    return { rows, cursor: null };
   }
 }

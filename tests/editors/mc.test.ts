@@ -64,9 +64,7 @@ test('F7 creates a directory, F5 copies to the other panel, F8 deletes, F10 quit
   assert.ok(screen(sh).some((r) => r.includes('¿Borrar "b.txt"?')));
   press(sh, 'Enter');
   assert.equal(fs.exists('/home/alumno/b.txt'), false);
-  press(sh, 'Escape', '0');
-  assert.ok(screen(sh).some((r) => r.includes('¿Desea realmente salir del Midnight Commander?')));
-  assert.deepEqual(press(sh, 'Enter'), []);
+  press(sh, 'Escape', '0'); // Esc 0 = F10: it quits at once (Confirmation › Exit is off, as mc)
   assert.equal(sh.screenFrame?.(W, H), null);
   assert.deepEqual(sh.run('echo $?; ls --color=never'), ['0', 'dest  docs  nuevo']);
 });
