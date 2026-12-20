@@ -10,8 +10,8 @@ import { aboutInfo } from '../docs/about.ts';
 
 const KEYS: readonly [string, string][] = [['1', 'Help'], ['2', 'Menu'], ['3', 'View'], ['4', 'Edit'], ['5', 'Copy'], ['6', 'RenMov'], ['7', 'Mkdir'], ['8', 'Delete'], ['9', 'PullDn'], ['10', 'Quit']];
 
-export /** F1: Netfix's help, then the credits of Netfix and GNU Midnight Commander. */
-function help(): string[] {
+/** F1: Netfix's help, then the credits of Netfix and GNU Midnight Commander. */
+export function help(): string[] {
   const a = aboutInfo();
   return [t('mc.help.1'), t('mc.help.2'), t('mc.help.3'), t('mc.help.4'), t('mc.help.5'), t('mc.help.about'), '', t('mc.footer', { version: a.version, author: a.author }), '', ...mcCredits()];
 }
