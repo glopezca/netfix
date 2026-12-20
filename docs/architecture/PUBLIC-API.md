@@ -179,7 +179,7 @@ clases y simulación se comparten entre subrutas. Quitar o cambiar uno es incomp
 
 | Subruta | Símbolos |
 |---|---|
-| `netfix/topology` | `deviceKindDef`, `macFromSeed`, `formatIp`, `formatMask`, `parseIp`, `parseMask`, `DETACHED`, `macPlus`, `CloudPort`, `defaultPort`, `portFromJson`, `portToJson`, `validatePort`, `Host`, `createShell`, `defaultUser`, `defaultLinuxUser`, `hostSystem`, `hostUsers`, `windowsAccount`, `registerProgram`, `hostFiles`, `registerLab`, `missionById` (0.99.0); `registerFastCgi`, `registerPackageScript`, `registerPkgUnit` (0.121.0, tipos `FastCgiAnswer`, `FastCgiBackend`, `FastCgiRequest`, `PackageScript`, `PkgUnit`); `choosePcSystem`, `hasSystem` (0.100.0: el sistema de un PC y sus terminales, MultiOS = `'both'`); tipos `Example`, `ExtensionLab`, `Mission`, `MissionItem`, `LabGroupId`, `Server`, `Pc`, `Switch` (0.99.0), `PcSystem` (0.100.0), `NetDevice`, `Frame`, `IpPacket`, `SimClock`, `DeviceHooks`, `CloudPortSettings`, `HostOs`, `Cred`, `Vfs`, `ProgramDef`, `ProgramCall`, `ProgramDoc`, `ProgramSystem`, `HostFiles`, `FileEntry` |
+| `netfix/topology` | `deviceKindDef`, `macFromSeed`, `formatIp`, `formatMask`, `parseIp`, `parseMask`, `DETACHED`, `macPlus`, `CloudPort`, `defaultPort`, `portFromJson`, `portToJson`, `validatePort`, `Host`, `createShell`, `defaultUser`, `defaultLinuxUser`, `hostSystem`, `hostUsers`, `windowsAccount`, `registerProgram`, `hostFiles`, `registerLab`, `missionById` (0.99.0); `registerFastCgi`, `registerPackageScript`, `registerPkgUnit` (0.121.0, tipos `FastCgiAnswer`, `FastCgiBackend`, `FastCgiRequest`, `PackageScript`, `PkgUnit`); `registerFiletype`, `syntaxOf` (0.123.0, tipos `SynGroup`, `Syntax`, `SyntaxRegion`, `SyntaxRule`); `choosePcSystem`, `hasSystem` (0.100.0: el sistema de un PC y sus terminales, MultiOS = `'both'`); tipos `Example`, `ExtensionLab`, `Mission`, `MissionItem`, `LabGroupId`, `Server`, `Pc`, `Switch` (0.99.0), `PcSystem` (0.100.0), `NetDevice`, `Frame`, `IpPacket`, `SimClock`, `DeviceHooks`, `CloudPortSettings`, `HostOs`, `Cred`, `Vfs`, `ProgramDef`, `ProgramCall`, `ProgramDoc`, `ProgramSystem`, `HostFiles`, `FileEntry` |
 | `netfix/classroom` | `checkKind` (y los ya citados `registerCheckKind`, `checkFields`, `runOnHost`) |
 | `netfix/ui` | `registerDeviceUi`, `deviceUi`, `registerDeviceAction`, `registerDeviceActivity` (0.113.0), `registerDeviceRuns` (0.114.0), `el`, `uiRoot`, `button`, `field`, `input`, `message`, `onCommit`, `livePanel`, `forwardsSection`, `Terminal`, `checkMount`, `getLocale`, `onLocaleChange`, `setLocale` (0.86.0: un `netfix.code` del anfitrión en su idioma), `setStoryNames`, `setMissionChapters`, `shownDocGroups(missions?)`, `searchDocs`, `docBlock`, `docGroupIcon` (0.87.0: la documentación en la ayuda del anfitrión; los bloques y los iconos, con docs.css dentro de un `.netfix-root`); tipos `DeviceUi`, `DeviceWindowContext`, `Tab`, `Locale`, `DeviceAction`, `DeviceActivity`, `DeviceActivitySource`, `DeviceRun`, `DeviceRunsSource`, `StoryNames`, `DocGroup`, `DocPage`, `DocBlock`, `SearchHit` |
 
@@ -198,6 +198,14 @@ sistema del equipo; en Windows, en cada uso). `run(call)` recibe `argv`, el usua
 `files`: leer, escribir, listar y resolver rutas **con los permisos de ese usuario** (lo mismo que `nano`). Los
 programas del núcleo siempre ganan: un nombre suyo se rechaza. `hostFiles(host, system?)` da los archivos de un equipo
 sin terminal, como su usuario de consola, para acciones del área de trabajo.
+
+**Tipos de archivo de una extensión (0.123.0).** `registerFiletype(nombre, sintaxis, coincide)` añade un tipo de
+archivo a vim (colores por defecto, `:set syntax=nombre`) y a batcat (cuando su propia tabla no conoce el archivo):
+reglas con expresiones regulares fijas (`y`) y su grupo de resaltado de vim, comentarios de bloque y **regiones** de
+otros tipos (lo que abre la región, el texto que la cierra y el tipo de dentro), que pueden ser de Netfix:
+`syntaxOf('html')` da la sintaxis de HTML (con JavaScript en `<script>`) para construir encima. `coincide(ruta)` dice
+a qué archivos se aplica; un tipo registrado se prueba antes que los de Netfix. Registrar otra vez el mismo nombre no
+hace nada.
 
 **Servidores FastCGI y paquetes de una extensión (0.121.0).** Apache trae `mod_proxy_fcgi` (`a2enmod proxy_fcgi`, que
 activa `proxy`): `SetHandler "proxy:unix:RUTA|fcgi://localhost"` dentro de `<Files>`/`<FilesMatch>` (también para el
