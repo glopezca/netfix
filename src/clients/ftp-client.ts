@@ -4,7 +4,8 @@
  * transfer app, mc's FTP link): the same requests and results, another protocol on the wire, in clear text.
  */
 import type { Host } from '../devices/host.ts';
-import type { SftpOp, SftpResult } from '../net/packets.ts';
+import type { AppPayload, SftpOp, SftpResult } from '../net/packets.ts';
+import type { FtpClientSecurity } from '../services/ftp-security.ts';
 import { resolveHost, tcpSteps } from '../shells/net-tools.ts';
 import type { Steps } from '../net/live-wait.ts';
 import type { TcpResult } from '../net/tcp.ts';
@@ -42,12 +43,14 @@ function connectError(r: TcpResult): string {
 export class FtpSession extends SftpSession {
   /** Each command and reply (the client's log); none by default. */
   onExchange: FtpExchange | null = null;
+  /** 0.128.0: logged in after AUTH: its commands travel protected. */
+  secured = false;
 
   override *requestSteps(req: SftpOp): Steps<SftpResult> {
     if (this.closed) return { status: 'failure', message: 'Connection closed' };
     const command = ftpCommand(req);
-    const r = yield* tcpSteps(this.host, this.ip, this.port, { app: 'FTP', kind: 'ftp-command', session: this.id, command, req }, FTP_WAIT_MS);
-    const out = r.kind === 'ok' && r.reply.app === 'FTP' && r.reply.kind === 'ftp-reply' ? r.reply : undefined;
+    const r = yield* tcpSteps(this.host, this.ip, this.port, { app: 'FTP', kind: 'ftp-command', session: this.id, command, req, ...(this.secured ? { secured: true } : {}) }, FTP_WAIT_MS);
+    const out = replyOf(r);
     if (!out) {
       this.closed = true;
       this.onExchange?.(command, '421 Connection closed');
@@ -58,16 +61,57 @@ export class FtpSession extends SftpSession {
   }
 }
 
-export type FtpLogin = { readonly session: FtpSession; readonly lines: readonly string[] } | { readonly session: null; readonly lines: readonly string[] };
+/** What a client reads on connecting: the server's 220 greeting, or why it could not (no name, no connection). */
+export type FtpGreeting =
+  | { readonly ok: true; readonly ip: number; readonly banner: string }
+  | { readonly ok: false; readonly unknownHost: boolean; readonly why: string };
+
+type Reply = Extract<AppPayload, { app: 'FTP'; kind: 'ftp-reply' }>;
+const replyOf = (r: TcpResult): Reply | undefined => (r.kind === 'ok' && r.reply.app === 'FTP' && r.reply.kind === 'ftp-reply' ? r.reply : undefined);
+const LOST = { code: 421, text: 'Service not available, remote server has closed connection.' } as const;
+
+export function* ftpHelloSteps(host: Host, target: string, port: number): Steps<FtpGreeting> {
+  const resolved = resolveHost(host, target);
+  if (resolved.kind === 'error') return { ok: false, unknownHost: true, why: 'Name or service not known' };
+  const r = yield* tcpSteps(host, resolved.ip, port, { app: 'FTP', kind: 'ftp-hello' }, FTP_WAIT_MS);
+  if (r.kind !== 'ok') return { ok: false, unknownHost: false, why: connectError(r) };
+  return { ok: true, ip: resolved.ip, banner: replyOf(r)?.text ?? '(vsFTPd 3.0.5)' };
+}
+
+/** AUTH <mechanism> (RFC 2228): the server's reply and what the mechanism sends back. */
+export function* ftpAuthSteps(host: Host, ip: number, port: number, mechanism: string): Steps<{ readonly code: number; readonly text: string; readonly data?: string }> {
+  const out = replyOf(yield* tcpSteps(host, ip, port, { app: 'FTP', kind: 'ftp-auth', mechanism }, FTP_WAIT_MS));
+  return out ? { code: out.code, text: out.text, data: out.data } : LOST;
+}
+
+/** USER and PASS: the reply, and the session when it is 230. */
+export function* ftpUserSteps(host: Host, ip: number, port: number, user: string, password: string, secured = false): Steps<{ readonly code: number; readonly text: string; readonly session: FtpSession | null }> {
+  const out = replyOf(yield* tcpSteps(host, ip, port, { app: 'FTP', kind: 'ftp-login', user, password, ...(secured ? { secured } : {}) }, FTP_WAIT_MS));
+  if (!out) return { ...LOST, session: null };
+  const session = out.code === 230 && out.session ? new FtpSession(host, ip, port, out.session) : null;
+  if (session) session.secured = secured;
+  return { code: out.code, text: out.text, session };
+}
+
+export type FtpLogin = { readonly session: FtpSession | null; readonly lines: readonly string[] };
+
+/** A security mechanism to negotiate before the login, and how to ask the user about what the server sends. */
+export interface FtpSecure {
+  readonly client: FtpClientSecurity;
+  readonly confirm: (text: string) => boolean;
+}
 
 /** Connects and logs in; the lines are the client's dialogue (its commands and the server's replies). */
-export function* ftpLoginSteps(host: Host, target: string, port: number, user: string, password: string): Steps<FtpLogin> {
-  const resolved = resolveHost(host, target);
-  if (resolved.kind === 'error') return { session: null, lines: [`ftp: ${target}: Name or service not known`] };
-  const r = yield* tcpSteps(host, resolved.ip, port, { app: 'FTP', kind: 'ftp-login', user, password }, FTP_WAIT_MS);
-  if (r.kind !== 'ok') return { session: null, lines: [`ftp: connect: ${connectError(r)}`] };
-  const out = r.reply.app === 'FTP' && r.reply.kind === 'ftp-reply' ? r.reply : undefined;
-  const lines = ['220 (vsFTPd 3.0.5)', `USER ${user}`, '331 Please specify the password.', 'PASS ****', out ? `${out.code} ${out.text}` : '421 Service not available'];
-  if (!out?.session || out.code !== 230) return { session: null, lines };
-  return { session: new FtpSession(host, resolved.ip, port, out.session), lines };
+export function* ftpLoginSteps(host: Host, target: string, port: number, user: string, password: string, secure?: FtpSecure): Steps<FtpLogin> {
+  const hello = yield* ftpHelloSteps(host, target, port);
+  if (!hello.ok) return { session: null, lines: [hello.unknownHost ? `ftp: ${target}: ${hello.why}` : `ftp: connect: ${hello.why}`] };
+  const lines = [`220 ${hello.banner}`];
+  if (secure) {
+    const auth = yield* ftpAuthSteps(host, hello.ip, port, secure.client.mechanism);
+    lines.push(`AUTH ${secure.client.mechanism}`, `${auth.code} ${auth.text}`);
+    const refused = auth.code === 234 ? secure.client.accept(host, target, auth.data ?? '', secure.confirm) : `${auth.code} ${auth.text}`;
+    if (refused !== null) return { session: null, lines: auth.code === 234 ? [...lines, refused] : lines };
+  }
+  const r = yield* ftpUserSteps(host, hello.ip, port, user, password, secure !== undefined);
+  return { session: r.session, lines: [...lines, `USER ${user}`, '331 Please specify the password.', 'PASS ****', `${r.code} ${r.text}`] };
 }

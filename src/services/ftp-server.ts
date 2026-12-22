@@ -22,6 +22,7 @@ import { groupNames } from './ssh-auth.ts';
 import { resolveSftp, sftpRequest } from './sftp-server.ts';
 import type { SftpUser } from './sftp-server.ts';
 import { FTPUSERS, VSFTPD_CONF, ftpDenied, parseVsftpd } from './vsftpd-conf.ts';
+import { ftpServerSecurity } from './ftp-security.ts';
 import type { VsftpdConf } from './vsftpd-conf.ts';
 
 export const FTP_PORT = 21;
@@ -38,6 +39,8 @@ interface FtpSession {
   readonly root: string;
   /** The login folder as the client sees it. */
   readonly home: string;
+  /** 0.128.0: logged in on a channel protected after AUTH (its replies travel protected too). */
+  readonly secured?: boolean;
 }
 
 const sessions = new WeakMap<Host, Map<string, FtpSession>>();
@@ -100,10 +103,15 @@ const clean = (text: string): string => text.replace(/[\x00-\x1f\x7f]/g, '?').sl
 function login(host: Host, req: Extract<AppPayload, { kind: 'ftp-login' }>, peer: Peer): Reply {
   const conf = parseVsftpd(read(host, VSFTPD_CONF) ?? '');
   const from = `::ffff:${formatIp(peer.ip)}`;
-  const s = ANONYMOUS.has(req.user) ? anonymousSession(host, conf) : localSession(host, conf, req.user, req.password);
+  const anonymous = ANONYMOUS.has(req.user);
+  const sec = conf.ssl ? ftpServerSecurity() : null;
+  const refused = sec?.login(host, read(host, VSFTPD_CONF) ?? '', anonymous, req.secured === true);
+  if (refused) return reply(refused.code, refused.text, { secured: req.secured });
+  const found = anonymous ? anonymousSession(host, conf) : localSession(host, conf, req.user, req.password);
+  const s = 'app' in found || !req.secured ? found : { ...found, secured: true };
   if ('app' in s) {
     log(host, `[${clean(req.user)}] FAIL LOGIN: Client "${from}"`);
-    return s;
+    return req.secured ? { ...s, secured: true } : s;
   }
   const open = sessions.get(host) ?? new Map<string, FtpSession>();
   if (open.size >= MAX_SESSIONS) open.delete(open.keys().next().value ?? '');
@@ -111,7 +119,7 @@ function login(host: Host, req: Extract<AppPayload, { kind: 'ftp-login' }>, peer
   open.set(id, s);
   sessions.set(host, open);
   log(host, `[${s.user}] OK LOGIN: Client "${from}"${s.anonymous ? `, anon password "${clean(req.password)}"` : ''}`);
-  return reply(230, 'Login successful.', { session: id });
+  return reply(230, 'Login successful.', { session: id, secured: req.secured });
 }
 
 /** Whether the configuration lets this session run a write operation. */
@@ -155,6 +163,11 @@ function answer(s: FtpSession, req: SftpOp, r: SftpResult): Reply {
 function command(host: Host, req: Extract<AppPayload, { kind: 'ftp-command' }>): Reply {
   const s = sessions.get(host)?.get(req.session);
   if (!s) return reply(530, 'Please login with USER and PASS.');
+  const r = commandReply(host, s, req);
+  return s.secured ? { ...r, secured: true } : r;
+}
+
+function commandReply(host: Host, s: FtpSession, req: Extract<AppPayload, { kind: 'ftp-command' }>): Reply {
   const fs = hostFs(host);
   if (!fs) return reply(421, 'Service not available, closing control connection.');
   if (!READS.has(req.req.op) && !writeAllowed(parseVsftpd(read(host, VSFTPD_CONF) ?? ''), s, req.req.op)) return reply(550, 'Permission denied.', { result: { status: 'permission-denied', message: 'Permission denied' } });
@@ -166,6 +179,11 @@ export function ftpServe(host: Host, payload: AppPayload, peer: Peer): AppPayloa
   if (payload.app !== 'FTP') return null;
   if (payload.kind === 'ftp-login') return login(host, payload, peer);
   if (payload.kind === 'ftp-command') return command(host, payload);
+  const conf = read(host, VSFTPD_CONF) ?? '';
+  if (payload.kind === 'ftp-hello') return reply(220, parseVsftpd(conf).banner);
+  const sec = ftpServerSecurity();
+  // vsftpd without SSL (or with ssl_enable=NO) answers AUTH as any command before the login.
+  if (payload.kind === 'ftp-auth') return sec && parseVsftpd(conf).ssl ? { app: 'FTP', kind: 'ftp-reply', ...sec.auth(host, conf, payload.mechanism) } : reply(530, 'Please login with USER and PASS.');
   return null;
 }
 

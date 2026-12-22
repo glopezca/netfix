@@ -66,7 +66,7 @@ test('the outline places every page exactly once: devices in palette order, sect
   assert.equal(new Set(ids).size, ids.length, 'no page twice');
   const placed = docGroups().flatMap((g) => g.pages.map((p) => p.id));
   assert.deepEqual(placed, ids, 'every outlined page exists');
-  for (const mod of ['netfix', 'ios', 'services', 'ssh', 'webapps', 'internet', 'security', 'clients', 'linux', 'editors', 'bash-lang', 'bash-ref']) {
+  for (const mod of ['netfix', 'ios', 'services', 'ssh', 'ftp', 'webapps', 'internet', 'security', 'clients', 'linux', 'editors', 'bash-lang', 'bash-ref']) {
     const m = await import(`../../src/docs/${mod}.ts`) as Record<string, unknown>;
     for (const v of Object.values(m)) {
       const pages = Array.isArray(v) ? v : (v as { pages?: unknown })?.pages;

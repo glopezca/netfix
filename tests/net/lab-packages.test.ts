@@ -24,7 +24,7 @@ const run = (h: Host, cmd: string): string => plain(createShell(h, 'linux', 'roo
 
 test('the catalogue: first the service packages (each one turns on a panel), then the tools', () => {
   assert.deepEqual([...SERVICE_PACKAGES], ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'wireguard-tools', 'rsyslog', 'samba', 'avahi-daemon', 'winbind']);
-  assert.deepEqual([...TOOL_PACKAGES], ['network-manager', 'libnss-mdns', 'libnss-resolve', 'smbclient', 'samba-common-bin', 'libnss-winbind', 'bind9-utils']);
+  assert.deepEqual([...TOOL_PACKAGES], ['network-manager', 'libnss-mdns', 'libnss-resolve', 'smbclient', 'samba-common-bin', 'libnss-winbind', 'bind9-utils', 'tnftp']);
   assert.deepEqual([...CATALOG_PACKAGES], [...SERVICE_PACKAGES, ...TOOL_PACKAGES]);
   for (const name of SERVICE_PACKAGES) assert.ok(findPackage(name)?.feature ?? ['samba', 'avahi-daemon', 'winbind'].includes(name), `${name}: a service`);
   for (const name of TOOL_PACKAGES) assert.equal(findPackage(name)?.feature, undefined, `${name} has no service panel`);

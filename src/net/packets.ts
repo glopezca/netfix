@@ -245,9 +245,16 @@ export type AppPayload =
    * 0.127.0, FTP (vsftpd): the login, then one command per file operation, in clear text (the simulation shows USER and
    * PASS as they travel). The file data rides on the control connection: there is no separate data channel here.
    */
-  | { readonly app: 'FTP'; readonly kind: 'ftp-login'; readonly user: string; readonly password: string }
-  | { readonly app: 'FTP'; readonly kind: 'ftp-command'; readonly session: string; readonly command: string; readonly req: SftpOp }
-  | { readonly app: 'FTP'; readonly kind: 'ftp-reply'; readonly code: number; readonly text: string; readonly session?: string; readonly result?: SftpResult }
+  | { readonly app: 'FTP'; readonly kind: 'ftp-login'; readonly user: string; readonly password: string; readonly secured?: boolean }
+  | { readonly app: 'FTP'; readonly kind: 'ftp-command'; readonly session: string; readonly command: string; readonly req: SftpOp; readonly secured?: boolean }
+  | { readonly app: 'FTP'; readonly kind: 'ftp-reply'; readonly code: number; readonly text: string; readonly session?: string; readonly result?: SftpResult; readonly data?: string; readonly secured?: boolean }
+  /**
+   * 0.128.0: the greeting a client reads when it connects (220 and ftpd_banner), and RFC 2228's AUTH: a security
+   * mechanism for the control connection, which only a registered extension answers (services/ftp-security.ts);
+   * `secured` on the login says the client negotiated it. `data`: what the mechanism sends back (opaque here).
+   */
+  | { readonly app: 'FTP'; readonly kind: 'ftp-hello' }
+  | { readonly app: 'FTP'; readonly kind: 'ftp-auth'; readonly mechanism: string }
   | { readonly app: 'SSH'; readonly kind: 'command'; readonly session: string; readonly line: string }
   /** One SFTP request on an sftp session. */
   | { readonly app: 'SSH'; readonly kind: 'sftp'; readonly session: string; readonly req: SftpOp }

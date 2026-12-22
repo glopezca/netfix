@@ -12,7 +12,8 @@ import { SshLogin } from '../shells/ssh-client.ts';
 import { runSteps, type Steps } from '../net/live-wait.ts';
 import { linuxSshStore } from '../shells/ssh-stores.ts';
 import { baseName, joinPath, SftpSession } from './sftp-client.ts';
-import { ftpLoginSteps } from './ftp-client.ts';
+import { ftpLoginSteps, type FtpSecure } from './ftp-client.ts';
+import { ftpClientSecurities } from '../services/ftp-security.ts';
 
 export interface ConnectParams {
   readonly host: string;
@@ -22,7 +23,8 @@ export interface ConnectParams {
   /** Private key path in ~/.ssh ('' = the default keys). */
   readonly identity?: string;
   /** SFTP (default) or FTP. */
-  readonly protocol?: 'sftp' | 'ftp';
+  /** sftp (default), ftp, or (0.128.0) the id of a registered FTP security mechanism (services/ftp-security.ts). */
+  readonly protocol?: string;
 }
 
 /** Questions the UI answers with its own dialogs. */
@@ -31,6 +33,8 @@ export interface Asker {
   passphrase(path: string): string | null;
   /** The password, asked only when the server wants one (mc's dialog); null gives up. Without it: ConnectParams'. */
   password?(): string | null;
+  /** 0.128.0: a yes/no question from an FTP security mechanism (what the server sent after AUTH); none says no. */
+  confirm?(text: string): boolean;
 }
 
 export interface LogLine {
@@ -90,7 +94,8 @@ export class FileTransfer {
   *connectSteps(p: ConnectParams, ask: Asker): Steps<boolean> {
     this.disconnect();
     this.add('status', `Status: Connecting to ${p.host}:${p.port}...`);
-    if (p.protocol === 'ftp') return yield* this.ftpSteps(p);
+    const secure = ftpClientSecurities().find((c) => c.id === p.protocol);
+    if (p.protocol === 'ftp' || secure) return yield* this.ftpSteps(p, secure && { client: secure, confirm: (text) => ask.confirm?.(text) ?? false });
     const store = linuxSshStore(this.fs, this.acct);
     const login = new SshLogin(this.host, 'Linux', store, {
       user: p.user || this.acct.name, target: p.host, port: p.port, identities: p.identity ? [p.identity] : [],
@@ -110,11 +115,11 @@ export class FileTransfer {
   }
 
   /** FTP: the login dialogue in the log, then each command and its reply as FileZilla shows them. */
-  private *ftpSteps(p: ConnectParams): Steps<boolean> {
+  private *ftpSteps(p: ConnectParams, secure?: FtpSecure): Steps<boolean> {
     const user = p.user || this.acct.name;
-    const r = yield* ftpLoginSteps(this.host, p.host, p.port, user, p.password);
+    const r = yield* ftpLoginSteps(this.host, p.host, p.port, user, p.password, secure);
     for (const line of r.lines) {
-      const sent = /^(USER|PASS) /.test(line);
+      const sent = /^(USER|PASS|AUTH) /.test(line);
       this.add(!sent && /^[45]\d\d |^ftp: /.test(line) ? 'error' : sent ? 'command' : 'status', sent ? `Command: ${line}` : `Response: ${line}`);
     }
     if (!r.session) {
@@ -128,7 +133,7 @@ export class FileTransfer {
     };
     yield* s.startSteps();
     this.session = s;
-    this.target = `ftp://${user}@${p.host}`;
+    this.target = `${secure ? secure.client.id : 'ftp'}://${user}@${p.host}`;
     this.add('status', `Status: Directory listing of "${s.cwd}" successful`);
     return true;
   }

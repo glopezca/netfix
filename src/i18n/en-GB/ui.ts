@@ -169,6 +169,8 @@ export const UI_EN: Readonly<Record<UiKey, string>> = {
   'pdu.messages': 'Messages',
   'pdu.note': 'Note',
   'pdu.clearPass': '{app} sends the password unencrypted',
+  'pdu.secured': 'Protected channel after AUTH (RFC 2228): unreadable in transit',
+  'pdu.securedShort': '(protected)',
   'pdu.src': 'Source',
   'pdu.dst': 'Destination',
   'pdu.port': 'Port',

@@ -23,6 +23,7 @@ import { BUILTIN_DOCS } from './bash-builtins.ts';
 import { INTERNET_DOCS } from './internet.ts';
 import { WEBAPP_DOCS } from './webapps.ts';
 import { SSH_DOCS } from './ssh.ts';
+import { FTP_DOCS } from './ftp.ts';
 import { SECURITY_DOCS } from './security.ts';
 import { DNS_DOCS } from './dns.ts';
 import { HTTP_DOCS } from './http.ts';
@@ -46,6 +47,7 @@ import { BUILTIN_DOCS as BUILTIN_EN } from './en/bash-builtins.ts';
 import { INTERNET_DOCS as INTERNET_EN } from './en/internet.ts';
 import { WEBAPP_DOCS as WEBAPP_EN } from './en/webapps.ts';
 import { SSH_DOCS as SSH_EN } from './en/ssh.ts';
+import { FTP_DOCS as FTP_EN } from './en/ftp.ts';
 import { SECURITY_DOCS as SECURITY_EN } from './en/security.ts';
 import { DNS_DOCS as DNS_EN } from './en/dns.ts';
 import { HTTP_DOCS as HTTP_EN } from './en/http.ts';
@@ -84,7 +86,7 @@ export interface DocSet {
   readonly man: ManTexts;
 }
 
-const ES_PAGES: readonly DocPage[] = [...NETFIX_DOCS.pages, ...SETTINGS_DOCS, ...IOS_DOCS.pages, ...STP_DOCS, ...IOS_DHCP_DOCS, ...IOS_SEC_DOCS, ...SERVICE_DOCS.pages, ...DNS_DOCS, ...HTTP_DOCS, ...MAIL_DOCS, ...SSH_DOCS, ...WEBAPP_DOCS, ...INTERNET_DOCS.pages,
+const ES_PAGES: readonly DocPage[] = [...NETFIX_DOCS.pages, ...SETTINGS_DOCS, ...IOS_DOCS.pages, ...STP_DOCS, ...IOS_DHCP_DOCS, ...IOS_SEC_DOCS, ...SERVICE_DOCS.pages, ...DNS_DOCS, ...HTTP_DOCS, ...MAIL_DOCS, ...SSH_DOCS, ...FTP_DOCS, ...WEBAPP_DOCS, ...INTERNET_DOCS.pages,
     ...SECURITY_DOCS.pages, ...CLIENT_DOCS.pages, ...LINUX_DOCS, ...APT_DOCS, ...SAMBA_DOCS, ...NAMES_DOCS, ...EDITOR_DOCS, ...BASH_LANGUAGE, ...BASH_REFERENCE];
 
 const ES: DocSet = {
@@ -105,7 +107,7 @@ const ES: DocSet = {
   },
 };
 
-const EN_PAGES: readonly DocPage[] = [...NETFIX_EN.pages, ...SETTINGS_EN, ...IOS_EN.pages, ...STP_EN, ...IOS_DHCP_EN, ...IOS_SEC_EN, ...SERVICE_EN.pages, ...DNS_EN, ...HTTP_EN, ...MAIL_EN, ...SSH_EN, ...WEBAPP_EN, ...INTERNET_EN.pages,
+const EN_PAGES: readonly DocPage[] = [...NETFIX_EN.pages, ...SETTINGS_EN, ...IOS_EN.pages, ...STP_EN, ...IOS_DHCP_EN, ...IOS_SEC_EN, ...SERVICE_EN.pages, ...DNS_EN, ...HTTP_EN, ...MAIL_EN, ...SSH_EN, ...FTP_EN, ...WEBAPP_EN, ...INTERNET_EN.pages,
     ...SECURITY_EN.pages, ...CLIENT_EN.pages, ...LINUX_EN, ...APT_EN, ...SAMBA_EN, ...NAMES_EN, ...EDITOR_EN, ...BASH_LANGUAGE_EN, ...BASH_REFERENCE_EN];
 
 const EN: DocSet = {

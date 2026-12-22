@@ -118,6 +118,9 @@ export interface VsftpdConf {
   readonly unknown: readonly string[];
   /** A boolean option whose value is not YES/NO/TRUE/FALSE/1/0. */
   readonly badBool: string | null;
+  /** 0.128.0: every boolean option (with vsftpd's defaults) and every value set, by name. */
+  readonly bools: Readonly<Record<string, boolean>>;
+  readonly values: Readonly<Record<string, string>>;
 }
 
 const BOOLS: Readonly<Record<string, boolean>> = {
@@ -164,18 +167,18 @@ export function parseVsftpd(text: string): VsftpdConf {
     anonymous: b['anonymous_enable'] === true, local: b['local_enable'] === true, write: b['write_enable'] === true, anonUpload: b['anon_upload_enable'] === true,
     anonMkdir: b['anon_mkdir_write_enable'] === true, anonOther: b['anon_other_write_enable'] === true, chroot: b['chroot_local_user'] === true,
     writableChroot: b['allow_writeable_chroot'] === true, anonRoot: v['anon_root'] || ANON_ROOT, banner: v['ftpd_banner'] || '(vsFTPd 3.0.5)',
-    ssl: b['ssl_enable'] === true, listen: b['listen'] === true, listenIpv6: b['listen_ipv6'] === true, unknown, badBool,
+    ssl: b['ssl_enable'] === true, listen: b['listen'] === true, listenIpv6: b['listen_ipv6'] === true, unknown, badBool, bools: b, values: v,
   };
 }
 
-/** vsftpd's own refusal to start (its journal lines), or null. */
-export function vsftpdStartError(text: string | null): string | null {
+/** Why vsftpd will not start with this file; `ssl`: a registered security mechanism decides about ssl_enable (0.128.0). */
+export function vsftpdStartError(text: string | null, ssl?: (conf: string) => string | null): string | null {
   if (text === null) return '500 OOPS: cannot open config file:/etc/vsftpd.conf';
   const c = parseVsftpd(text);
   if (c.unknown[0] !== undefined) return `500 OOPS: unrecognised variable in config file: ${c.unknown[0]}`;
   if (c.badBool !== null) return `500 OOPS: bad bool value in config file for: ${c.badBool}`;
   if (c.listen && c.listenIpv6) return '500 OOPS: run two copies of vsftpd for IPv4 and IPv6';
-  if (c.ssl) return '500 OOPS: SSL: ssl_enable is set but SSL support not compiled in';
+  if (c.ssl) return ssl ? ssl(text) : '500 OOPS: SSL: ssl_enable is set but SSL support not compiled in';
   return null;
 }
 

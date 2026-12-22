@@ -16,7 +16,7 @@ export const SERVICE_PACKAGES = ['openssh-server', 'kea-dhcp4-server', 'bind9', 
  * network service, but what it would show (addresses, gateway, DNS, link state) is in Interfaces and TCP/IP already:
  * its tool, nmcli, is what it adds.
  */
-export const TOOL_PACKAGES = ['network-manager', 'libnss-mdns', 'libnss-resolve', 'smbclient', 'samba-common-bin', 'libnss-winbind', 'bind9-utils'] as const;
+export const TOOL_PACKAGES = ['network-manager', 'libnss-mdns', 'libnss-resolve', 'smbclient', 'samba-common-bin', 'libnss-winbind', 'bind9-utils', 'tnftp'] as const;
 
 /** In the order the boxes list them. */
 export const CATALOG_PACKAGES: readonly string[] = [...SERVICE_PACKAGES, ...TOOL_PACKAGES];

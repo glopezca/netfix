@@ -14,6 +14,7 @@ import { winShareActive } from './win-shares.ts';
 import { hostFs } from '../devices/host-fs.ts';
 import type { Host } from '../devices/host.ts';
 import { VSFTPD_CONF, vsftpdStartError } from '../services/vsftpd-conf.ts';
+import { ftpServerSecurity } from '../services/ftp-security.ts';
 
 export interface PkgUnit {
   readonly name: string;
@@ -50,11 +51,17 @@ export const PKG_UNITS: readonly PkgUnit[] = [
   { name: 'winbind', pkg: 'winbind', process: 'winbindd', description: 'Samba Winbind Daemon', pid: 1215, oneshot: false, startOnInstall: true, pcOnly: false },
   // 0.127.0: vsftpd reads /etc/vsftpd.conf as it starts and says nothing more when it runs (services/ftp-server.ts).
   { name: 'vsftpd', pkg: 'vsftpd', process: 'vsftpd', description: 'vsftpd FTP server', pid: 1230, oneshot: false, startOnInstall: true, pcOnly: false,
-    startError: (host) => vsftpdStartError(readConf(host as Host)), startLines: () => [] },
+    startError: (host) => vsftpdStartError(readConf(host as Host), sslCheck(host as Host)), startLines: () => [] },
 ];
 
 function readConf(host: Host): string | null {
   try { return hostFs(host)?.readFile(VSFTPD_CONF) ?? null; } catch { return null; }
+}
+
+/** ssl_enable=YES, decided by a registered security mechanism; without one, vsftpd's "not compiled in". */
+function sslCheck(host: Host): ((conf: string) => string | null) | undefined {
+  const sec = ftpServerSecurity();
+  return sec ? (conf) => sec.startError(host, conf) : undefined;
 }
 
 export interface UnitState {
