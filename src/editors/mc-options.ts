@@ -175,10 +175,10 @@ function virtualFs(app: McApp): void {
 }
 
 function save(app: McApp): void {
-  const err = saveSetup(app.fs, app.setup);
+  const err = saveSetup(app.local, app.setup);
   if (err) { app.fail(err); return; }
   app.dirty = false;
-  app.dialog = { kind: 'message', title: hotLabel(mcT('&Save setup')).text, lines: [mcFormat(mcT('Setup saved to %s'), app.shown(iniPath(app.fs)))], error: false };
+  app.dialog = { kind: 'message', title: hotLabel(mcT('&Save setup')).text, lines: [mcFormat(mcT('Setup saved to %s'), app.local.show ? app.local.show(iniPath(app.local)) : iniPath(app.local))], error: false };
 }
 
 /** Runs an Options menu item; false when `a` is not one of them. */

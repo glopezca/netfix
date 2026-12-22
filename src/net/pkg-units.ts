@@ -11,6 +11,9 @@ import { deviceApps, hasSystem, sambaAllowed, serviceSystem } from './device-app
 import type { AppsDevice } from './device-apps.ts';
 import { runsServices } from '../devices/kinds.ts';
 import { winShareActive } from './win-shares.ts';
+import { hostFs } from '../devices/host-fs.ts';
+import type { Host } from '../devices/host.ts';
+import { VSFTPD_CONF, vsftpdStartError } from '../services/vsftpd-conf.ts';
 
 export interface PkgUnit {
   readonly name: string;
@@ -45,7 +48,14 @@ export const PKG_UNITS: readonly PkgUnit[] = [
   RESOLVED_UNIT,
   { name: 'avahi-daemon', pkg: 'avahi-daemon', process: 'avahi-daemon', description: 'Avahi mDNS/DNS-SD Stack', pid: 640, oneshot: false, startOnInstall: true, pcOnly: false },
   { name: 'winbind', pkg: 'winbind', process: 'winbindd', description: 'Samba Winbind Daemon', pid: 1215, oneshot: false, startOnInstall: true, pcOnly: false },
+  // 0.127.0: vsftpd reads /etc/vsftpd.conf as it starts and says nothing more when it runs (services/ftp-server.ts).
+  { name: 'vsftpd', pkg: 'vsftpd', process: 'vsftpd', description: 'vsftpd FTP server', pid: 1230, oneshot: false, startOnInstall: true, pcOnly: false,
+    startError: (host) => vsftpdStartError(readConf(host as Host)), startLines: () => [] },
 ];
+
+function readConf(host: Host): string | null {
+  try { return hostFs(host)?.readFile(VSFTPD_CONF) ?? null; } catch { return null; }
+}
 
 export interface UnitState {
   readonly active: boolean;
@@ -79,7 +89,7 @@ export function installedUnits(d: AppsDevice): PkgUnit[] {
 
 /** The units whose journal Registros shows: Samba's daemons (smbd first, as an administrator looks there), then nftables. */
 export function journalUnits(d: AppsDevice): string[] {
-  return ['smbd', 'nmbd', 'nftables', 'avahi-daemon', 'winbind'].filter((name) => findPkgUnit(d, name) !== undefined);
+  return ['smbd', 'nmbd', 'vsftpd', 'nftables', 'avahi-daemon', 'winbind'].filter((name) => findPkgUnit(d, name) !== undefined);
 }
 
 export function pkgUnitState(d: object, u: PkgUnit): UnitState {

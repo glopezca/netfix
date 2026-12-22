@@ -82,8 +82,9 @@ export const EDITOR_DOCS: readonly DocPage[] = [
         ['C-x c · C-x s · M-c · C-u', 'Chmod · symlink · quick cd · swap panels (C-x = Ctrl+X then the letter; M- = Alt, or Esc then the letter)'],
         ['+ · \\ · * · C-\\ · M-h · M-?', 'Select group · unselect · invert · directory hotlist · command history · find file'],
         ['F1 · F2 · F10', 'Help and the credits of Netfix and GNU Midnight Commander · user menu · quit'],
+        ['Left/Right › FTP, Shell or SFTP link', 'As in mc: it asks for the machine (`user@IP`, `user:password@IP`, with optional `:port` and `/folder`) and for the password if missing; FTP without a user logs in as anonymous. That panel shows the server’s files (titled `ftp://`, `sh://` or `sftp://`) and the other panel stays on the device: F5 and F6 copy and move between them, F7 and F8 act on the server; “..” at its root goes back to the local folder. The command line runs nothing on a remote panel. FTP needs vsftpd on the server (`sudo apt install vsftpd`); Shell and SFTP links, its SSH service. The Shell link goes over SFTP, not FISH'],
       ]),
-      note('What has nothing to act on in Netfix (FTP, SFTP or shell links, encodings, background jobs, appearance…) is in the menus as in mc and answers “Not implemented yet”.'),
+      note('What has nothing to act on in Netfix (encodings, background jobs, appearance…) is in the menus as in mc and answers “Not implemented yet”.'),
       tip('No function keys', 'On a laptop without F1-F12 or on a tablet, press **Esc** and then the digit: Esc 5 = F5, Esc 0 = F10. On touch screens, the terminal’s key bar has Esc.'),
       h('Copying a file from one directory to another'),
       steps(

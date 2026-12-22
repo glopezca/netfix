@@ -194,6 +194,7 @@ function appSummary(p: AppPayload): string {
     case 'SSH': return p.kind === 'auth' ? 'auth' : p.kind === 'output' ? t('sim.encIn') : t('sim.encOut');
     case 'SMB': return p.kind === 'smb-request' ? `${p.smb.req.op} \\${p.smb.share}` : p.smb.status;
     case 'TCP': return clip(p.text.split('\n')[0] ?? '', CLIP_SUMMARY);
+    case 'FTP': return p.kind === 'ftp-login' ? `USER ${p.user}` : p.kind === 'ftp-command' ? p.command : `${p.code} ${p.text}`;
     default: return p.kind === 'reply' ? p.code : p.kind === 'request' && 'mail' in p ? 'MAIL/RCPT/DATA' : 'USER/PASS';
   }
 }
@@ -206,11 +207,19 @@ function appFields(p: AppPayload): [string, string | undefined][] {
       ? [['Command', p.smb.req.op], ['Tree', `\\${p.smb.share}`], ['User', p.smb.user || '(anonymous)'], ['NTLM', p.smb.hash ? '•'.repeat(8) : undefined]]
       : [['NT Status', p.smb.status], [t('pdu.size'), p.smb.data !== undefined ? `${p.smb.data.length} bytes` : undefined]];
     case 'TCP': return [[t('pdu.content'), clip(p.text, CLIP_FIELD)], [t('pdu.size'), `${p.text.length} bytes`]];
+    case 'FTP': return ftpFields(p);
     default:
       if (p.kind === 'reply') return [[t('pdu.reply'), `${p.code} ${p.text}`], [t('pdu.messages'), p.messages ? String(p.messages.length) : undefined]];
       if ('mail' in p) return [['HELO', p.helo], ['MAIL FROM', p.mail.from], ['RCPT TO', p.mail.to.join(', ')], ['Subject', p.mail.subject]];
       return [['USER', p.user], ['PASS', '•'.repeat(Math.min(8, p.password.length))], [t('pdu.note'), t('pdu.clearPass', { app: p.app })]];
   }
+}
+
+/** FTP travels in clear: USER and PASS as typed (the note says so, as for POP3), each command and its reply. */
+function ftpFields(p: Extract<AppPayload, { app: 'FTP' }>): [string, string | undefined][] {
+  if (p.kind === 'ftp-login') return [['USER', p.user], ['PASS', '•'.repeat(Math.min(8, p.password.length))], [t('pdu.note'), t('pdu.clearPass', { app: 'FTP' })]];
+  if (p.kind === 'ftp-command') return [[t('pdu.request'), p.command], [t('pdu.size'), p.req.op === 'write' ? `${p.req.data.length} bytes` : undefined]];
+  return [[t('pdu.reply'), `${p.code} ${p.text}`], [t('pdu.size'), p.result?.data !== undefined ? `${p.result.data.length} bytes` : undefined]];
 }
 
 const DNS_HEADER: Readonly<Record<string, string>> = { MDNS: 'mDNS', LLMNR: 'LLMNR' };

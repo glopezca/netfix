@@ -37,6 +37,23 @@ export interface McFs {
   exec?(argv: readonly string[]): string | null;
   /** The path typed in a dialog, from folder `dir`; null when it cannot be reached (another drive). */
   parse?(text: string, dir: string): string | null;
+  /**
+   * 0.127.0, Left/Right › FTP, Shell and SFTP links: a panel on another machine (`password` null until mc asked for
+   * it). Only the local system has it; what it opens is a remote McFs (it has `url`).
+   */
+  connect?(link: McLink, target: string, password: string | null, dir: string): McConnect;
+  /** A remote panel's location: ftp://user@host, sftp://…, sh://… (its paths are shown after it). */
+  readonly url?: string;
+}
+
+export type McLink = 'ftp' | 'sftp' | 'shell';
+
+/** A remote panel, the reason it did not open, or the password question mc asks first. */
+export type McConnect = McFs | { readonly error: string } | { readonly ask: string };
+
+/** The path of `text` on a link's `url` (`ftp://u@h`): null unless it is that URL or under it. */
+export function onUrl(text: string, url: string): string | null {
+  return text === url || text.startsWith(`${url}/`) ? text.slice(url.length) || '/' : null;
 }
 
 export function joinPath(dir: string, name: string): string {

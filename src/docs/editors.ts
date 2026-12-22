@@ -82,8 +82,9 @@ export const EDITOR_DOCS: readonly DocPage[] = [
         ['C-x c · C-x s · M-c · C-u', 'Cambiar permisos · enlace simbólico · cambiar directorio · intercambiar paneles (C-x = Ctrl+X y la letra; M- = Alt o Esc y la letra)'],
         ['+ · \\ · * · C-\\ · M-h · M-?', 'Seleccionar grupo · de-seleccionar · invertir · favoritos · historia de órdenes · buscar archivos'],
         ['F1 · F2 · F10', 'Ayuda y créditos de Netfix y de GNU Midnight Commander · menú de usuario · salir'],
+        ['Izquierdo/Derecho › conexión por FTP, SSH o SFTP', 'Como en mc: pide la máquina (`usuario@IP`, `usuario:contraseña@IP`, con `:puerto` y `/carpeta` opcionales) y la contraseña si falta; FTP sin usuario entra como anónimo. Ese panel muestra los archivos del servidor (título `ftp://`, `sh://` o `sftp://`), con el otro panel en el equipo: F5 y F6 copian y mueven entre los dos, F7 y F8 actúan en el servidor; «..» en su raíz vuelve a la carpeta local. La línea de órdenes no ejecuta nada en un panel remoto. FTP necesita vsftpd en el servidor (`sudo apt install vsftpd`); SSH y SFTP, su servicio SSH. La conexión por SSH va por SFTP, no por FISH'],
       ]),
-      note('Lo que no tiene sobre qué actuar en Netfix (conexiones FTP, SFTP o SSH, codificación, procesos en 2º plano, aspecto…) aparece en los menús como en mc y responde «No implementado todavía».'),
+      note('Lo que no tiene sobre qué actuar en Netfix (codificación, procesos en 2º plano, aspecto…) aparece en los menús como en mc y responde «No implementado todavía».'),
       tip('Sin teclas de función', 'En un portátil sin F1-F12 o en una tablet, pulsa **Esc** y después el número: Esc 5 = F5, Esc 0 = F10. En pantallas táctiles, la barra de teclas de la terminal tiene Esc.'),
       h('Copiar un fichero de un directorio a otro'),
       steps(

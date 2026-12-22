@@ -95,7 +95,7 @@ export const SSH_DOCS: readonly DocPage[] = [
   {
     id: 'srv-sftp',
     title: 'SFTP y scp',
-    summary: 'Copiar ficheros por SSH: sftp interactivo y por lotes, scp, y las apps Cliente SSH y Archivos (SFTP) del PC.',
+    summary: 'Copiar ficheros por SSH: sftp interactivo y por lotes, scp, y las apps Cliente SSH y Archivos (FTP/SFTP) del PC.',
     markdownBase: MD,
     blocks: [
       p('**sftp** y **scp** copian ficheros por la misma conexión cifrada de SSH (contraseña o par de claves), a través del subsistema «Subsystem sftp …» de sshd_config. Cada operación se hace con los permisos del usuario en el servidor: sin permiso de escritura, «Permission denied».'),
@@ -118,7 +118,7 @@ export const SSH_DOCS: readonly DocPage[] = [
       h('Apps del PC'),
       list(
         'Cliente SSH (como PuTTY): sesiones guardadas, una terminal por sesión, generación de pares de claves y lista de hosts conocidos con su huella.',
-        'Archivos (SFTP) (como FileZilla): conexión rápida, panel local y remoto, subir, descargar, nueva carpeta, renombrar y borrar; pregunta por la huella del servidor la primera vez.',
+        'Archivos (FTP/SFTP) (como FileZilla): Protocolo SFTP (puerto 22) o FTP (puerto 21, vsftpd; el registro muestra las órdenes USER, PASS, LIST, RETR, STOR… y la contraseña viaja en claro); conexión rápida, panel local y remoto, subir, descargar, nueva carpeta, renombrar y borrar; pregunta por la huella del servidor la primera vez.',
       ),
       warn('Si falla', 'Si quitas la línea Subsystem de sshd_config y recargas ssh, sftp y scp fallan con «subsystem request failed on channel 0», pero ssh sigue funcionando.'),
       check('Compruébalo', 'En el servidor, `ls -l ~` (por SSH o en su terminal) muestra el fichero subido con el usuario de la sesión como propietario.'),

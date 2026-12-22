@@ -2,6 +2,7 @@
 import type { Cred, Vfs } from './vfs.ts';
 import type { Interp } from './interp.ts';
 import type { Editor } from '../editors/buffer.ts';
+import type { McConnect, McFs, McLink } from '../editors/mc-fs.ts';
 
 /** A full-screen program (mc) that runs where the shell runs: the terminal sends keys and draws its frames. */
 export type ScreenApp = Editor;
@@ -99,6 +100,7 @@ export interface UserInfo {
 }
 
 /** What the host offers to the shell: identity, file system, users and external programs. */
+
 export interface HostEnv {
   readonly hostname: string;
   readonly fs: Vfs;
@@ -124,6 +126,8 @@ export interface HostEnv {
   setHostname?(kind: 'static' | 'transient' | 'pretty', value: string): string | null;
   /** The command of the host's editor program (shells/programs.ts `editor`), mc's $EDITOR; undefined when none. */
   editorProgram?(): string | undefined;
+  /** 0.127.0: mc's FTP, SFTP and Shell links (shells/mc-remote.ts) as `user`, from the local panel `local` in `dir`. */
+  mcConnect?(user: UserInfo, local: McFs, dir: string, link: McLink, target: string, password: string | null): McConnect;
 }
 
 export interface HostNames {

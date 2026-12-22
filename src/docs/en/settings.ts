@@ -33,7 +33,7 @@ export const SETTINGS_DOCS: readonly DocPage[] = [
       h('Each device’s Settings tab'),
       p('Every PC, server and GNU/Linux router also has its own **Settings** tab: boxes for its applications, services and terminals. It only lists what the lab allows (the table above is the maximum), and when a box changes the window reopens on that tab with the new tabs.'),
       table(['Device', 'On by default', 'Off by default'], [
-        ['PC', 'TCP/IP, browser, SSH client and the terminal of its operating system', 'Mail, Files (SFTP), Samba (with a GNU/Linux terminal), File and Printer Sharing for Microsoft Networks (Windows) and the other system’s terminal'],
+        ['PC', 'TCP/IP, browser, SSH client and the terminal of its operating system', 'Mail, Files (FTP/SFTP), Samba (with a GNU/Linux terminal), File and Printer Sharing for Microsoft Networks (Windows) and the other system’s terminal'],
         ['Server', 'Placed from the palette: TCP/IP, files, logs and the GNU/Linux terminal. Kernel parameters always (no box)', 'Every service, Samba included, and the firewall: ticked here or installed with apt (Installing packages with apt)'],
         ['GNU/Linux router', 'Placed from the palette: files, logs and the GNU/Linux terminal. Kernel parameters always', 'Services (Samba included), firewall and VPN (box or apt)'],
       ]),

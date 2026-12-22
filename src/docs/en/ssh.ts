@@ -95,7 +95,7 @@ export const SSH_DOCS: readonly DocPage[] = [
   {
     id: 'srv-sftp',
     title: 'SFTP and scp',
-    summary: 'Copying files over SSH: interactive and batch sftp, scp, and the PC’s SSH Client and Files (SFTP) apps.',
+    summary: 'Copying files over SSH: interactive and batch sftp, scp, and the PC’s SSH Client and Files (FTP/SFTP) apps.',
     markdownBase: MD,
     blocks: [
       p('**sftp** and **scp** copy files over the same encrypted SSH connection (password or key pair), through the “Subsystem sftp …” subsystem in sshd_config. Every operation runs with the user’s permissions on the server: without write permission, “Permission denied”.'),
@@ -118,7 +118,7 @@ export const SSH_DOCS: readonly DocPage[] = [
       h('PC apps'),
       list(
         'SSH client (like PuTTY): saved sessions, one terminal per session, key-pair generation and a list of known hosts with their fingerprints.',
-        'Files (SFTP) (like FileZilla): quick connect, local and remote panes, upload, download, new folder, rename and delete; asks about the server’s fingerprint the first time.',
+        'Files (FTP/SFTP) (like FileZilla): Protocol SFTP (port 22) or FTP (port 21, vsftpd; the log shows the USER, PASS, LIST, RETR, STOR… commands and the password travels in clear); quick connect, local and remote panes, upload, download, new folder, rename and delete; asks about the server’s fingerprint the first time.',
       ),
       warn('If it fails', 'If you remove the Subsystem line from sshd_config and reload ssh, sftp and scp fail with “subsystem request failed on channel 0”, but ssh keeps working.'),
       check('Check it', 'On the server, `ls -l ~` (over SSH or in its terminal) shows the uploaded file owned by the session’s user.'),
