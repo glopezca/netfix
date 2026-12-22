@@ -43,6 +43,8 @@ import { WinDrives } from './win-drives.ts';
 import { splitCmdLine, toWindowsPath } from './win-path.ts';
 import type { EditSpec } from '../bash/types.ts';
 import { ipconfig } from './win-ipconfig.ts';
+import { startWindowsFtp } from './win-ftp.ts';
+import type { FtpCli } from './ftp-cli.ts';
 
 const PING_TIMEOUT_MS = 1000;
 const DEFAULT_PING_COUNT = 4;
@@ -63,6 +65,8 @@ export class WindowsShell extends BaseShell {
   private admin = false;
   /** Interactive nslookup (the `>` prompt) until exit or Ctrl+C. */
   private ns: Nslookup | null = null;
+  /** ftp.exe at its ftp> prompt (0.128.0), until bye, quit or Ctrl+C. */
+  private ftp: FtpCli | null = null;
   /** net use waiting for a password (typed without echo). */
   private question: PasswordQuestion | null = null;
   private plainLine = false;
@@ -109,6 +113,7 @@ export class WindowsShell extends BaseShell {
 
   protected localPrompt(): string {
     if (this.ns) return '> ';
+    if (this.ftp) return this.ftp.prompt();
     if (this.question) return this.question.prompt;
     if (this.cmd.asking !== null) return this.cmd.asking;
     const files = this.files();
@@ -128,6 +133,11 @@ export class WindowsShell extends BaseShell {
   protected override runLocalLine(line: string): string[] {
     this.redirectLine = /^[^|&<]*>>?[^|&<>]*$/.test(line); // one command typed with > or >> (not a batch file's lines)
     this.plainLine = /^\s*(ping|curl|nslookup|nbtstat|tracert|ipconfig|net|dir|type|md|mkdir|rd|rmdir|del|erase|ren|rename|copy|move|cd|chdir)(\s[^|&<>^()]*)?$/i.test(line);
+    if (this.ftp) {
+      const ftp = this.ftp;
+      this.plainLine = true; // a line at ftp's prompt: the server's answer may wait live
+      return this.stepsThen(ftp.lineSteps(line), (r) => this.ftpDone(r));
+    }
     if (this.ns) {
       const ns = this.ns;
       this.plainLine = true; // a line at nslookup's own `>` prompt
@@ -176,11 +186,12 @@ export class WindowsShell extends BaseShell {
   }
 
   protected override localSecret(): boolean {
-    return this.question !== null;
+    return this.question !== null || (this.ftp?.secret() ?? false);
   }
 
   protected override localInterrupt(): string[] {
     this.ns = null;
+    this.ftp = null;
     this.question = null;
     this.cmd.cancel();
     return [];
@@ -262,6 +273,19 @@ export class WindowsShell extends BaseShell {
     return e && this.files().winFs.kindOf(`${GIT_BIN}/${e}.exe`) === 'file' ? e : null;
   }
 
+  private startFtp(args: string[]): string[] {
+    const s = startWindowsFtp(this.host, args, this.files().winFs, this.user);
+    if (Array.isArray(s)) return s;
+    this.ftp = s.cli;
+    this.plainLine = true;
+    return this.stepsThen(s.steps, (r) => this.ftpDone(r));
+  }
+
+  private ftpDone(r: { readonly out: string[]; readonly exit: boolean }): string[] {
+    if (r.exit) this.ftp = null;
+    return r.out;
+  }
+
   private nslookup(args: string[]): string[] {
     return this.stepsThen(startNslookupSteps(this.host, true, args), (start) => {
       if (start.interactive) this.ns = start.ns;
@@ -290,6 +314,7 @@ export class WindowsShell extends BaseShell {
     const paths = this.drives.paths(name, args);
     const share = smbFileCommand(this.host, this.files().winFs, name, paths);
     if (share) return this.stepsThen(share, (r) => this.files().ask(r));
+    if (name === 'ftp' || name === 'ftp.exe') return this.startFtp(args);
     const editor = this.editor(name);
     if (editor) return this.files().edit(paths, editor);
     const mc = this.mc(name, paths);

@@ -8,7 +8,9 @@ import { hostSystem, hostUsers } from '../../src/shells/host-system.ts';
 import { createShell } from '../../src/shells/factory.ts';
 import { formatIp } from '../../src/core/ip.ts';
 import { FileTransfer } from '../../src/clients/file-transfer.ts';
+import { ftpServe } from '../../src/services/ftp-server.ts';
 import { parseVsftpd, vsftpdStartError, DEFAULT_VSFTPD_CONF } from '../../src/services/vsftpd-conf.ts';
+import { registerFtpClientSecurity, registerFtpServerSecurity } from '../../src/services/ftp-security.ts';
 
 function lab(): { srv: Server; pc: Pc; root: (cmd: string) => string } {
   // The example with the Internet: apt reaches Ubuntu's archive; PC2 is on the server's own LAN.
@@ -111,4 +113,33 @@ test('chroot_local_user: a home the user cannot leave or that is missing answers
   root('rm -rf /home/admin');
   assert.equal(go(ft, 'admin', 'cisco'), false);
   assert.match(log(ft), /500 OOPS: vsftpd: cannot change directory:\/home\/admin/);
+});
+
+test('RFC 2228 hooks (0.128.0): a registered mechanism lets ssl_enable start, answers AUTH and the Files app uses it', () => {
+  const { srv, pc, root } = lab();
+  const asked: string[] = [];
+  registerFtpServerSecurity({
+    startError: (_h, conf) => (parseVsftpd(conf).values['rsa_cert_file'] ? null : '500 OOPS: no cert'),
+    auth: (_h, _conf, mechanism) => (mechanism === 'XYZ' ? { code: 234, text: 'Proceeding with negotiation.', data: 'cert-1' } : { code: 504, text: 'Unknown AUTH type.' }),
+    login: (_h, _conf, anonymous, secured) => (!anonymous && !secured ? { code: 530, text: 'Non-anonymous sessions must use encryption.' } : null),
+  });
+  registerFtpClientSecurity({ id: 'xyz', label: 'FTP+XYZ', mechanism: 'XYZ', accept: (_h, _s, data, confirm) => (confirm(data) ? null : 'Error: refused') });
+  try {
+    root("apt install -y vsftpd && sed -i 's/^ssl_enable=NO/ssl_enable=YES/' /etc/vsftpd.conf && systemctl restart vsftpd");
+    assert.match(root('systemctl is-active vsftpd'), /^active/, 'the mechanism decides: the certificate is named');
+    const ft = ftp(pc);
+    assert.equal(go(ft, 'admin', 'cisco'), false);
+    assert.match(log(ft), /530 Non-anonymous sessions must use encryption\./);
+    assert.equal(ft.connect({ host: ip, port: 21, user: 'admin', password: 'cisco', protocol: 'xyz' }, { ...ask, confirm: (t) => { asked.push(t); return true; } }), true);
+    assert.deepEqual(asked, ['cert-1']);
+    assert.match(log(ft), /Command: AUTH XYZ\nResponse: 234 Proceeding with negotiation\.[\s\S]*230 Login successful\./);
+    assert.equal(ft.session?.cwd, '/home/admin');
+    const forged = ftpServe(srv, { app: 'FTP', kind: 'ftp-login', user: 'admin', password: 'cisco', secured: true }, { ip: 0x0a000063, port: 40000 });
+    assert.equal(forged?.kind === 'ftp-reply' ? forged.code : 0, 530, 'secured without an accepted AUTH: refused');
+    assert.equal(ft.connect({ host: ip, port: 21, user: 'admin', password: 'cisco', protocol: 'xyz' }, ask), false, 'no confirm: no');
+    assert.match(log(ft), /Error: refused/);
+    void srv;
+  } finally {
+    registerFtpServerSecurity(null);
+  }
 });

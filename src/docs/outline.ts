@@ -20,7 +20,7 @@ export const OUTLINE: readonly OutlineGroup[] = [
   {
     id: 'servidor', title: 'Servidor', icon: 'server', sections: [
       ['General', ['srv-intro']],
-      ['SSH', ['srv-ssh', 'srv-ssh-claves', 'srv-sshd-config', 'srv-sftp']],
+      ['SSH', ['srv-ssh', 'srv-ssh-claves', 'srv-sshd-config', 'srv-sftp', 'srv-ftp']],
       ['DHCP', ['srv-dhcp']],
       ['DNS', ['srv-dns', 'srv-dns-names']],
       ['HTTP', ['srv-http', 'srv-apache', 'srv-webadmin', 'srv-roundcube']],

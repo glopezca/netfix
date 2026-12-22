@@ -63,3 +63,8 @@ export { registerPkgUnit } from '../net/pkg-units.ts';
 export { registerFiletype, syntaxOf } from '../editors/vim-syntax.ts';
 export type { SynGroup, Syntax, SyntaxRegion, SyntaxRule } from '../editors/vim-syntax.ts';
 export type { PkgUnit } from '../net/pkg-units.ts';
+// 0.128.0: RFC 2228 security on FTP (AUTH): vsftpd's ssl_enable and the Files app's protocols an extension adds.
+export { ftpServerSecurity, registerFtpClientSecurity, registerFtpServerSecurity } from '../services/ftp-security.ts';
+export type { FtpClientSecurity, FtpSecurityReply, FtpServerSecurity } from '../services/ftp-security.ts';
+export { parseVsftpd, VSFTPD_CONF } from '../services/vsftpd-conf.ts';
+export type { VsftpdConf } from '../services/vsftpd-conf.ts';

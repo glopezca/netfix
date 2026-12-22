@@ -167,6 +167,8 @@ export const UI_ES = {
   'pdu.messages': 'Mensajes',
   'pdu.note': 'Nota',
   'pdu.clearPass': '{app} envía la contraseña sin cifrar',
+  'pdu.secured': 'Canal protegido tras AUTH (RFC 2228): no se puede leer en tránsito',
+  'pdu.securedShort': '(protegido)',
   'pdu.src': 'Origen',
   'pdu.dst': 'Destino',
   'pdu.port': 'Puerto',

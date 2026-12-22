@@ -8,6 +8,7 @@ import { hostSystem, hostUsers } from '../shells/host-system.ts';
 import { FileTransfer } from '../clients/file-transfer.ts';
 import { drive, type Steps } from '../net/live-wait.ts';
 import { t } from '../i18n/t.ts';
+import { ftpClientSecurities } from '../services/ftp-security.ts';
 
 const USER = 'alumno';
 const engines = new WeakMap<Pc, FileTransfer>();
@@ -62,14 +63,16 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
   const pass = input({ type: 'password', autocomplete: 'off', 'aria-label': t('sftp.password') });
   const port = input({ value: '22', inputmode: 'numeric', class: 'ft-port', 'aria-label': t('ssh.port') });
   // 0.127.0: SFTP or FTP, as FileZilla's site protocol; changing it moves an untouched port to its default.
-  const proto = select([['sftp', 'SFTP'], ['ftp', 'FTP']], 'sftp');
+  // 0.128.0: and each FTP security mechanism an extension registers (services/ftp-security.ts), on FTP's port.
+  const proto = select([['sftp', 'SFTP'], ['ftp', 'FTP'], ...ftpClientSecurities().map((c): [string, string] => [c.id, c.label])], 'sftp');
   proto.setAttribute('aria-label', t('sftp.protocol'));
-  proto.addEventListener('change', () => { if (port.value === '22' || port.value === '21') port.value = proto.value === 'ftp' ? '21' : '22'; });
+  proto.addEventListener('change', () => { if (port.value === '22' || port.value === '21') port.value = proto.value === 'sftp' ? '22' : '21'; });
   const go = (): void => {
-    const protocol = proto.value === 'ftp' ? 'ftp' : 'sftp';
-    run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || (protocol === 'ftp' ? 21 : 22), user: user.value.trim(), password: pass.value, protocol }, {
+    const protocol = proto.value;
+    run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || (protocol === 'sftp' ? 22 : 21), user: user.value.trim(), password: pass.value, protocol }, {
       hostKey: (h, fp) => globalThis.confirm(t('sftp.hostKey', { host: h, fp })),
       passphrase: (prompt) => globalThis.prompt(prompt) ?? null,
+      confirm: (text) => globalThis.confirm(text),
     }));
     pass.value = '';
   };

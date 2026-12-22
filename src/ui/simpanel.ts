@@ -194,7 +194,7 @@ function appSummary(p: AppPayload): string {
     case 'SSH': return p.kind === 'auth' ? 'auth' : p.kind === 'output' ? t('sim.encIn') : t('sim.encOut');
     case 'SMB': return p.kind === 'smb-request' ? `${p.smb.req.op} \\${p.smb.share}` : p.smb.status;
     case 'TCP': return clip(p.text.split('\n')[0] ?? '', CLIP_SUMMARY);
-    case 'FTP': return p.kind === 'ftp-login' ? `USER ${p.user}` : p.kind === 'ftp-command' ? p.command : `${p.code} ${p.text}`;
+    case 'FTP': return 'secured' in p && p.secured ? t('pdu.securedShort') : p.kind === 'ftp-login' ? `USER ${p.user}` : p.kind === 'ftp-command' ? p.command : p.kind === 'ftp-hello' ? '(connect)' : p.kind === 'ftp-auth' ? `AUTH ${p.mechanism}` : `${p.code} ${p.text}`;
     default: return p.kind === 'reply' ? p.code : p.kind === 'request' && 'mail' in p ? 'MAIL/RCPT/DATA' : 'USER/PASS';
   }
 }
@@ -217,8 +217,11 @@ function appFields(p: AppPayload): [string, string | undefined][] {
 
 /** FTP travels in clear: USER and PASS as typed (the note says so, as for POP3), each command and its reply. */
 function ftpFields(p: Extract<AppPayload, { app: 'FTP' }>): [string, string | undefined][] {
+  if ('secured' in p && p.secured) return [[t('pdu.content'), t('pdu.secured')]];
   if (p.kind === 'ftp-login') return [['USER', p.user], ['PASS', '•'.repeat(Math.min(8, p.password.length))], [t('pdu.note'), t('pdu.clearPass', { app: 'FTP' })]];
   if (p.kind === 'ftp-command') return [[t('pdu.request'), p.command], [t('pdu.size'), p.req.op === 'write' ? `${p.req.data.length} bytes` : undefined]];
+  if (p.kind === 'ftp-hello') return [[t('pdu.request'), '(connect)']];
+  if (p.kind === 'ftp-auth') return [[t('pdu.request'), `AUTH ${p.mechanism}`]];
   return [[t('pdu.reply'), `${p.code} ${p.text}`], [t('pdu.size'), p.result?.data !== undefined ? `${p.result.data.length} bytes` : undefined]];
 }
 

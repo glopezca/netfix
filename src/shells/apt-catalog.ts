@@ -25,6 +25,7 @@ export interface AptPackage extends AptDep {
 const dep = (name: string, version: string, kb: number, arch: 'amd64' | 'all' = 'amd64'): AptDep => ({ name, version, kb, arch });
 
 const SSH_VERSION = '1:10.0p2-5ubuntu2';
+const TNFTP_VERSION = '20230507-2build3';
 const OPENSSH: readonly AptDep[] = [dep('openssh-sftp-server', SSH_VERSION, 38), dep('ncurses-term', '6.5+20250216-2', 275, 'all'), dep('ssh-import-id', '5.11-0ubuntu3', 10, 'all')];
 const KEA_VERSION = '2.6.3-1ubuntu1';
 const KEA: readonly AptDep[] = [dep('kea-common', KEA_VERSION, 85, 'all'), dep('libkea-dhcpsrv62', KEA_VERSION, 1243), dep('libkea-asiolink56', KEA_VERSION, 98), dep('libkea-log61', KEA_VERSION, 41)];
@@ -70,6 +71,9 @@ export const PACKAGES: readonly AptPackage[] = [
   { ...dep('smbclient', '2:4.22.3+dfsg-4ubuntu2', 473), section: 'main', deps: [dep('samba-common', '2:4.22.3+dfsg-4ubuntu2', 58, 'all'), dep('samba-libs', '2:4.22.3+dfsg-4ubuntu2', 6120), dep('libsmbclient0', '2:4.22.3+dfsg-4ubuntu2', 65)] },
   { ...dep('winbind', '2:4.22.3+dfsg-4ubuntu2', 449), section: 'main', deps: [dep('samba-common-bin', '2:4.22.3+dfsg-4ubuntu2', 1324), dep('samba-libs', '2:4.22.3+dfsg-4ubuntu2', 6120)], unit: 'winbind' },
   { ...dep('libnss-winbind', '2:4.22.3+dfsg-4ubuntu2', 24), section: 'main', deps: [] },
+  // 0.128.0: the ftp client (shells/ftp-cmd.ts); `ftp` is Ubuntu's transitional package that brings it.
+  { ...dep('tnftp', TNFTP_VERSION, 108), section: 'main', deps: [dep('libedit2', '3.1-20250104-1', 98)] },
+  { ...dep('ftp', TNFTP_VERSION, 4, 'all'), section: 'main', deps: [dep('tnftp', TNFTP_VERSION, 108), dep('libedit2', '3.1-20250104-1', 98)] },
 ];
 
 /** Always installed: `install` says they are up to date, `remove` refuses. */
