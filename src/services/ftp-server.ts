@@ -100,7 +100,12 @@ function localSession(host: Host, conf: VsftpdConf, user: string, password: stri
 /** What a client typed, as one journal line (no control characters to fake others). */
 const clean = (text: string): string => text.replace(/[\x00-\x1f\x7f]/g, '?').slice(0, 64);
 
-function login(host: Host, req: Extract<AppPayload, { kind: 'ftp-login' }>, peer: Peer): Reply {
+/** Clients whose AUTH the server accepted (234): only they log in secured, whatever a login payload claims. */
+const authed = new WeakMap<Host, Set<number>>();
+
+function login(host: Host, payload: Extract<AppPayload, { kind: 'ftp-login' }>, peer: Peer): Reply {
+  const secured = payload.secured === true && (authed.get(host)?.delete(peer.ip) ?? false);
+  const req = { ...payload, secured };
   const conf = parseVsftpd(read(host, VSFTPD_CONF) ?? '');
   const from = `::ffff:${formatIp(peer.ip)}`;
   const anonymous = ANONYMOUS.has(req.user);
@@ -183,8 +188,11 @@ export function ftpServe(host: Host, payload: AppPayload, peer: Peer): AppPayloa
   if (payload.kind === 'ftp-hello') return reply(220, parseVsftpd(conf).banner);
   const sec = ftpServerSecurity();
   // vsftpd without SSL (or with ssl_enable=NO) answers AUTH as any command before the login.
-  if (payload.kind === 'ftp-auth') return sec && parseVsftpd(conf).ssl ? { app: 'FTP', kind: 'ftp-reply', ...sec.auth(host, conf, payload.mechanism) } : reply(530, 'Please login with USER and PASS.');
-  return null;
+  if (payload.kind !== 'ftp-auth') return null;
+  if (!sec || !parseVsftpd(conf).ssl) return reply(530, 'Please login with USER and PASS.');
+  const out = sec.auth(host, conf, payload.mechanism);
+  if (out.code === 234) authed.set(host, (authed.get(host) ?? new Set<number>()).add(peer.ip));
+  return { app: 'FTP', kind: 'ftp-reply', ...out };
 }
 
 /** TCP 21 on a host (topology.ts, for every host it adds): it answers while vsftpd runs. */

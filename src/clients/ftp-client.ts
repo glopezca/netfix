@@ -75,7 +75,7 @@ export function* ftpHelloSteps(host: Host, target: string, port: number): Steps<
   if (resolved.kind === 'error') return { ok: false, unknownHost: true, why: 'Name or service not known' };
   const r = yield* tcpSteps(host, resolved.ip, port, { app: 'FTP', kind: 'ftp-hello' }, FTP_WAIT_MS);
   if (r.kind !== 'ok') return { ok: false, unknownHost: false, why: connectError(r) };
-  return { ok: true, ip: resolved.ip, banner: replyOf(r)?.text ?? '(vsFTPd 3.0.5)' };
+  return { ok: true, ip: resolved.ip, banner: (replyOf(r)?.text ?? '(vsFTPd 3.0.5)').replace(/[\x00-\x1f\x7f]/g, '?') };
 }
 
 /** AUTH <mechanism> (RFC 2228): the server's reply and what the mechanism sends back. */

@@ -8,6 +8,7 @@ import { hostSystem, hostUsers } from '../../src/shells/host-system.ts';
 import { createShell } from '../../src/shells/factory.ts';
 import { formatIp } from '../../src/core/ip.ts';
 import { FileTransfer } from '../../src/clients/file-transfer.ts';
+import { ftpServe } from '../../src/services/ftp-server.ts';
 import { parseVsftpd, vsftpdStartError, DEFAULT_VSFTPD_CONF } from '../../src/services/vsftpd-conf.ts';
 import { registerFtpClientSecurity, registerFtpServerSecurity } from '../../src/services/ftp-security.ts';
 
@@ -133,6 +134,8 @@ test('RFC 2228 hooks (0.128.0): a registered mechanism lets ssl_enable start, an
     assert.deepEqual(asked, ['cert-1']);
     assert.match(log(ft), /Command: AUTH XYZ\nResponse: 234 Proceeding with negotiation\.[\s\S]*230 Login successful\./);
     assert.equal(ft.session?.cwd, '/home/admin');
+    const forged = ftpServe(srv, { app: 'FTP', kind: 'ftp-login', user: 'admin', password: 'cisco', secured: true }, { ip: 0x0a000063, port: 40000 });
+    assert.equal(forged?.kind === 'ftp-reply' ? forged.code : 0, 530, 'secured without an accepted AUTH: refused');
     assert.equal(ft.connect({ host: ip, port: 21, user: 'admin', password: 'cisco', protocol: 'xyz' }, ask), false, 'no confirm: no');
     assert.match(log(ft), /Error: refused/);
     void srv;
