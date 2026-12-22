@@ -15,6 +15,7 @@ import { runsServices } from '../devices/kinds.ts';
 import { ANY_HOST_FILES, shippedFiles } from './apt-defaults.ts';
 import { pkgInstalled, pkgRemoved } from './pkg-service.ts';
 import { notifyAppsChange } from '../net/device-apps.ts';
+import { ANON_ROOT } from '../services/vsftpd-conf.ts';
 
 /** Packages that add tabs to the Servicios of a GNU/Linux host (net/pkg-units.ts hostPanels). */
 const WITH_PANELS: ReadonlySet<string> = new Set(['samba', 'nftables', 'avahi-daemon', 'winbind']);
@@ -84,6 +85,8 @@ export function afterPackage(fs: Vfs, host: Host, name: string, on: boolean): vo
     editNsswitch(fs, (text) => withMdns(text, hasPackage(host, 'libnss-mdns')));
   }
   if (name === 'libnss-resolve') editNsswitch(fs, (text) => withResolve(text, on));
+  // vsftpd's postinst: the ftp account's home, the anonymous root (empty, root's: vsftpd will not serve a writable one).
+  if (name === 'vsftpd' && on && !fs.exists(ANON_ROOT)) fs.mkdir(ANON_ROOT, undefined, true, 0o755);
   runScript(fs, host, name, on);
   if (on) pkgInstalled(host, name);
   else pkgRemoved(host, name);

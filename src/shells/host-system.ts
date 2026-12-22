@@ -25,6 +25,7 @@ import { SSH_CLIENT_CONFIG, seedRootfs, seedUsers } from '../bash/rootfs.ts';
 import { COREUTILS } from '../bash/coreutils/index.ts';
 import { extensionPrograms, seedProgramAliases } from './linux-ext-programs.ts';
 import { editorProgram } from './programs.ts';
+import { mcConnect } from './mc-remote.ts';
 import { seedWindowsPrograms } from './win-programs.ts';
 import { BINARY_MARK } from '../bash/path.ts';
 import { linuxFiles } from './linux-files.ts';
@@ -273,6 +274,7 @@ function createSystem(host: Host): Entry {
     setHostname: (kind, value) => setName(host, kind, value),
     // Only one laid out in /usr/bin (asked when the system was laid out): mc runs it as a command.
     editorProgram: () => { const name = editorProgram(host, 'linux')?.name; return name !== undefined && programs.has(name) ? name : undefined; },
+    mcConnect: (user, local, dir, link, target, password) => mcConnect(host, fs, user, local, dir, link, target, password),
   };
   restoreRecords(fs, pendingFiles.get(host) ?? []);
   pendingFiles.delete(host);

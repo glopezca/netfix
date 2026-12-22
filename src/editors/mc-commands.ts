@@ -1,6 +1,6 @@
 /**
  * What Midnight Commander's menu items and shortcuts do (mc-menu.ts lists them). File operations go through the user's
- * shell (McFs), so permissions are the user's. What has nothing to act on in Netfix — remote links, encodings,
+ * shell (McFs), so permissions are the user's (a remote panel's: the server's, mc-links.ts). What has nothing to act on in Netfix — encodings,
  * background jobs, skins, learning keys… — answers with mc's own "Not implemented yet".
  */
 import type { KeyInput } from './buffer.ts';
@@ -12,6 +12,7 @@ import { MC_MENUS, type McAction } from './mc-menu.ts';
 import { humanSize, mcTime, type Panel, type SortKey } from './mc-panel.ts';
 import { iniDir } from './mc-setup.ts';
 import { optionAction } from './mc-options.ts';
+import { remoteLink } from './mc-links.ts';
 import { hotLabel, mcFormat, mcT } from './mc-i18n.ts';
 
 const MAX_SIZE_NODES = 5000;
@@ -58,7 +59,7 @@ export function asideLines(app: McApp, i: 0 | 1): string[] | null {
       mcFormat(mcT('Modified:   %s'), mcTime(e.mtime)), mcFormat(mcT('Type:       %s'), e.dir ? 'directory' : e.link ? 'symlink' : 'file')];
   }
   if (e.dir) return [];
-  const r = app.fs.read(joinPath(o.dir, e.name));
+  const r = app.fsOf(o).read(joinPath(o.dir, e.name));
   return typeof r === 'string' ? r.split('\n').slice(0, QUICK_LINES).map(expandTabs) : [r.error];
 }
 
@@ -152,14 +153,14 @@ function sortOrder(app: McApp, p: Panel): void {
   options(app, mcT('Sort order'), opts, (on) => {
     p.sort = SORTS[on.findIndex((x, i) => x && i < SORTS.length)]?.[0] ?? 'name';
     p.reverse = on[SORTS.length] === true;
-    p.reload(app.fs, p.current()?.name);
+    p.reload(app.fsOf(p), p.current()?.name);
   });
 }
 
 function filter(app: McApp, p: Panel): void {
   input(app, mcT('Filter'), `${hotLabel(mcT('&Using shell patterns')).text}:`, p.filter ?? '*', (v) => {
     p.filter = v.trim() === '' || v.trim() === '*' ? null : v.trim();
-    p.reload(app.fs);
+    p.reload(app.fsOf(p));
   });
 }
 
@@ -211,7 +212,7 @@ function differs(app: McApp, method: Method, name: string, p: Panel, q: Panel): 
   if (!a || !b) return true;
   if (method === 'size') return a.size !== b.size;
   if (method !== 'thorough') return a.size !== b.size || a.mtime > b.mtime;
-  const read = (pn: Panel): string => { const r = app.fs.read(joinPath(pn.dir, name)); return typeof r === 'string' ? r : ''; };
+  const read = (pn: Panel): string => { const r = app.fsOf(pn).read(joinPath(pn.dir, name)); return typeof r === 'string' ? r : ''; };
   return read(p) !== read(q);
 }
 
@@ -332,7 +333,7 @@ export function runAction(app: McApp, a: McAction, side: 0 | 1): void {
   const key = FKEY[a];
   if (key !== undefined) { app.fkey(key); return; }
   const file = MC_FILES[a];
-  if (file !== undefined) { app.edit(joinPath(iniDir(app.fs), file), true); return; }
-  if (panelAction(app, a, side) || fileAction(app, a) || commandAction(app, a) || optionAction(app, a)) return;
+  if (file !== undefined) { app.edit(joinPath(iniDir(app.local), file), true); return; }
+  if (panelAction(app, a, side) || remoteLink(app, a, side) || fileAction(app, a) || commandAction(app, a) || optionAction(app, a)) return;
   notYet(app, a);
 }

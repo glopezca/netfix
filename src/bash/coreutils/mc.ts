@@ -1,6 +1,6 @@
 /** mc (Midnight Commander): a full-screen file manager working with the user's credentials. */
 import type { CommandFn, Ctx, Gen } from '../types.ts';
-import type { McEntry, McFs } from '../../editors/mc-fs.ts';
+import type { McEntry, McFs, McLink } from '../../editors/mc-fs.ts';
 import { McApp } from '../../editors/mc.ts';
 import { MC_RELEASE } from '../../editors/mc-credits.ts';
 import { bufferSink } from '../io.ts';
@@ -46,7 +46,9 @@ function entries(ctx: Ctx, dir: string): McEntry[] | string {
 export function mcFs(ctx: Ctx): McFs {
   const fs = ctx.sh.env.fs;
   const editor = ctx.sh.env.editorProgram?.();
-  return {
+  const connect = ctx.sh.env.mcConnect;
+  const local: McFs = {
+    ...(connect ? { connect: (link: McLink, target: string, password: string | null, dir: string) => connect(ctx.sh.user, local, dir, link, target, password) } : {}),
     ...(editor ? { edit: (path: string) => run(ctx, [editor, path]) } : {}),
     home: ctx.sh.user.home,
     exec: (argv) => run(ctx, argv),
@@ -60,6 +62,7 @@ export function mcFs(ctx: Ctx): McFs {
     run: (line, dir) => runLine(ctx, line, dir),
     prompt: (dir) => `${ctx.sh.user.name}@${ctx.sh.startHostname}:${dir === ctx.sh.user.home ? '~' : dir.startsWith(`${ctx.sh.user.home}/`) ? `~${dir.slice(ctx.sh.user.home.length)}` : dir}${ctx.cred.uid === 0 ? '#' : '$'} `,
   };
+  return local;
 }
 
 function* mc(ctx: Ctx): Gen<number> {

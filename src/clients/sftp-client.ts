@@ -27,10 +27,10 @@ export function normalizePath(path: string): string {
 export const baseName = (path: string): string => path.replace(/\/+$/, '').split('/').pop() || '/';
 
 export class SftpSession {
-  private readonly host: Host;
+  protected readonly host: Host;
   readonly ip: number;
   readonly port: number;
-  private readonly id: string;
+  protected readonly id: string;
   /** Remote working directory (absolute). */
   cwd = '/';
   closed = false;

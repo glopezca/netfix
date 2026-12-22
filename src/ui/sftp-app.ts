@@ -1,6 +1,6 @@
-/** PC app "Files (SFTP)" (FileZilla-like): quick connect bar, message log, local and remote panes. */
+/** PC app "Files (FTP/SFTP)" (FileZilla-like): quick connect bar (protocol, host…), message log, local and remote panes. */
 import { el } from './dom.ts';
-import { button, input } from './forms.ts';
+import { button, input, select } from './forms.ts';
 import type { AfterChange } from './host-ip.ts';
 import type { Pc } from '../devices/pc.ts';
 import type { SftpEntry } from '../net/packets.ts';
@@ -61,8 +61,13 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
   const user = input({ value: 'admin', 'aria-label': t('ssh.user') });
   const pass = input({ type: 'password', autocomplete: 'off', 'aria-label': t('sftp.password') });
   const port = input({ value: '22', inputmode: 'numeric', class: 'ft-port', 'aria-label': t('ssh.port') });
+  // 0.127.0: SFTP or FTP, as FileZilla's site protocol; changing it moves an untouched port to its default.
+  const proto = select([['sftp', 'SFTP'], ['ftp', 'FTP']], 'sftp');
+  proto.setAttribute('aria-label', t('sftp.protocol'));
+  proto.addEventListener('change', () => { if (port.value === '22' || port.value === '21') port.value = proto.value === 'ftp' ? '21' : '22'; });
   const go = (): void => {
-    run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || 22, user: user.value.trim(), password: pass.value }, {
+    const protocol = proto.value === 'ftp' ? 'ftp' : 'sftp';
+    run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || (protocol === 'ftp' ? 21 : 22), user: user.value.trim(), password: pass.value, protocol }, {
       hostKey: (h, fp) => globalThis.confirm(t('sftp.hostKey', { host: h, fp })),
       passphrase: (prompt) => globalThis.prompt(prompt) ?? null,
     }));
@@ -70,7 +75,7 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
   };
   pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   const labelled = (text: string, ctrl: HTMLElement): HTMLElement => el('label', { class: 'ft-field' }, el('span', {}, text), ctrl);
-  return el('div', { class: 'ft-bar' }, labelled(t('ssh.host'), host), labelled(t('ssh.user'), user), labelled(t('sftp.password'), pass), labelled(t('ssh.port'), port),
+  return el('div', { class: 'ft-bar' }, labelled(t('sftp.protocol'), proto), labelled(t('ssh.host'), host), labelled(t('ssh.user'), user), labelled(t('sftp.password'), pass), labelled(t('ssh.port'), port),
     button(t('sftp.connect'), go), ...(ft.session ? [button(t('sftp.disconnect'), () => { ft.disconnect(); redraw(); }, 'btn btn-small')] : []));
 }
 

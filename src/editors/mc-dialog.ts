@@ -8,7 +8,8 @@ import { hotLabel, mcT } from './mc-i18n.ts';
 import { optionInner, optionKey, optionRows, type McOption } from './mc-option-box.ts';
 
 export type Dialog =
-  | { readonly kind: 'input'; readonly title: string; readonly label: string; value: string; readonly onOk: (value: string) => void }
+  /** `secret`: a password, drawn as asterisks (mc's password dialog). */
+  | { readonly kind: 'input'; readonly title: string; readonly label: string; value: string; readonly onOk: (value: string) => void; readonly secret?: boolean }
   | { readonly kind: 'confirm'; readonly title: string; readonly text: string; yes: boolean; readonly onYes: () => void }
   | { readonly kind: 'message'; readonly title: string; readonly lines: readonly string[]; readonly error: boolean }
   | { readonly kind: 'options'; readonly title: string; readonly options: McOption[]; cursor: number; readonly width?: number; readonly ok?: string;
@@ -92,7 +93,7 @@ const centred = (text: string, w: number): Line => plain(`${' '.repeat(Math.max(
 function body(d: Dialog, w: number): Line[] {
   const okCancel = plain(`${button('&OK', true)}  ${button('&Cancel', false)}`);
   switch (d.kind) {
-    case 'input': return [plain(d.label), plain(d.value, 'dialogFocus'), plain(''), okCancel];
+    case 'input': return [plain(d.label), plain(d.secret ? '*'.repeat(d.value.length) : d.value, 'dialogFocus'), plain(''), okCancel];
     case 'confirm': return [...wrap(d.text, w - 4).map((t) => plain(t)), plain(''), plain(`${button('&Yes', d.yes)}   ${button('&No', !d.yes)}`)];
     case 'message': return [...d.lines.flatMap((l) => wrap(l, w - 4)).map((t) => plain(t, d.error ? 'error' : 'dialog')), plain(''), plain(button('&OK', true))];
     // mc's quick dialogs: the options, a separator and the buttons centred (Learn keys: Save).

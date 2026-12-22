@@ -33,6 +33,7 @@ export const APT_DOCS: readonly DocPage[] = [
         ['nftables', 'Firewall (y, en la gestión web, Enrutamiento)'],
         ['wireguard (o wireguard-tools)', 'VPN (router GNU/Linux)'],
         ['rsyslog', 'Registros'],
+        ['vsftpd', 'Servidor FTP (TCP 21) en servidores y routers GNU/Linux: /etc/vsftpd.conf (local_enable, write_enable, anonymous_enable con /srv/ftp, chroot_local_user, allow_writeable_chroot) y /etc/ftpusers; `systemctl restart vsftpd` lo relee y un error lo deja failed con el mensaje «500 OOPS» de vsftpd en `journalctl -u vsftpd`. Este vsftpd no tiene SSL: ssl_enable=YES no arranca (FTPS no está en Netfix). Clientes: la app Archivos (FTP/SFTP) del PC y las conexiones por FTP de mc.'],
         ['samba', 'Samba (servidores, routers GNU/Linux y PCs). Configuración → Laboratorio actual puede quitárselo a cada tipo de equipo: entonces apt da «Unable to locate package samba».'],
       ]),
       h('Paquetes para cualquier equipo GNU/Linux'),

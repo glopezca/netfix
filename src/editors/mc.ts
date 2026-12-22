@@ -25,7 +25,8 @@ import { NO_DRIVE, copyOrMove, makeDir, removePicked } from './mc-ops.ts';
 
 export class McApp implements Editor {
   closed = false;
-  readonly fs: McFs;
+  /** The local system; a panel on an FTP, SFTP or Shell link has its own (fsOf). */
+  readonly local: McFs;
   panels: [Panel, Panel];
   active: 0 | 1 = 0;
   dialog: Dialog | null = null;
@@ -50,7 +51,7 @@ export class McApp implements Editor {
 
   /** `tree`: mc opened with no folder named — the left (top) panel is the tree, the other one that folder's files. */
   constructor(fs: McFs, left: string, right: string, tree = false) {
-    this.fs = fs;
+    this.local = fs;
     this.setup = loadSetup(fs);
     this.panels = [new Panel(left), new Panel(right)];
     this.applyPanelOptions();
@@ -61,9 +62,9 @@ export class McApp implements Editor {
   setTree(side: 0 | 1, on: boolean): void {
     const p = this.panels[side];
     const o = this.panels[side === 0 ? 1 : 0];
-    p.showTree(this.fs, on);
+    p.showTree(this.fsOf(p), on);
     o.filesOnly = on;
-    o.go(this.fs, on ? p.dir : o.dir);
+    o.go(this.fsOf(o), on ? p.dir : o.dir);
   }
 
   /** After the tree's cursor moved: the other panel shows that folder. */
@@ -71,11 +72,34 @@ export class McApp implements Editor {
     const p = this.panel;
     if (!p.tree) return;
     p.dir = p.tree.selected;
-    if (this.other.dir !== p.dir) this.other.go(this.fs, p.dir);
+    if (this.other.dir !== p.dir) this.other.go(this.fsOf(this.other), p.dir);
   }
 
   get panel(): Panel {
     return this.panels[this.active];
+  }
+
+  /** The active panel's file system: what the keys and dialogs act on. */
+  get fs(): McFs {
+    return this.fsOf(this.panel);
+  }
+
+  fsOf(p: Panel): McFs {
+    return p.remote ?? this.local;
+  }
+
+  /** A panel opens a link: the machine's login folder; ".." at its top comes back here. */
+  setRemote(p: Panel, fs: McFs): void {
+    if (!p.remote) p.back = p.dir;
+    p.remote = fs;
+    if (p.tree) { p.tree = null; p.mode = 'list'; }
+    p.go(fs, fs.home);
+  }
+
+  /** Leaves the link: the panel shows the local folder it came from. */
+  leaveRemote(p: Panel): void {
+    p.remote = null;
+    p.go(this.local, p.back);
   }
 
   /** The active panel's folder (0.103.0: a host page, Codefix, follows it). */
@@ -182,7 +206,10 @@ export class McApp implements Editor {
       case 'End': p.cursor = p.entries.length - 1; break;
       case 'Tab': if (this.other.mode === 'list' || this.other.mode === 'tree') this.active = this.active === 0 ? 1 : 0; break;
       case 'Insert': p.toggleMark(this.setup.markMovesDown); break;
-      case 'Enter': if (!p.enter(this.fs)) this.open(); break;
+      case 'Enter':
+        if (p.remote && p.dir === '/' && p.current()?.name === '..') this.leaveRemote(p);
+        else if (!p.enter(this.fs)) this.open();
+        break;
       default: break;
     }
   }
@@ -234,10 +261,12 @@ export class McApp implements Editor {
 
   /** Typing, Backspace and Enter on the command line (only where the shell can run it and the line shows). */
   private commandKey(k: KeyInput): boolean {
-    if (!this.fs.run || !this.setup.commandPrompt || k.ctrl || k.alt) return false;
+    const run = this.local.run;
+    if (!run || !this.setup.commandPrompt || k.ctrl || k.alt) return false;
     if (k.key.length === 1) this.line += k.key;
     else if (k.key === 'Backspace' && this.line) this.line = this.line.slice(0, -1);
-    else if (k.key === 'Enter' && this.line.trim()) this.runLine(this.fs.run);
+    else if (k.key === 'Enter' && this.line.trim() && this.panel.remote) this.fail(mcT('Cannot execute commands on non-local filesystems'));
+    else if (k.key === 'Enter' && this.line.trim()) this.runLine(run);
     else return false;
     return true;
   }
@@ -273,7 +302,7 @@ export class McApp implements Editor {
 
   private quit(): void {
     const done = (): void => {
-      if (this.dirty && this.setup.autoSaveSetup) saveSetup(this.fs, this.setup);
+      if (this.dirty && this.setup.autoSaveSetup) saveSetup(this.local, this.setup);
       this.closed = true;
     };
     if (!this.setup.confirmExit) { done(); return; }
@@ -283,7 +312,7 @@ export class McApp implements Editor {
   // ------------------------------------------------------------ operations
 
   reload(): void {
-    for (const p of this.panels) p.reload(this.fs, p.current()?.name);
+    for (const p of this.panels) p.reload(this.fsOf(p), p.current()?.name);
   }
 
   fail(err: string | null, title = mcT('Error')): void {
@@ -295,10 +324,10 @@ export class McApp implements Editor {
     return this.fs.show ? this.fs.show(path) : path;
   }
 
-  /** A folder as typed in a dialog, ending in its separator (/ or \\). */
-  folderText(dir: string): string {
-    const shown = this.shown(dir);
-    return this.fs.show ? (shown.endsWith('\\') ? shown : `${shown}\\`) : shown.replace(/\/?$/, '/');
+  /** A folder as typed in a dialog, ending in its separator (/ or \\); `fs`: its panel's (a remote one: its URL first). */
+  folderText(dir: string, fs: McFs = this.fs): string {
+    const shown = fs.show ? fs.show(dir) : dir;
+    return fs.windows ? (shown.endsWith('\\') ? shown : `${shown}\\`) : shown.replace(/\/?$/, '/');
   }
 
   /** The path typed in a dialog, as the file system takes it (GNU/Linux: ~ is the home, relative from the panel). */
@@ -376,7 +405,7 @@ export class McApp implements Editor {
 
   /** Both panels in `height` rows: side by side, or one over the other (the top one gets the odd row). */
   private panelRows(width: number, height: number): Span[][] {
-    const draw = (i: 0 | 1, w: number, h: number): Span[][] => this.panels[i].render(w, h, this.active === i, this.fs, asideLines(this, i), this.setup.showMiniInfo);
+    const draw = (i: 0 | 1, w: number, h: number): Span[][] => this.panels[i].render(w, h, this.active === i, this.fsOf(this.panels[i]), asideLines(this, i), this.setup.showMiniInfo);
     if (this.setup.horizontalSplit) {
       const topH = Math.ceil(height / 2);
       return [...draw(0, width, topH), ...draw(1, width, height - topH)];

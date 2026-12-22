@@ -22,6 +22,7 @@ import { attachNetbios, registerSmbServer, registerWinsHandler } from './netbios
 import { attachWindowsWins } from './win-wins.ts';
 import { winsTake } from './wins.ts';
 import { smbServe } from '../services/smb-server.ts';
+import { attachFtp } from '../services/ftp-server.ts';
 import { resolvedAnswers } from '../shells/resolved.ts';
 
 registerMdns();
@@ -206,6 +207,7 @@ export class Topology {
     if (device instanceof Host) {
       bindLab(device, () => ({ features: this.features, webHideOff: this.webHideOff, pkgsOff: this.pkgsOff }));
       attachNetbios(device);
+      attachFtp(device);
       attachWindowsWins(device);
       if (device instanceof Pc) preinstallBase(device);
     }

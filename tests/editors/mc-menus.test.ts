@@ -190,8 +190,8 @@ test('what has nothing to act on in Netfix says so, in mc\'s words', () => {
   const { sh } = pc();
   sh.run('mc .');
   press(sh, 'F9', 'ArrowDown', 'p');
-  assert.ok(has(sh, 'No implementado todavía'), 'Izquierdo › conexión por FTP');
-  press(sh, 'Enter', 'F2');
+  assert.ok(has(sh, 'Conexión por FTP') && !has(sh, 'No implementado todavía'), 'Izquierdo › conexión por FTP: mc-remote.test.ts');
+  press(sh, 'Escape', 'F2');
   assert.ok(has(sh, 'No implementado todavía'), 'F2: the user menu');
 });
 

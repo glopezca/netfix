@@ -241,6 +241,13 @@ export type AppPayload =
   /** SMB2: a request on a share and the server's NT status (kinds of their own: no other app narrows to them). */
   | { readonly app: 'SMB'; readonly kind: 'smb-request'; readonly smb: SmbRequest }
   | { readonly app: 'SMB'; readonly kind: 'smb-reply'; readonly smb: SmbReply }
+  /**
+   * 0.127.0, FTP (vsftpd): the login, then one command per file operation, in clear text (the simulation shows USER and
+   * PASS as they travel). The file data rides on the control connection: there is no separate data channel here.
+   */
+  | { readonly app: 'FTP'; readonly kind: 'ftp-login'; readonly user: string; readonly password: string }
+  | { readonly app: 'FTP'; readonly kind: 'ftp-command'; readonly session: string; readonly command: string; readonly req: SftpOp }
+  | { readonly app: 'FTP'; readonly kind: 'ftp-reply'; readonly code: number; readonly text: string; readonly session?: string; readonly result?: SftpResult }
   | { readonly app: 'SSH'; readonly kind: 'command'; readonly session: string; readonly line: string }
   /** One SFTP request on an sftp session. */
   | { readonly app: 'SSH'; readonly kind: 'sftp'; readonly session: string; readonly req: SftpOp }
@@ -359,7 +366,7 @@ export const DHCP_SERVER_PORT = 67;
 export const DHCP_CLIENT_PORT = 68;
 export const DNS_PORT = 53;
 export const WELL_KNOWN_PORTS: Readonly<Record<number, string>> = {
-  22: 'SSH', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 139: 'SMB', 143: 'IMAP', 445: 'SMB',
+  21: 'FTP', 22: 'SSH', 25: 'SMTP', 53: 'DNS', 80: 'HTTP', 110: 'POP3', 139: 'SMB', 143: 'IMAP', 445: 'SMB',
 };
 export const DEFAULT_TTL = 255;
 export const PC_TTL = 128;

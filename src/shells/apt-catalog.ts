@@ -55,6 +55,8 @@ export const PACKAGES: readonly AptPackage[] = [
   { ...dep('nftables', '1.1.1-1build1', 70), section: 'main', deps: [dep('libnftables1', '1.1.1-1build1', 364), dep('libnftnl11', '1.2.8-1', 66)], feature: 'firewall' },
   { ...dep('wireguard-tools', '1.0.20250521-1', 89), section: 'main', deps: [], feature: 'vpn' },
   { ...dep('wireguard', '1.0.20250521-1', 3, 'all'), section: 'main', deps: [dep('wireguard-tools', '1.0.20250521-1', 89)], feature: 'vpn' },
+  // 0.127.0: vsftpd (services/ftp-server.ts), on any GNU/Linux host; ssl-cert as Ubuntu's (no SSL in Netfix's build).
+  { ...dep('vsftpd', '3.0.5-0ubuntu5', 121), section: 'main', deps: [dep('ssl-cert', '1.1.3ubuntu1', 17, 'all')], unit: 'vsftpd' },
   { ...dep('rsyslog', '8.2412.0-2ubuntu2', 538), section: 'main', deps: [dep('liblognorm5', '2.0.6-4build1', 63), dep('libestr0', '0.1.11-1build1', 8)], feature: 'log', unit: 'rsyslog' },
   // Any GNU/Linux host (PC too): tools rather than service panels (host-packages.ts keeps them).
   { ...dep('network-manager', '1.54.0-1ubuntu1', 3412), section: 'main', deps: [dep('libnm0', '1.54.0-1ubuntu1', 498), dep('libndp0', '1.9-1', 12), dep('libteamdctl0', '1.31-1build4', 13)], unit: 'NetworkManager' },

@@ -10,6 +10,7 @@ import { defaultServices } from '../services/config.ts';
 import { DEFAULT_SMB_CONF, SMB_CONF } from '../services/smb-conf.ts';
 import { DEFAULT_NFTABLES_CONF, NFTABLES_CONF } from '../devices/server-firewall.ts';
 import { AVAHI_CONF, DEFAULT_AVAHI_CONF } from './avahi-conf.ts';
+import { DEFAULT_FTPUSERS, DEFAULT_VSFTPD_CONF, FTPUSERS, VSFTPD_CONF } from '../services/vsftpd-conf.ts';
 
 export const KEA_DHCP4_CONF = '/etc/kea/kea-dhcp4.conf';
 
@@ -111,7 +112,7 @@ const KEA_PACKAGES: ReadonlySet<string> = new Set(['kea', 'kea-dhcp4-server', 'i
 export const SMB_CONF_PACKAGES: ReadonlySet<string> = new Set(['samba', 'smbclient', 'samba-common-bin', 'winbind']);
 
 /** Packages whose files no Servicios setting writes: they ship them on every kind. */
-export const ANY_HOST_FILES: ReadonlySet<string> = new Set([...SMB_CONF_PACKAGES, 'avahi-daemon', 'apache2-doc']);
+export const ANY_HOST_FILES: ReadonlySet<string> = new Set([...SMB_CONF_PACKAGES, 'avahi-daemon', 'apache2-doc', 'vsftpd']);
 
 /** The files a package ships, by path. */
 export function shippedFiles(name: string): ReadonlyMap<string, string> {
@@ -121,5 +122,6 @@ export function shippedFiles(name: string): ReadonlyMap<string, string> {
   if (name === 'nftables') return new Map([[NFTABLES_CONF, DEFAULT_NFTABLES_CONF]]);
   if (name === 'avahi-daemon') return new Map([[AVAHI_CONF, DEFAULT_AVAHI_CONF]]);
   if (name === 'apache2-doc') return manualFiles();
+  if (name === 'vsftpd') return new Map([[VSFTPD_CONF, DEFAULT_VSFTPD_CONF], [FTPUSERS, DEFAULT_FTPUSERS]]);
   return new Map();
 }

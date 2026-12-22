@@ -79,6 +79,9 @@ export class Panel {
   mix = false;
   /** Command › Show directory sizes: what each directory holds, until the panel is read again. */
   readonly sizes = new Map<string, number>();
+  /** 0.127.0: an FTP, SFTP or Shell link: the machine it shows (null: the local system), and the folder to go back to. */
+  remote: McFs | null = null;
+  back = '/';
 
   constructor(dir: string) {
     this.dir = dir;

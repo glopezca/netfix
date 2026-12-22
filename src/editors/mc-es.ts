@@ -278,4 +278,13 @@ export const MC_ES: Readonly<Record<string, string>> = {
   'Virtual File System Setting': 'Sistema de archivos virtual (VFS)',
   'cd': 'cd',
   'files/directories': 'archivos/directorios',
+  'FTP to machine': 'Conexión por FTP',
+  'Shell link to machine': 'Conexión por SSH',
+  'SFTP to machine': 'Conexión por SFTP',
+  'Enter machine name (F1 for details):': 'Teclee el nombre de la máquina (F1 para más detalles):',
+  'Password:': 'Contraseña:',
+  'FTP: Password required for %s': 'FTP: Contraseña requerida para %s',
+  'sftp: Enter password for %s ': 'sftp: Introduzca la contraseña para %s',
+  'fish: Password is required for %s': 'fish: Contraseña requerida para %s',
+  'Cannot execute commands on non-local filesystems': 'Imposible ejecutar comandos desde directorios no locales',
 };
