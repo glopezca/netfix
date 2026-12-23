@@ -68,3 +68,11 @@ export { ftpServerSecurity, registerFtpClientSecurity, registerFtpServerSecurity
 export type { FtpClientSecurity, FtpSecurityReply, FtpServerSecurity } from '../services/ftp-security.ts';
 export { parseVsftpd, VSFTPD_CONF } from '../services/vsftpd-conf.ts';
 export type { VsftpdConf } from '../services/vsftpd-conf.ts';
+// 0.133.1: SMB shares as folders of a device's disk, for an embedding page's file browser (as the PC's explorer).
+export { parseAddress, shownPath } from '../clients/smb-mount.ts';
+export type { Address, MountFailure } from '../clients/smb-mount.ts';
+export { closeShare, connectShare, openShares, shareMountedAt, terminalAccount } from '../clients/smb-shares.ts';
+export type { OpenShare, ShareResult, TerminalAccount } from '../clients/smb-shares.ts';
+export { freeDrives } from '../shells/win-smb.ts';
+export { ANONYMOUS } from '../clients/smb-client.ts';
+export type { SmbLogin } from '../clients/smb-client.ts';
