@@ -98,7 +98,7 @@ export const CLIENT_DOCS: DocGroup = {
         h('Navegador'),
         steps(
           ['Ábrelo', 'Doble clic en el PC → pestaña **Navegador**.'],
-          ['Escribe la dirección', 'Una URL como `http://192.168.10.2`, `http://srv.aula.lab` o `http://srv.aula.lab:8080/ruta` y pulsa **Ir**. Con un nombre, el PC pregunta antes a su servidor DNS.'],
+          ['Escribe la dirección', 'Una URL como `http://192.168.10.2`, `http://srv.aula.lab` o `http://srv.aula.lab:8080/ruta` y pulsa **Ir**. Con un nombre, el PC pregunta antes a su servidor DNS. También abre `ftp://servidor/` (FTP anónimo, modo pasivo; véase Servidor › FTP).'],
           ['Navega', 'Los enlaces y los formularios funcionan. Si el sitio pide usuario y contraseña (como la gestión web), aparece un cuadro para iniciar sesión.'],
         ),
         warn('«No se puede acceder a este sitio»', 'Si el error habla del DNS, revisa el servidor DNS del PC y el registro del nombre en el servidor. Si no, revisa que el servicio HTTP esté activo en ese puerto y que haya ruta hasta el servidor (`ping`).'),

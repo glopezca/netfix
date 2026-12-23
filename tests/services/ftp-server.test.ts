@@ -170,7 +170,6 @@ test('0.129.0 transfer modes in the Files app: Default is PASV with active fallb
   active.remoteList();
   assert.match(log(active), /Command: PORT [\d,]+\nResponse: 200 /);
   assert.doesNotMatch(log(active), /Command: PASV/);
-  void srv;
 });
 
 test('0.129.0: a listing or transfer without PASV or PORT first gets 425', () => {
@@ -215,4 +214,31 @@ test('0.129.0: the FTP card writes vsftpd.conf and restarts vsftpd; a bad port i
   assert.equal(ftpView(srv).running, false);
   setFtpRunning(srv, false);
   assert.match(root('systemctl is-enabled vsftpd'), /disabled/);
+});
+
+test('0.130.0: the browser as an FTP client: anonymous index, a login at 530, a file, passive mode only', async () => {
+  const { BrowserEngine } = await import('../../src/clients/browser.ts');
+  const { pc, root } = lab();
+  root("apt install -y vsftpd && sed -i 's/^anonymous_enable=NO/anonymous_enable=YES/' /etc/vsftpd.conf && mkdir -p /srv/ftp/pub && echo hola > /srv/ftp/pub/leeme.txt && systemctl restart vsftpd");
+  const b = new BrowserEngine(pc);
+  const index = b.open(`ftp://${ip}/`);
+  assert.equal(index.kind, 'page');
+  assert.match(index.kind === 'page' ? index.response.body : '', /Índice de \/[\s\S]*href="ftp:\/\/[\d.]+\/pub\/"/);
+  const file = b.open(`ftp://${ip}/pub/leeme.txt`);
+  assert.equal(file.kind === 'page' ? file.response.body : '', 'hola\n');
+  assert.match(root('cat /var/log/vsftpd.log'), /\[ftp\] OK LOGIN: Client "[^"]+", anon password "mozilla@example.com"[\s\S]*OK DOWNLOAD/);
+  root("sed -i 's/^anonymous_enable=YES/anonymous_enable=NO/' /etc/vsftpd.conf && systemctl restart vsftpd");
+  const ask = b.open(`ftp://${ip}/`);
+  assert.equal(ask.kind, 'auth', 'no anonymous: the browser asks for a user');
+  b.remember(`ftp://${ip}/`, 'admin', 'cisco');
+  const home = b.open(`ftp://${ip}/`);
+  assert.match(home.kind === 'page' ? home.response.body : '', /Índice de \/home\/admin/);
+  const typed = b.open(`ftp://admin:cisco@${ip}/`);
+  assert.equal(typed.url, `ftp://admin@${ip}/`, 'the password is not kept in the address');
+  assert.equal(b.open(`ftp://admin@${ip}/`).kind, 'page', 'its links log in with the saved password');
+  assert.equal(b.open(`ftp://admin:mal@${ip}/`).kind, 'auth', 'a wrong password in the URL');
+  root('echo pasv_enable=NO >> /etc/vsftpd.conf && systemctl restart vsftpd');
+  const refused = b.open(`ftp://admin:cisco@${ip}/`);
+  assert.equal(refused.kind, 'error');
+  assert.match(refused.kind === 'error' ? refused.message : '', /^550 Permission denied\. .*modo pasivo/);
 });

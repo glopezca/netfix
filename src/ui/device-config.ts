@@ -77,6 +77,18 @@ function group(title: string, boxes: readonly HTMLElement[]): HTMLElement[] {
   return boxes.length ? [el('fieldset', { class: 'set-group dev-group' }, el('legend', {}, title), ...boxes)] : [];
 }
 
+/** 0.130.0: the order of the service boxes: similar services together, the files and the logs last. */
+const BOX_ORDER: readonly string[] = ['firewall', 'vpn', 'ssh', 'dhcp', 'dns', 'http', 'mail', 'ftp', 'samba', 'winshare', 'files', 'log'];
+
+function serviceBoxes(h: Host, services: readonly FeatureId[], box: (id: FeatureId) => HTMLElement, changed: () => void): HTMLElement[] {
+  const all: [string, HTMLElement[]][] = [
+    ...services.map((id): [string, HTMLElement[]] => [id, [box(id)]]),
+    ['ftp', ftpBox(h, changed)], ['samba', sambaBox(h, changed)], ['winshare', winShareBox(h, changed)],
+  ];
+  const rank = (id: string): number => { const i = BOX_ORDER.indexOf(id); return i < 0 ? BOX_ORDER.length : i; };
+  return all.sort(([a], [b]) => rank(a) - rank(b)).flatMap(([, els]) => els);
+}
+
 export function deviceConfig(h: Host, changed: () => void): HTMLElement {
   const allowed = APPS_BY_KIND[h.kind].filter((id) => labAllows(labViewOf(h).features, h.kind, id));
   const box = (id: FeatureId): HTMLElement => {
@@ -93,7 +105,7 @@ export function deviceConfig(h: Host, changed: () => void): HTMLElement {
   return el('section', { class: 'dev-config', 'aria-label': t('dev.tab') },
     el('p', { class: 'muted' }, t('dev.intro')),
     ...group(t('dev.apps'), apps.map(box)),
-    ...group(t('dev.services'), [...services.map(box), ...ftpBox(h, changed), ...sambaBox(h, changed), ...winShareBox(h, changed)]),
+    ...group(t('dev.services'), serviceBoxes(h, services, box, changed)),
     ...group(t('dev.terminals'), allowed.filter((id) => TERMINALS.includes(id)).map(box)),
     ...collapsed(t('dev.svcPackages'), packageBoxes(h, packages.filter((p) => p.service), changed)),
     ...collapsed(t('dev.packages'), packageBoxes(h, packages.filter((p) => !p.service), changed)));

@@ -70,7 +70,7 @@ test('the checklist is untrusted JSON and is validated', () => {
     [{ id: 'a', check: { type: 'device', device: 'PC0' } }, { id: 'a', check: { type: 'device', device: 'PC1' } }],
     [{ id: 'a', check: { type: 'ping', from: 'PC0', to: '1.1.1.1', expect: 'maybe' } }],
     [{ id: 'a', check: { type: 'ip', device: 'PC0', network: '10.0.0.0/33' } }],
-    [{ id: 'a', check: { type: 'http', from: 'PC0', url: 'ftp://x' } }],
+    [{ id: 'a', check: { type: 'http', from: 'PC0', url: 'gopher://x' } }],
     [{ id: 'a', check: { type: 'config', device: 'R', lines: [] } }],
     [{ id: 'a', check: { type: 'device', device: 'PC0', extra: 1 } }],
     Array.from({ length: 201 }, (_, i) => ({ id: `c${i}`, check: { type: 'device', device: 'PC0' } })),

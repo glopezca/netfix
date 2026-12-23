@@ -133,7 +133,7 @@ try {
   await win.locator('input[name="dev-winshare"]').check();
   await page.waitForTimeout(300);
   await win.locator('.win-tab:has-text("Servicios")').click();
-  assert.deepEqual(await win.locator('.subnav-group').allInnerTexts(), ['GNU/Linux', 'Windows']);
+  assert.deepEqual(await win.locator('.subnav-group').allInnerTexts(), ['GNU/Linux', 'Windows', 'Ficheros y registros']);
   await cfg();
   await win.locator('input[name="dev-windows"]').uncheck();
   await page.waitForTimeout(300);

@@ -85,3 +85,20 @@ test('keyring: forgetting a known host removes that key even if the file changed
   assert.deepEqual(ring.knownHosts(), []);
   assert.match(fs.readFile('/home/alumno/.ssh/known_hosts'), /# added by hand/);
 });
+
+test('0.130.0: the footer on the local card: mkdir, rename and delete as the PC user, before connecting too', () => {
+  const { pc } = lab();
+  const fs = hostSystem(pc).fs;
+  const me = alumno(pc);
+  const ft = new FileTransfer(pc, fs, me);
+  assert.equal(ft.session, null);
+  assert.equal(ft.local('mkdir', 'apuntes'), true);
+  assert.equal(fs.tryLookup(`${me.home}/apuntes`)?.kind, 'dir');
+  assert.equal(ft.local('rename', 'apuntes', 'tema1'), true);
+  assert.equal(fs.tryLookup(`${me.home}/tema1`)?.kind, 'dir');
+  assert.equal(ft.local('delete', 'tema1'), true);
+  assert.equal(fs.tryLookup(`${me.home}/tema1`), undefined);
+  ft.localDir = '/etc';
+  assert.equal(ft.local('mkdir', 'mio'), false, 'not where the user may not write');
+  assert.match(ft.log.at(-1)?.text ?? '', /^Error: mkdir \/etc\/mio/);
+});

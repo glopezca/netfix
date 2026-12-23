@@ -148,8 +148,27 @@ const dnsForward: MissionPlan = {
   ],
 };
 
+const FTP_CONF = '/etc/vsftpd.conf';
+const FTP_LOG = '/var/log/vsftpd.log';
+const ftpFile = (path: string, contains: string): Check => ({ type: 'file', device: 'SRV', path, contains });
+
+/** ftp (0.130.0): anonymous in the browser (passive), ana from Windows' ftp.exe (active) and from the Files app. */
+const ftp: MissionPlan = {
+  id: 'ftp',
+  tasks: 3,
+  docs: ['srv-ftp', 'pc-apps'],
+  items: [
+    { id: 'anonymous', task: 1, check: ftpFile(FTP_CONF, '\nanonymous_enable=YES') },
+    { id: 'browser', task: 1, weight: 2, check: { type: 'http', from: 'PC1', url: 'ftp://172.20.0.10/pub/', contains: 'horario.txt' } },
+    { id: 'write', task: 2, check: ftpFile(FTP_CONF, '\nwrite_enable=YES') },
+    { id: 'windows', task: 2, weight: 2, check: ftpFile(FTP_LOG, 'OK UPLOAD: Client "::ffff:172.20.0.21", "/home/ana/entrega.txt"') },
+    { id: 'ports', task: 3, check: ftpFile(FTP_CONF, '\npasv_max_port=40100') },
+    { id: 'files', task: 3, weight: 2, check: ftpFile(FTP_LOG, 'OK UPLOAD: Client "::ffff:172.20.0.22", "/home/ana/informe.txt"') },
+  ],
+};
+
 /** The missions, in the order of the Labs menu. */
-const plans: MissionPlan[] = [basico, basicoLinux, reservas, reservasLinux, relay, cliente, namesLan, namesNets, namesResolved, dnsForward];
+const plans: MissionPlan[] = [basico, basicoLinux, reservas, reservasLinux, relay, cliente, ftp, namesLan, namesNets, namesResolved, dnsForward];
 export const MISSION_PLANS: readonly MissionPlan[] = plans;
 
 /** An extension's mission plan (labs/extension-labs.ts registerLab). */

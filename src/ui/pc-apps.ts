@@ -30,7 +30,7 @@ function authBox(url: string, realm: string, failed: boolean, onLogin: (user: st
   const pass = input({ type: 'password', 'aria-label': t('pc.password') });
   const form = el('form', { class: 'browser-auth' },
     el('h2', {}, t('pc.signIn')),
-    el('p', {}, t('pc.authAsk', { host: url.replace(/^https?:\/\//, '').split('/')[0] ?? url, realm })),
+    el('p', {}, t('pc.authAsk', { host: (url.replace(/^(?:https?|ftp):\/\//i, '').split('/')[0] ?? url).replace(/^[^@]*@/, ''), realm })),
     failed ? el('p', { class: 'form-msg error' }, t('pc.authFailed')) : null,
     field(t('pc.user'), user), field(t('pc.password'), pass), el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'btn' }, t('pc.signIn'))));
   form.addEventListener('submit', (e) => { e.preventDefault(); onLogin(user.value, pass.value); });
@@ -54,7 +54,7 @@ export function browserApp(pc: Pc, app: AfterChange): HTMLElement {
       return;
     }
     if (r.kind === 'auth') {
-      status.textContent = `401 Unauthorized · ${r.realm}`;
+      status.textContent = /^ftp:/i.test(r.url) ? `530 Login incorrect · ${r.realm}` : `401 Unauthorized · ${r.realm}`;
       view.replaceChildren(authBox(r.url, r.realm, r.failed, (u, p) => { engine.remember(r.url, u, p); load(r.url); }));
       return;
     }
