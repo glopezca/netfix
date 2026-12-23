@@ -70,12 +70,14 @@ function size(n: number): string {
   return `${i === 0 ? v : v.toFixed(1)} ${SIZE_UNITS[i]}`;
 }
 
-function indexPage(u: FtpUrl, user: string, shown: string, entries: readonly SftpEntry[], banner: string): HttpResponse {
+export function indexPage(u: FtpUrl, user: string, shown: string, entries: readonly SftpEntry[], banner: string): HttpResponse {
   const dir = u.path.replace(/\/?$/, '/').replace(/^\/$/, '');
   const row = (e: SftpEntry): string => {
     const name = e.kind === 'dir' ? `${e.name}/` : e.name;
-    const date = new Date(e.mtime).toISOString().slice(0, 16).replace('T', ' ');
-    return `<tr><td><a href="${escapeHtml(entryUrl(u, user, `${dir}${name}`))}">${escapeHtml(name)}</a></td><td>${e.kind === 'dir' ? '' : size(e.size)}</td><td>${date}</td></tr>`;
+    // A listing from outside the page may carry anything: only finite numbers are drawn (review).
+    const when = new Date(Number(e.mtime));
+    const date = Number.isNaN(when.getTime()) ? '' : when.toISOString().slice(0, 16).replace('T', ' ');
+    return `<tr><td><a href="${escapeHtml(entryUrl(u, user, `${dir}${name}`))}">${escapeHtml(name)}</a></td><td>${e.kind === 'dir' || !Number.isFinite(e.size) ? '' : escapeHtml(size(e.size))}</td><td>${date}</td></tr>`;
   };
   const up = dir ? `<p><a href="${escapeHtml(entryUrl(u, user, dir.replace(/[^/]*\/$/, '')))}">${escapeHtml(t('ftpb.up'))}</a></p>` : '';
   const sorted = [...entries].sort((a, b) => Number(b.kind === 'dir') - Number(a.kind === 'dir') || a.name.localeCompare(b.name));

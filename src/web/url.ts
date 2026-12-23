@@ -6,7 +6,8 @@ export function resolveLink(base: string, href: string): string {
   const m = /^((?:https?|ftp):\/\/)?([^/?#]+)([^?#]*)/i.exec(base);
   const origin = `${m?.[1] ?? 'http://'}${m?.[2] ?? ''}`;
   const basePath = m?.[3] || '/';
-  if (href.startsWith('//')) return `http:${href}`;
+  // A scheme-relative link keeps the page's scheme (an FTP index's //host/x is ftp://host/x).
+  if (href.startsWith('//')) return `${m?.[1]?.slice(0, -2) ?? 'http:'}${href}`;
   if (href.startsWith('?')) return `${origin}${basePath}${href}`;
   if (href.startsWith('#') || href === '') return `${origin}${basePath}`;
   const joined = href.startsWith('/') ? href : `${basePath.replace(/[^/]*$/, '')}${href}`;
