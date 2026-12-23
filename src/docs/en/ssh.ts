@@ -129,11 +129,6 @@ export const SSH_DOCS: readonly DocPage[] = [
       tip('sftp, ftp and scp', 'sftp\'s commands look like ftp\'s (get, put, ls, cd, lcd), but everything travels encrypted over SSH (port 22) and no vsftpd is needed. An unknown command answers «Invalid command.». See «FTP: vsftpd and the ftp client».'),
       p('**scp** copies in a single command, like cp: `scp SOURCE TARGET`, where a remote side is written `user@server:path` (relative to the home if it does not start with /).'),
       code('alumno@pc1:~$ scp informe.txt admin@srv.aula.lab:entregas/\nalumno@pc1:~$ scp admin@srv.aula.lab:/etc/hostname .'),
-      h('PC apps'),
-      list(
-        'SSH client (like PuTTY): saved sessions, one terminal per session, key-pair generation and a list of known hosts with their fingerprints.',
-        'Files (FTP/SFTP) (like FileZilla): Protocol SFTP (port 22) or FTP (port 21, vsftpd; the log shows the USER, PASS, LIST, RETR, STOR… commands and the password travels in clear); quick connect, local and remote panes, upload, download, new folder, rename and delete; asks about the server’s fingerprint the first time.',
-      ),
       warn('If it fails', 'If you remove the Subsystem line from sshd_config and reload ssh, sftp and scp fail with “subsystem request failed on channel 0”, but ssh keeps working.'),
       check('Check it', 'On the server, `ls -l ~` (over SSH or in its terminal) shows the uploaded file owned by the session’s user.'),
       exercise('Hand in the assignment', 'In the «Server: DHCP, DNS, web, mail and SSH» lab, create a file tarea.txt on PC1 and upload it to admin’s home on SRV, first with sftp and then with scp as copia.txt.', '`echo hola > tarea.txt`; `sftp admin@srv.aula.lab`, `put tarea.txt` (“Uploading tarea.txt to /home/admin/tarea.txt”), `bye`. Then `scp tarea.txt admin@srv.aula.lab:copia.txt`. On SRV, `ls ~admin` shows copia.txt and tarea.txt.'),

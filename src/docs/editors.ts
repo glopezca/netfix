@@ -99,6 +99,20 @@ export const EDITOR_DOCS: readonly DocPage[] = [
     ],
   },
   {
+    id: 'pc-mc-remoto',
+    title: 'mc como cliente FTP, SFTP y SSH',
+    summary: 'Midnight Commander en modo texto como cliente: un panel en otra máquina por FTP, SFTP o SSH (Shell link), y F5 y F6 para copiar y mover.',
+    markdownBase: 'https://github.com/glopezca/netfix/blob/main/',
+    blocks: [
+      p('Después del gráfico, el cliente **de texto**: Midnight Commander abre en uno de sus paneles los ficheros de otra máquina, y se copia entre los dos paneles como en local. Sus teclas se explican en **Midnight Commander (mc)**.'),
+      h('Conectar'),
+      p('Se abre con **F9** › **Izquierdo** (o **Derecho**) › **conexión por FTP**, **conexión por SSH** o **conexión por SFTP**.'),
+      p('Como en mc: pide la máquina (`usuario@IP`, `usuario:contraseña@IP`, con `:puerto` y `/carpeta` opcionales) y la contraseña si falta; FTP sin usuario entra como anónimo. Ese panel muestra los archivos del servidor (título `ftp://`, `sh://` o `sftp://`), con el otro panel en el equipo: F5 y F6 copian y mueven entre los dos, F7 y F8 actúan en el servidor; «..» en su raíz vuelve a la carpeta local. La línea de órdenes no ejecuta nada en un panel remoto. FTP necesita vsftpd en el servidor (`sudo apt install vsftpd`); SSH y SFTP, su servicio SSH. La conexión por SSH va por SFTP, no por FISH'),
+      h('Modo pasivo'),
+      p('Opciones › sistema de archivos Virtual (VFS) › usar modo Pasivo (activado por defecto) elige el modo de las conexiones FTP; Opciones › Guardar configuración lo deja para la próxima vez.'),
+    ],
+  },
+  {
     id: 'nano',
     title: 'nano',
     summary: 'GNU nano 8.4 paso a paso: abrir, editar, guardar y salir; teclas, diálogos y mensajes.',

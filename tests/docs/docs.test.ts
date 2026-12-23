@@ -16,7 +16,7 @@ test('every page has a unique id, a title, a summary and content', () => {
   const pages = docGroups().flatMap((g) => g.pages);
   assert.equal(new Set(pages.map((p) => p.id)).size, pages.length);
   for (const p of pages) assert.ok(p.title && p.summary && p.blocks.length > 0, p.id);
-  assert.ok(docGroups().some((g) => g.id === 'bash') && docGroups().some((g) => g.id === 'servidor'));
+  assert.ok(docGroups().some((g) => g.id === 'pc') && docGroups().some((g) => g.id === 'servidor'));
 });
 
 test('every builtin and every program of the terminal is documented', () => {
@@ -74,8 +74,11 @@ test('the outline places every page exactly once: devices in palette order, sect
       for (const p of pages as { id?: string; blocks?: unknown }[]) if (p.id && p.blocks) assert.ok(ids.includes(p.id), `${mod}: ${p.id} is missing from the outline`);
     }
   }
-  assert.deepEqual(OUTLINE.filter((g) => g.icon).map((g) => g.icon), ['pc', 'server', 'switch', 'router', 'linuxrouter', 'cloud', 'network', 'terminal', 'script', 'mission'], 'the order of the palette, then the topic icons');
+  assert.deepEqual(OUTLINE.filter((g) => g.icon).map((g) => g.icon), ['pc', 'server', 'switch', 'router', 'linuxrouter', 'cloud', 'network', 'mission'], 'the order of the palette, then the topic icons');
   assert.deepEqual(OUTLINE.find((g) => g.id === 'servidor')?.sections.map(([s]) => s),
-    ['General', 'SSH', 'FTP', 'DHCP', 'DNS', 'HTTP', 'Correo', 'Samba', 'Configuración y registros'], 'the order of the Services tab');
-  assert.deepEqual(OUTLINE.find((g) => g.id === 'linux')?.sections.map(([s]) => s), [null, 'Midnight Commander', 'Editores'], 'mc right before the editors');
+    ['General', 'SSH', 'DHCP', 'DNS', 'HTTP', 'Correo', 'FTP', 'Samba', 'Configuración y registros'], 'the order of the Services tab');
+  // The PC: its terminals after cmd, then the browser and mail, then the clients by service (graphical, text, terminal).
+  const pc = OUTLINE.find((g) => g.id === 'pc')?.sections ?? [];
+  assert.deepEqual(pc.map(([s]) => s), ['Equipo', 'Terminal Windows', 'Midnight Commander', 'Terminal GNU/Linux', 'bash: lenguaje', 'bash: referencia', 'Navegador y correo', 'SSH, SFTP y FTP', 'Samba/SMB']);
+  assert.deepEqual(pc.find(([s]) => s === 'SSH, SFTP y FTP')?.[1], ['pc-archivos', 'pc-mc-remoto', 'pc-ftp', 'srv-sftp']);
 });
