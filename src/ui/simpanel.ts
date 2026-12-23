@@ -194,7 +194,7 @@ function appSummary(p: AppPayload): string {
     case 'SSH': return p.kind === 'auth' ? 'auth' : p.kind === 'output' ? t('sim.encIn') : t('sim.encOut');
     case 'SMB': return p.kind === 'smb-request' ? `${p.smb.req.op} \\${p.smb.share}` : p.smb.status;
     case 'TCP': return clip(p.text.split('\n')[0] ?? '', CLIP_SUMMARY);
-    case 'FTP': return 'secured' in p && p.secured ? t('pdu.securedShort') : p.kind === 'ftp-login' ? `USER ${p.user}` : p.kind === 'ftp-command' ? p.command : p.kind === 'ftp-hello' ? '(connect)' : p.kind === 'ftp-auth' ? `AUTH ${p.mechanism}` : `${p.code} ${p.text}`;
+    case 'FTP': return 'secured' in p && p.secured ? t('pdu.securedShort') : p.kind === 'ftp-login' ? `USER ${p.user}` : p.kind === 'ftp-command' ? p.command : p.kind === 'ftp-hello' ? '(connect)' : p.kind === 'ftp-auth' ? `AUTH ${p.mechanism}` : p.kind === 'ftp-data' ? ftpDataCommand(p) : `${p.code} ${p.text}`;
     default: return p.kind === 'reply' ? p.code : p.kind === 'request' && 'mail' in p ? 'MAIL/RCPT/DATA' : 'USER/PASS';
   }
 }
@@ -216,12 +216,19 @@ function appFields(p: AppPayload): [string, string | undefined][] {
 }
 
 /** FTP travels in clear: USER and PASS as typed (the note says so, as for POP3), each command and its reply. */
+/** 0.129.0: the data connection's command (PASV, EPSV or PORT with the client's address and port). */
+function ftpDataCommand(p: Extract<AppPayload, { kind: 'ftp-data' }>): string {
+  if (p.mode === 'passive') return p.extended ? 'EPSV' : 'PASV';
+  return `PORT ${formatIp(p.ip ?? 0).replace(/\./g, ',')},${(p.port ?? 0) >> 8},${(p.port ?? 0) & 255}`;
+}
+
 function ftpFields(p: Extract<AppPayload, { app: 'FTP' }>): [string, string | undefined][] {
   if ('secured' in p && p.secured) return [[t('pdu.content'), t('pdu.secured')]];
   if (p.kind === 'ftp-login') return [['USER', p.user], ['PASS', '•'.repeat(Math.min(8, p.password.length))], [t('pdu.note'), t('pdu.clearPass', { app: 'FTP' })]];
   if (p.kind === 'ftp-command') return [[t('pdu.request'), p.command], [t('pdu.size'), p.req.op === 'write' ? `${p.req.data.length} bytes` : undefined]];
   if (p.kind === 'ftp-hello') return [[t('pdu.request'), '(connect)']];
   if (p.kind === 'ftp-auth') return [[t('pdu.request'), `AUTH ${p.mechanism}`]];
+  if (p.kind === 'ftp-data') return [[t('pdu.request'), ftpDataCommand(p)]];
   return [[t('pdu.reply'), `${p.code} ${p.text}`], [t('pdu.size'), p.result?.data !== undefined ? `${p.result.data.length} bytes` : undefined]];
 }
 

@@ -12,6 +12,7 @@ import type { Host } from '../devices/host.ts';
 import { createShell } from '../shells/factory.ts';
 import { shellQuote } from '../bash/builtins/util.ts';
 import { findPkgUnit, journalUnits, pkgUnitState } from '../net/pkg-units.ts';
+import { VSFTPD_CONF, parseVsftpd, vsftpdLogFile } from '../services/vsftpd-conf.ts';
 
 export interface LogUnit {
   readonly name: string;
@@ -24,8 +25,16 @@ export interface LogUnit {
 export function packageLogUnits(host: Host): LogUnit[] {
   return journalUnits(host).map((name) => {
     const u = findPkgUnit(host, name);
-    return { name, active: u !== undefined && pkgUnitState(host, u).active };
+    const files = name === 'vsftpd' ? { files: () => vsftpdFiles(host) } : {};
+    return { name, active: u !== undefined && pkgUnitState(host, u).active, ...files };
   });
+}
+
+/** vsftpd's own log (vsftpd_log_file), when its configuration keeps one. */
+function vsftpdFiles(host: Host): { directive: string; file: string }[] {
+  const conf = parseVsftpd(createShell(host, 'linux', 'root').run(`cat ${VSFTPD_CONF} 2>/dev/null`).join('\n'));
+  const file = vsftpdLogFile(conf);
+  return file ? [{ directive: 'vsftpd_log_file', file }] : [];
 }
 
 /** `units` is read on every redraw, so a package installed or a service stopped shows at once. */

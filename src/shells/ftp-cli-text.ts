@@ -43,11 +43,6 @@ export function connectFailure(f: FtpFlavour, target: string, port: number, unkn
   return [`ftp: Can't connect to \`${target}:${port}': ${why}`, `ftp: Can't connect to \`${target}:ftp'`];
 }
 
-/** The line before a data connection: tnftp asks for passive mode (EPSV), Windows offers a port (PORT). */
-export function dataLine(f: FtpFlavour, passive: boolean, port: number): string {
-  return f === 'tnftp' && passive ? `229 Entering Extended Passive Mode (|||${port}|)` : '200 PORT command successful. Consider using PASV.';
-}
-
 // shortcut: transfers take no time here, so the rates are made up from the size (Windows divides by its 0.00s as 1 ms).
 const TNFTP_SECONDS = 0.002;
 

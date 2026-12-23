@@ -274,7 +274,7 @@ function createSystem(host: Host): Entry {
     setHostname: (kind, value) => setName(host, kind, value),
     // Only one laid out in /usr/bin (asked when the system was laid out): mc runs it as a command.
     editorProgram: () => { const name = editorProgram(host, 'linux')?.name; return name !== undefined && programs.has(name) ? name : undefined; },
-    mcConnect: (user, local, dir, link, target, password) => mcConnect(host, fs, user, local, dir, link, target, password),
+    mcConnect: (user, local, dir, link, target, password, passive) => mcConnect(host, fs, user, local, dir, link, target, password, passive),
   };
   restoreRecords(fs, pendingFiles.get(host) ?? []);
   pendingFiles.delete(host);

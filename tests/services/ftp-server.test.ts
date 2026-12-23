@@ -11,6 +11,10 @@ import { FileTransfer } from '../../src/clients/file-transfer.ts';
 import { ftpServe } from '../../src/services/ftp-server.ts';
 import { parseVsftpd, vsftpdStartError, DEFAULT_VSFTPD_CONF } from '../../src/services/vsftpd-conf.ts';
 import { registerFtpClientSecurity, registerFtpServerSecurity } from '../../src/services/ftp-security.ts';
+import { hostPanels } from '../../src/net/pkg-units.ts';
+import { configSources, configFiles } from '../../src/services/config-files.ts';
+import { applyVsftpd, ftpView, setDirective, setFtpRunning } from '../../src/shells/vsftpd-admin.ts';
+import { setAptInstalled } from '../../src/shells/apt-install.ts';
 
 function lab(): { srv: Server; pc: Pc; root: (cmd: string) => string } {
   // The example with the Internet: apt reaches Ubuntu's archive; PC2 is on the server's own LAN.
@@ -78,7 +82,7 @@ test('anonymous FTP: off by default, then jailed in /srv/ftp and read-only unles
   assert.deepEqual(ft.remoteList().map((e) => e.name), ['leeme.txt']);
   assert.ok(ft.download('leeme.txt'));
   assert.equal(ft.remote('mkdir', 'nueva'), false);
-  assert.match(root('journalctl -u vsftpd --no-pager'), /\[ftp\] OK LOGIN: Client "::ffff:[\d.]+", anon password "a@b"/);
+  assert.match(root('cat /var/log/vsftpd.log'), /\[ftp\] OK LOGIN: Client "::ffff:[\d.]+", anon password "a@b"/);
   assert.equal(hostSystem(srv).fs.exists('/srv/ftp/nueva'), false);
 });
 
@@ -142,4 +146,73 @@ test('RFC 2228 hooks (0.128.0): a registered mechanism lets ssl_enable start, an
   } finally {
     registerFtpServerSecurity(null);
   }
+});
+
+test('0.129.0 transfer modes in the Files app: Default is PASV with active fallback, Passive and Active only themselves', () => {
+  const { srv, pc, root } = lab();
+  root("apt install -y vsftpd && sed -i 's/^#write_enable=YES/write_enable=YES/' /etc/vsftpd.conf && systemctl restart vsftpd");
+  const ft = ftp(pc);
+  assert.equal(go(ft, 'admin', 'cisco'), true);
+  ft.remoteList();
+  assert.match(log(ft), new RegExp(`Command: PASV\\nResponse: 227 Entering Passive Mode \\(${ip.replace(/\./g, ',')},\\d+,\\d+\\)\\.\\nCommand: LIST`));
+  root("echo pasv_enable=NO >> /etc/vsftpd.conf && echo pasv_min_port=50000 >> /etc/vsftpd.conf && systemctl restart vsftpd");
+  const def = ftp(pc);
+  assert.equal(go(def, 'admin', 'cisco'), true);
+  def.remoteList();
+  assert.match(log(def), /Command: PASV\nResponse: 550 Permission denied\.\nCommand: PORT [\d,]+\nResponse: 200 PORT command successful/);
+  const passive = ftp(pc);
+  passive.connect({ host: ip, port: 21, user: 'admin', password: 'cisco', protocol: 'ftp', transferMode: 'passive' }, ask);
+  passive.remoteList();
+  assert.doesNotMatch(log(passive), /Command: PORT/);
+  assert.match(log(passive), /550 Permission denied\./);
+  const active = ftp(pc);
+  assert.equal(active.connect({ host: ip, port: 21, user: 'admin', password: 'cisco', protocol: 'ftp', transferMode: 'active' }, ask), true);
+  active.remoteList();
+  assert.match(log(active), /Command: PORT [\d,]+\nResponse: 200 /);
+  assert.doesNotMatch(log(active), /Command: PASV/);
+  void srv;
+});
+
+test('0.129.0: a listing or transfer without PASV or PORT first gets 425', () => {
+  const { srv, root } = lab();
+  root("apt install -y vsftpd");
+  const login = ftpServe(srv, { app: 'FTP', kind: 'ftp-login', user: 'admin', password: 'cisco' }, { ip: 0x0a000063, port: 40000 });
+  const session = login?.kind === 'ftp-reply' ? login.session ?? '' : '';
+  const out = ftpServe(srv, { app: 'FTP', kind: 'ftp-command', session, command: 'LIST .', req: { op: 'list', path: '.' } }, { ip: 0x0a000063, port: 40000 });
+  assert.equal(out?.kind === 'ftp-reply' ? `${out.code} ${out.text}` : '', '425 Use PORT or PASV first.');
+});
+
+test('0.129.0: installing vsftpd (the Settings box is apt) adds the FTP card, its files and its log', () => {
+  const { srv, pc, root } = lab();
+  assert.ok(!hostPanels(srv).includes('ftp'));
+  setAptInstalled(srv, 'vsftpd', true);
+  assert.ok(hostPanels(srv).includes('ftp'), 'Servicios → FTP');
+  assert.ok(configSources(srv).some((s) => s.id === 'ftp'));
+  assert.deepEqual(configFiles(hostSystem(srv).fs, 'ftp').map((f) => f.path), ['/etc/vsftpd.conf', '/etc/ftpusers']);
+  assert.ok(go(ftp(pc), 'admin', 'cisco'));
+  assert.match(root('cat /var/log/vsftpd.log'), /\[pid \d+\] CONNECT: Client "::ffff:[\d.]+"\n.*\[admin\] OK LOGIN/);
+  setAptInstalled(srv, 'vsftpd', false);
+  assert.ok(!hostPanels(srv).includes('ftp'));
+});
+
+test('0.129.0: the FTP card writes vsftpd.conf and restarts vsftpd; a bad port is refused, a bad start is shown', () => {
+  const { srv, pc, root } = lab();
+  root('apt install -y vsftpd');
+  assert.equal(setDirective('#write_enable=YES\nx=1', 'write_enable', 'YES'), 'write_enable=YES\nx=1', "Ubuntu's commented line");
+  assert.equal(setDirective('a=YES\nx=1\na=YES\n', 'a', 'NO'), 'a=NO\nx=1\n', 'a later duplicate (the one vsftpd reads) goes');
+  assert.equal(setDirective('a=1\na=2', 'a', ''), '');
+  assert.equal(applyVsftpd(srv, {}, { pasv_min_port: '80' }), 'ftp.badPort');
+  assert.equal(applyVsftpd(srv, { anonymous_enable: true, pasv_enable: false }, { pasv_min_port: '40000', pasv_max_port: '40010' }), null);
+  const conf = root('cat /etc/vsftpd.conf');
+  assert.match(conf, /^anonymous_enable=YES$/m);
+  assert.match(conf, /^pasv_enable=NO$/m);
+  assert.match(conf, /^pasv_max_port=40010$/m);
+  assert.equal(ftpView(srv).running, true);
+  const ft = ftp(pc);
+  assert.ok(go(ft, 'anonymous', 'a@b'), 'anonymous now logs in');
+  assert.equal(applyVsftpd(srv, { ssl_enable: true }, {}), null);
+  assert.match(ftpView(srv).error ?? '', /OOPS/, 'without a TLS mechanism vsftpd does not start');
+  assert.equal(ftpView(srv).running, false);
+  setFtpRunning(srv, false);
+  assert.match(root('systemctl is-enabled vsftpd'), /disabled/);
 });

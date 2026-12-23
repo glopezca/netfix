@@ -255,6 +255,12 @@ export type AppPayload =
    */
   | { readonly app: 'FTP'; readonly kind: 'ftp-hello' }
   | { readonly app: 'FTP'; readonly kind: 'ftp-auth'; readonly mechanism: string }
+  /**
+   * 0.129.0: before each listing or transfer, how its data connection opens: passive (PASV, or EPSV when `extended`:
+   * the server names a port) or active (PORT: the client names its `ip` and `port`). The data itself still travels on
+   * the control connection, in the command's reply.
+   */
+  | { readonly app: 'FTP'; readonly kind: 'ftp-data'; readonly session: string; readonly mode: 'passive' | 'active'; readonly extended?: boolean; readonly ip?: number; readonly port?: number; readonly secured?: boolean }
   | { readonly app: 'SSH'; readonly kind: 'command'; readonly session: string; readonly line: string }
   /** One SFTP request on an sftp session. */
   | { readonly app: 'SSH'; readonly kind: 'sftp'; readonly session: string; readonly req: SftpOp }

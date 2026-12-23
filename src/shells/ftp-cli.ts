@@ -32,8 +32,6 @@ type Asking =
   | { readonly kind: 'password'; readonly user: string }
   | { readonly kind: 'each'; readonly op: 'get' | 'put'; readonly names: readonly string[] };
 
-const FIRST_DATA_PORT = 40_000;
-const DATA_PORTS = 10_000;
 const NEEDS_NOTHING = new Set(['?', 'help', 'open', 'lcd', 'prompt', 'passive', 'close', 'disconnect']);
 
 export class FtpCli {
@@ -46,7 +44,8 @@ export class FtpCli {
   binary: boolean;
   /** The last reply line the server sent (the session reports each). */
   lastReply = '';
-  private ports = 0;
+  /** 0.129.0: what the data connection's command got (and tnftp's own note), for the next listing or transfer. */
+  dataLines: string[] = [];
   readonly host: Host;
   readonly flavour: FtpFlavour;
   readonly local: FtpLocal;
@@ -58,10 +57,6 @@ export class FtpCli {
     this.local = local;
     this.localUser = localUser;
     this.binary = flavour === 'tnftp';
-  }
-
-  nextPort(): number {
-    return FIRST_DATA_PORT + (this.ports++ % DATA_PORTS);
   }
 
   prompt(): string {
@@ -133,13 +128,28 @@ export class FtpCli {
     return out;
   }
 
+  /** tnftp: EPSV while passive (falling back to PORT); Windows' ftp.exe only knows active mode (PORT). */
+  applyMode(): void {
+    const s = this.session;
+    if (!s) return;
+    const passive = this.flavour === 'tnftp' && this.passive;
+    s.dataMode = passive ? 'passive' : 'active';
+    s.extended = this.flavour === 'tnftp';
+    s.fallback = passive;
+  }
+
   private *loginSteps(user: string, password: string): Steps<string[]> {
     const c = this.conn;
     if (!c) return [NOT_CONNECTED];
     const r = yield* ftpUserSteps(this.host, c.ip, c.port, user, password);
     if (!r.session) return [`${r.code} ${r.text}`, loginFailed(this.flavour)];
     this.session = r.session;
-    r.session.onExchange = (_command, reply) => { this.lastReply = reply; };
+    r.session.onExchange = (command, reply) => {
+      if (/^(PASV|EPSV|PORT)\b/.test(command)) this.dataLines.push(reply);
+      else this.lastReply = reply;
+    };
+    r.session.onNote = (line) => { this.dataLines.push(line); };
+    this.applyMode();
     yield* r.session.startSteps();
     return [`${r.code} ${r.text}`, ...(this.flavour === 'tnftp' ? ['Remote system type is UNIX.', 'Using binary mode to transfer files.'] : [])];
   }
@@ -170,8 +180,9 @@ export class FtpCli {
       return [`Interactive mode ${this.interactive ? 'on' : 'off'}.`];
     }
     if (cmd === 'passive') {
-      this.passive = !this.passive;
-      return [`Passive mode: ${this.passive ? 'on' : 'off'}; fallback to active mode: off.`];
+      this.passive = !this.passive; // tnftp's setpassive: activefallback follows it
+      this.applyMode();
+      return [`Passive mode: ${this.passive ? 'on' : 'off'}; fallback to active mode: ${this.passive ? 'on' : 'off'}.`];
     }
     const err = this.local.cd(args[0]);
     if (err !== null) return [this.flavour === 'tnftp' ? `local: ${args[0] ?? ''}: ${err}` : `${args[0] ?? ''}: ${err}`];

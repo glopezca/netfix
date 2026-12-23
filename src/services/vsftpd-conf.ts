@@ -127,7 +127,7 @@ const BOOLS: Readonly<Record<string, boolean>> = {
   anonymous_enable: false, local_enable: false, write_enable: false, anon_upload_enable: false, anon_mkdir_write_enable: false,
   anon_other_write_enable: false, chroot_local_user: false, allow_writeable_chroot: false, ssl_enable: false, listen: false, listen_ipv6: false,
   dirmessage_enable: false, use_localtime: false, xferlog_enable: false, connect_from_port_20: false, xferlog_std_format: false,
-  userlist_enable: false, userlist_deny: true, tcp_wrappers: false, pasv_enable: true, hide_ids: false, ls_recurse_enable: false,
+  userlist_enable: false, userlist_deny: true, tcp_wrappers: false, pasv_enable: true, port_enable: true, hide_ids: false, ls_recurse_enable: false,
   no_anon_password: false, anon_world_readable_only: true, force_dot_files: false, chown_uploads: false, guest_enable: false,
   ascii_upload_enable: false, ascii_download_enable: false, async_abor_enable: false, deny_email_enable: false, chroot_list_enable: false,
   seccomp_sandbox: true, require_ssl_reuse: true, allow_anon_ssl: false, force_local_logins_ssl: true, force_local_data_ssl: true,
@@ -185,4 +185,14 @@ export function vsftpdStartError(text: string | null, ssl?: (conf: string) => st
 /** /etc/ftpusers: the names it lists may not log in. */
 export function ftpDenied(text: string | null, user: string): boolean {
   return (text ?? '').split('\n').some((l) => l.trim() === user);
+}
+
+/**
+ * 0.129.0: where vsftpd writes its log: vsftpd_log_file (/var/log/vsftpd.log) with xferlog_enable, as Ubuntu's
+ * configuration has it. shortcut: xferlog_std_format=YES (wu-ftpd's xferlog) writes nothing here.
+ */
+export function vsftpdLogFile(conf: VsftpdConf): string | null {
+  if (!conf.bools['xferlog_enable'] || conf.bools['xferlog_std_format']) return null;
+  const file = conf.values['vsftpd_log_file'] || '/var/log/vsftpd.log';
+  return file.startsWith('/') ? file : null;
 }

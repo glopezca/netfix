@@ -95,3 +95,19 @@ test('SFTP and Shell links: the SSH login (its password question), the panel on 
   press(sh, 'Enter');
   assert.ok(has(sh, `sh://admin@${ip}/home/admin`) && has(sh, `sftp://admin@${ip}/home/admin`), 'both panels on the server');
 });
+
+test('0.129.0: the FTP link follows Options › Virtual FS › Use passive mode (pasv_enable=NO: only active lists)', () => {
+  const { srv, pc, ip } = lab();
+  createShell(srv, 'linux', 'root').run("echo pasv_enable=NO >> /etc/vsftpd.conf && systemctl restart vsftpd");
+  const open = (passive: boolean): ShellSession => {
+    const sh = createShell(pc, 'linux');
+    sh.run(`mkdir -p ~/.config/mc && printf '[Midnight-Commander]\\nftpfs_use_passive_connections=${passive}\\n' > ~/.config/mc/ini`);
+    sh.run('mc .');
+    left(sh, 'p');
+    type(sh, `admin:cisco@${ip}`);
+    press(sh, 'Enter');
+    return sh;
+  };
+  assert.ok(!has(open(true), 'remoto.txt'), 'passive refused: no listing');
+  assert.ok(has(open(false), 'remoto.txt'), 'active (PORT) lists the server');
+});

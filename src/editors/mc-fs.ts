@@ -41,7 +41,7 @@ export interface McFs {
    * 0.127.0, Left/Right › FTP, Shell and SFTP links: a panel on another machine (`password` null until mc asked for
    * it). Only the local system has it; what it opens is a remote McFs (it has `url`).
    */
-  connect?(link: McLink, target: string, password: string | null, dir: string): McConnect;
+  connect?(link: McLink, target: string, password: string | null, dir: string, passive?: boolean): McConnect;
   /** A remote panel's location: ftp://user@host, sftp://…, sh://… (its paths are shown after it). */
   readonly url?: string;
 }

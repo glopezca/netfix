@@ -6,6 +6,7 @@ import type { Pc } from '../devices/pc.ts';
 import type { SftpEntry } from '../net/packets.ts';
 import { hostSystem, hostUsers } from '../shells/host-system.ts';
 import { FileTransfer } from '../clients/file-transfer.ts';
+import type { FtpDataMode } from '../clients/ftp-client.ts';
 import { drive, type Steps } from '../net/live-wait.ts';
 import { t } from '../i18n/t.ts';
 import { ftpClientSecurities } from '../services/ftp-security.ts';
@@ -66,10 +67,19 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
   // 0.128.0: and each FTP security mechanism an extension registers (services/ftp-security.ts), on FTP's port.
   const proto = select([['sftp', 'SFTP'], ['ftp', 'FTP'], ...ftpClientSecurities().map((c): [string, string] => [c.id, c.label])], 'sftp');
   proto.setAttribute('aria-label', t('sftp.protocol'));
-  proto.addEventListener('change', () => { if (port.value === '22' || port.value === '21') port.value = proto.value === 'sftp' ? '22' : '21'; });
+  // 0.129.0: FTP's transfer mode, as FileZilla's site settings (Default: passive, active if the server refuses it).
+  const mode = select([['', t('sftp.modeDefault')], ['active', t('sftp.modeActive')], ['passive', t('sftp.modePassive')]], '');
+  mode.setAttribute('aria-label', t('sftp.mode'));
+  mode.disabled = true;
+  proto.addEventListener('change', () => {
+    if (port.value === '22' || port.value === '21') port.value = proto.value === 'sftp' ? '22' : '21';
+    mode.disabled = proto.value === 'sftp';
+  });
   const go = (): void => {
     const protocol = proto.value;
-    run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || (protocol === 'sftp' ? 22 : 21), user: user.value.trim(), password: pass.value, protocol }, {
+    const m = mode.value;
+    const transferMode: { transferMode?: FtpDataMode } = m === 'active' || m === 'passive' ? { transferMode: m } : {};
+    run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || (protocol === 'sftp' ? 22 : 21), user: user.value.trim(), password: pass.value, protocol, ...transferMode }, {
       hostKey: (h, fp) => globalThis.confirm(t('sftp.hostKey', { host: h, fp })),
       passphrase: (prompt) => globalThis.prompt(prompt) ?? null,
       confirm: (text) => globalThis.confirm(text),
@@ -78,7 +88,7 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
   };
   pass.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   const labelled = (text: string, ctrl: HTMLElement): HTMLElement => el('label', { class: 'ft-field' }, el('span', {}, text), ctrl);
-  return el('div', { class: 'ft-bar' }, labelled(t('sftp.protocol'), proto), labelled(t('ssh.host'), host), labelled(t('ssh.user'), user), labelled(t('sftp.password'), pass), labelled(t('ssh.port'), port),
+  return el('div', { class: 'ft-bar' }, labelled(t('sftp.protocol'), proto), labelled(t('ssh.host'), host), labelled(t('ssh.user'), user), labelled(t('sftp.password'), pass), labelled(t('ssh.port'), port), labelled(t('sftp.mode'), mode),
     button(t('sftp.connect'), go), ...(ft.session ? [button(t('sftp.disconnect'), () => { ft.disconnect(); redraw(); }, 'btn btn-small')] : []));
 }
 

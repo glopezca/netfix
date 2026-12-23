@@ -9,7 +9,7 @@ import { labViewOf } from './device-apps.ts';
 import type { AppsDevice } from './device-apps.ts';
 
 /** The packages of Netfix's services, in the order of the Servicios tab. */
-export const SERVICE_PACKAGES = ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'wireguard-tools', 'rsyslog', 'samba', 'avahi-daemon', 'winbind'] as const;
+export const SERVICE_PACKAGES = ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'wireguard-tools', 'rsyslog', 'samba', 'vsftpd', 'avahi-daemon', 'winbind'] as const;
 
 /**
  * Tools without a panel (bind9utils, the old name of bind9-utils, is left to the terminal). network-manager is a

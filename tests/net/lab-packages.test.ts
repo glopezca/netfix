@@ -23,10 +23,10 @@ const plain = (s: string): string => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
 const run = (h: Host, cmd: string): string => plain(createShell(h, 'linux', 'root').run(cmd).join('\n'));
 
 test('the catalogue: first the service packages (each one turns on a panel), then the tools', () => {
-  assert.deepEqual([...SERVICE_PACKAGES], ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'wireguard-tools', 'rsyslog', 'samba', 'avahi-daemon', 'winbind']);
+  assert.deepEqual([...SERVICE_PACKAGES], ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'wireguard-tools', 'rsyslog', 'samba', 'vsftpd', 'avahi-daemon', 'winbind']);
   assert.deepEqual([...TOOL_PACKAGES], ['network-manager', 'libnss-mdns', 'libnss-resolve', 'smbclient', 'samba-common-bin', 'libnss-winbind', 'bind9-utils', 'tnftp']);
   assert.deepEqual([...CATALOG_PACKAGES], [...SERVICE_PACKAGES, ...TOOL_PACKAGES]);
-  for (const name of SERVICE_PACKAGES) assert.ok(findPackage(name)?.feature ?? ['samba', 'avahi-daemon', 'winbind'].includes(name), `${name}: a service`);
+  for (const name of SERVICE_PACKAGES) assert.ok(findPackage(name)?.feature ?? ['samba', 'vsftpd', 'avahi-daemon', 'winbind'].includes(name), `${name}: a service`);
   for (const name of TOOL_PACKAGES) assert.equal(findPackage(name)?.feature, undefined, `${name} has no service panel`);
 });
 
@@ -108,9 +108,9 @@ test('the lab takes a service package away: apt cannot find it and an uninstalle
 test('each device lists the service packages that do something on it', () => {
   const topo = EXAMPLES.find((e) => e.id === 'samba')!.build();
   const services = (label: string): string[] => devicePackages(topo.byLabel(label) as Host).filter((n) => (SERVICE_PACKAGES as readonly string[]).includes(n));
-  assert.deepEqual(services('PC1'), ['nftables', 'samba', 'avahi-daemon', 'winbind'], 'a GNU/Linux PC: its firewall, Samba, mDNS and winbind');
-  assert.deepEqual(services('SRV'), ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'rsyslog', 'samba', 'avahi-daemon', 'winbind'], 'a server: no VPN');
-  assert.deepEqual(devicePackages(topo.byLabel('PC1') as Host).slice(4), [...TOOL_PACKAGES], 'then every tool');
+  assert.deepEqual(services('PC1'), ['nftables', 'samba', 'vsftpd', 'avahi-daemon', 'winbind'], 'a GNU/Linux PC: its firewall, Samba, vsftpd, mDNS and winbind');
+  assert.deepEqual(services('SRV'), ['openssh-server', 'kea-dhcp4-server', 'bind9', 'apache2', 'postfix', 'dovecot-imapd', 'dovecot-pop3d', 'nftables', 'rsyslog', 'samba', 'vsftpd', 'avahi-daemon', 'winbind'], 'a server: no VPN');
+  assert.deepEqual(devicePackages(topo.byLabel('PC1') as Host).slice(5), [...TOOL_PACKAGES], 'then every tool');
   assert.deepEqual(devicePackages(topo.byLabel('PC0') as Host), [], 'a Windows PC has no apt');
 });
 

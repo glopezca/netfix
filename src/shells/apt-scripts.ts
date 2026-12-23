@@ -18,7 +18,7 @@ import { notifyAppsChange } from '../net/device-apps.ts';
 import { ANON_ROOT } from '../services/vsftpd-conf.ts';
 
 /** Packages that add tabs to the Servicios of a GNU/Linux host (net/pkg-units.ts hostPanels). */
-const WITH_PANELS: ReadonlySet<string> = new Set(['samba', 'nftables', 'avahi-daemon', 'winbind']);
+const WITH_PANELS: ReadonlySet<string> = new Set(['samba', 'vsftpd', 'nftables', 'avahi-daemon', 'winbind']);
 
 function editNsswitch(fs: Vfs, edit: (text: string) => string): void {
   let text = DEFAULT_NSSWITCH;

@@ -11,6 +11,7 @@ import { APPS_BY_KIND, PC_APPS, deviceApps, labAllows, labViewOf } from '../net/
 import type { FeatureId } from '../net/lab-features.ts';
 import type { Host } from '../devices/host.ts';
 import { linuxSide, sambaOffered } from '../net/pkg-units.ts';
+import { runsServices } from '../devices/kinds.ts';
 import { hasPackage } from '../net/host-packages.ts';
 import { setSambaInstalled } from '../shells/samba-install.ts';
 import { setAptInstalled } from '../shells/apt-install.ts';
@@ -37,6 +38,14 @@ function sambaBox(h: Host, changed: () => void): HTMLElement[] {
   const input = el('input', { type: 'checkbox', name: 'dev-samba', checked: hasPackage(h, 'samba') });
   input.addEventListener('change', () => { setSambaInstalled(h, input.checked); changed(); });
   return [el('label', { class: 'set-choice' }, input, t('smb.tab'))];
+}
+
+/** 0.129.0: Servicio FTP on a Server or Linux router with its GNU/Linux terminal: apt install / remove vsftpd. */
+function ftpBox(h: Host, changed: () => void): HTMLElement[] {
+  if (!runsServices(h.kind) || !linuxSide(h) || (!hasPackage(h, 'vsftpd') && !labHasPackage(h, 'vsftpd'))) return [];
+  const input = el('input', { type: 'checkbox', name: 'dev-ftp', checked: hasPackage(h, 'vsftpd') });
+  input.addEventListener('change', () => { setAptInstalled(h, 'vsftpd', input.checked); changed(); });
+  return [el('label', { class: 'set-choice' }, input, t('ftp.box'))];
 }
 
 /** File and printer sharing for Microsoft networks (a Windows device whose lab offers it): SMB/NetBIOS on or off. */
@@ -84,7 +93,7 @@ export function deviceConfig(h: Host, changed: () => void): HTMLElement {
   return el('section', { class: 'dev-config', 'aria-label': t('dev.tab') },
     el('p', { class: 'muted' }, t('dev.intro')),
     ...group(t('dev.apps'), apps.map(box)),
-    ...group(t('dev.services'), [...services.map(box), ...sambaBox(h, changed), ...winShareBox(h, changed)]),
+    ...group(t('dev.services'), [...services.map(box), ...ftpBox(h, changed), ...sambaBox(h, changed), ...winShareBox(h, changed)]),
     ...group(t('dev.terminals'), allowed.filter((id) => TERMINALS.includes(id)).map(box)),
     ...collapsed(t('dev.svcPackages'), packageBoxes(h, packages.filter((p) => p.service), changed)),
     ...collapsed(t('dev.packages'), packageBoxes(h, packages.filter((p) => !p.service), changed)));
