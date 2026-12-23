@@ -24,7 +24,7 @@ const TERMINALS: readonly FeatureId[] = ['linux', 'windows'];
 
 /** The PC applications and terminals are named as their tabs; the service panels as in Laboratorio actual. */
 const TAB_NAMES: Readonly<Partial<Record<FeatureId, MessageKey>>> = {
-  ip: 'win.ip', browser: 'win.browser', mail: 'win.mail', ssh: 'ssh.tab', sftp: 'sftp.tab', linux: 'win.linuxTerm', windows: 'win.cmd',
+  ip: 'win.ip', browser: 'win.browser', mail: 'win.mail', ssh: 'ssh.tab', sftp: 'sftp.tab', explorer: 'exp.tab', linux: 'win.linuxTerm', windows: 'win.cmd',
 };
 
 function appName(h: Host, id: FeatureId): string {

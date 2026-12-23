@@ -4,11 +4,7 @@
  * by a service (e.g. /var/www/html ↔ HTTP files). Nodes written by the user are marked dirty.
  */
 
-export interface Cred {
-  readonly uid: number;
-  readonly gid: number;
-  readonly groups?: readonly number[];
-}
+export interface Cred { readonly uid: number; readonly gid: number; readonly groups?: readonly number[] }
 
 export const ROOT: Cred = { uid: 0, gid: 0 };
 
@@ -22,27 +18,24 @@ const MESSAGES: Readonly<Record<FsCode, string>> = {
 
 export class FsError extends Error {
   readonly code: FsCode;
-  constructor(code: FsCode) {
-    super(MESSAGES[code]);
-    this.code = code;
-  }
+  constructor(code: FsCode) { super(MESSAGES[code]); this.code = code; }
 }
 
-/** Service-backed directory (files only). */
+/** Service-backed directory (files only), or (0.133.0) a remote tree such as an SMB share: its folders are mounts too. */
 export interface DirMount {
   list(): string[];
   read(name: string): string | undefined;
   write(name: string, content: string): void;
   remove(name: string): void;
+  dir?(name: string): DirMount | undefined;
+  mkdir?(name: string): void;
+  rmdir?(name: string): void;
+  rename?(from: string, to: string): void;
+  /** Whose its files and folders are (who mounted it: 700/600), else root's 644 files. */
+  readonly owner?: Cred;
 }
 
-interface Meta {
-  mode: number;
-  uid: number;
-  gid: number;
-  mtime: number;
-  dirty?: boolean;
-}
+interface Meta { mode: number; uid: number; gid: number; mtime: number; dirty?: boolean }
 
 export type FsNode =
   | (Meta & { kind: 'file'; content: string; generated?: () => string; writeBack?: (content: string) => void })
@@ -51,13 +44,7 @@ export type FsNode =
   | (Meta & { kind: 'dev'; dev: string });
 
 export interface StatInfo {
-  readonly kind: FsNode['kind'];
-  readonly mode: number;
-  readonly uid: number;
-  readonly gid: number;
-  readonly size: number;
-  readonly mtime: number;
-  readonly generated: boolean;
+  readonly kind: FsNode['kind']; readonly mode: number; readonly uid: number; readonly gid: number; readonly size: number; readonly mtime: number; readonly generated: boolean;
 }
 
 export const MAX_FILE = 256 * 1024;
@@ -131,9 +118,7 @@ export class Vfs {
   }
 
   /** Path with symlinks resolved (for cd -P, realpath, pwd -P). */
-  realpath(path: string): string {
-    return this.resolveLinks(path, 0, { links: 0 });
-  }
+  realpath(path: string): string { return this.resolveLinks(path, 0, { links: 0 }); }
 
   /** `budget` counts every link followed in this resolution (Linux allows 40), so chains cannot explode. */
   private resolveLinks(path: string, depth: number, budget: { links: number }): string {
@@ -150,36 +135,30 @@ export class Vfs {
   }
 
   tryLookup(path: string, cred: Cred = ROOT, follow = true): FsNode | undefined {
-    try {
-      return this.lookup(path, cred, follow);
-    } catch {
-      return undefined;
-    }
+    try { return this.lookup(path, cred, follow); } catch { return undefined; }
   }
 
   private child(dir: FsNode & { kind: 'dir' }, name: string): FsNode | undefined {
     const own = dir.children.get(name);
-    if (own || !dir.mount) return own;
-    const content = dir.mount.read(name);
-    if (content === undefined) return undefined;
     const mount = dir.mount;
-    return { kind: 'file', content, mode: 0o644, uid: 0, gid: 0, mtime: dir.mtime, generated: () => mount.read(name) ?? '' };
+    if (own || !mount) return own;
+    const { uid, gid } = mount.owner ?? ROOT;
+    const sub = mount.dir?.(name);
+    if (sub) return { kind: 'dir', children: new Map(), mount: sub, mode: 0o700, uid, gid, mtime: dir.mtime };
+    const content = mount.read(name);
+    if (content === undefined) return undefined;
+    const writeBack = mount.owner ? (c: string): void => mount.write(name, c) : undefined;
+    return { kind: 'file', content, mode: mount.owner ? 0o600 : 0o644, uid, gid, mtime: dir.mtime, generated: () => mount.read(name) ?? '', writeBack };
   }
 
-  exists(path: string): boolean {
-    return this.tryLookup(path) !== undefined;
-  }
-
+  exists(path: string): boolean { return this.tryLookup(path) !== undefined; }
   stat(path: string, cred: Cred = ROOT, follow = true): StatInfo {
     const n = this.lookup(path, cred, follow);
     const size = n.kind === 'file' ? new TextEncoder().encode(this.contentOf(n)).length : n.kind === 'dir' ? 4096 : n.kind === 'link' ? n.target.length : 0;
     return { kind: n.kind, mode: n.mode, uid: n.uid, gid: n.gid, size, mtime: n.mtime, generated: n.kind === 'file' && Boolean(n.generated) && !n.writeBack };
   }
 
-  private contentOf(n: FsNode & { kind: 'file' }): string {
-    return n.generated ? n.generated() : n.content;
-  }
-
+  private contentOf(n: FsNode & { kind: 'file' }): string { return n.generated ? n.generated() : n.content; }
   // ------------------------------------------------------------ files
 
   readFile(path: string, cred: Cred = ROOT): string {
@@ -191,9 +170,8 @@ export class Vfs {
     return this.contentOf(n);
   }
 
-  /** Creates or replaces (or appends to) a regular file. */
-  /** `mode` applies when the file is created (default: 644 for root, 664 for users). */
-  writeFile(path: string, content: string, cred: Cred = ROOT, append = false, mode?: number): void {
+  /** Creates or replaces (or appends to) a regular file (created: 644 for root, 664 for users). */
+  writeFile(path: string, content: string, cred: Cred = ROOT, append = false, mode?: number): void { // mode: when created
     const p = normalize(path);
     const existing = this.tryLookup(p, cred);
     if (existing?.kind === 'dev') return;
@@ -232,8 +210,7 @@ export class Vfs {
     if (!canAccess(dir, cred, 2)) throw new FsError('EACCES');
     if (dir.children.has(name)) throw new FsError('EISDIR');
     if (content.length > MAX_FILE) throw new FsError('EFBIG');
-    const mount = dir.mount as DirMount;
-    mount.write(name, append ? (mount.read(name) ?? '') + content : content);
+    const mount = dir.mount as DirMount; mount.write(name, append ? (mount.read(name) ?? '') + content : content);
   }
 
   private charge(bytes: number): void {
@@ -264,6 +241,7 @@ export class Vfs {
     if (parent.kind !== 'dir') throw new FsError('ENOTDIR');
     // a service-backed folder (/var/www/html) keeps its files in the service and its subfolders as ordinary ones
     if (!canAccess(parent, cred, 2)) throw new FsError('EACCES');
+    if (parent.mount?.mkdir) return parent.mount.mkdir(basename(p)); // a remote tree makes it there
     parent.children.set(basename(p), { kind: 'dir', children: new Map(), mode: cred.uid === 0 ? 0o755 : mode, uid: cred.uid, gid: cred.gid, mtime: this.now(), dirty: true });
   }
 
@@ -274,6 +252,13 @@ export class Vfs {
     const parent = this.lookup(dirname(p), cred);
     if (parent.kind !== 'dir') throw new FsError('ENOTDIR');
     const name = basename(p);
+    const remote = parent.mount?.rmdir ? parent.mount.dir?.(name) : undefined;
+    if (remote) {
+      if (!canAccess(parent, cred, 2)) throw new FsError('EACCES');
+      if (!dirAllowed && !recursive) throw new FsError('EISDIR');
+      if (recursive) for (const c of remote.list()) this.remove(`${p}/${c}`, cred, true, true);
+      return parent.mount?.rmdir?.(name);
+    }
     const node = parent.children.get(name) ?? (parent.mount && parent.mount.read(name) !== undefined ? undefined : null);
     if (node === null) throw new FsError('ENOENT');
     if (!canAccess(parent, cred, 2)) throw new FsError('EACCES');
@@ -301,6 +286,10 @@ export class Vfs {
     const target = this.lookup(dirname(dst), cred);
     const parent = this.lookup(dirname(src), cred);
     if (target.kind !== 'dir' || parent.kind !== 'dir') throw new FsError('ENOTDIR');
+    if (parent.mount?.rename && dirname(src) === dirname(dst) && !parent.children.has(basename(src))) {
+      if (!canAccess(parent, cred, 2)) throw new FsError('EACCES');
+      return parent.mount.rename(basename(src), basename(dst)); // in place on a remote tree
+    }
     if (node.kind === 'file' && (target.mount || parent.mount)) {
       // service-backed folders (/var/www/html) only hold contents: copy, then remove
       this.writeFile(dst, this.contentOf(node), cred);
@@ -308,6 +297,7 @@ export class Vfs {
       return;
     }
     if (target.mount && node.kind !== 'dir') throw new FsError('EPERM');
+    if (node.kind === 'dir' && (target.mount?.owner || parent.mount?.owner)) throw new FsError('EPERM'); // into or out of a remote tree
     if (target.mount?.read(basename(dst)) !== undefined) throw new FsError('ENOTDIR'); // a folder never hides a service file
     if (node.kind === 'dir' && node.mount) throw new FsError('EPERM'); // the service folder itself stays where it is
     if (node.kind === 'file' && node.generated) throw new FsError('EROFS');
@@ -376,6 +366,20 @@ export class Vfs {
     const n = this.lookup(path) as FsNode & { kind: 'dir' };
     n.mount = mount;
     n.mode = mode;
+  }
+
+  /** 0.133.0: a remote tree at `path` (seeded, so the lab never saves it), its folder its owner's 700; unmount takes it away. */
+  mountRemote(path: string, mount: DirMount): void {
+    if (this.realpath(dirname(path)) !== normalize(dirname(path))) throw new FsError('EPERM'); // never through a link
+    const there = this.tryLookup(path, ROOT, false);
+    if (there && !(there.kind === 'dir' && there.mount?.owner && !there.children.size)) throw new FsError('EEXIST'); // never over real files
+    this.seed(path, { kind: 'dir' }, 0o700, mount.owner?.uid, mount.owner?.gid);
+    (this.lookup(path) as FsNode & { kind: 'dir' }).mount = mount;
+  }
+
+  unmount(path: string): void { // only a remote tree's folder: a service's (/var/www/html) has no owner
+    const parent = this.tryLookup(dirname(path));
+    if (parent?.kind === 'dir' && (parent.children.get(basename(path)) as { mount?: DirMount } | undefined)?.mount?.owner) parent.children.delete(basename(path));
   }
 
   /** Creates a node as root without marking it dirty (skeleton). */

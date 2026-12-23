@@ -86,6 +86,40 @@ export const SAMBA_DOCS: readonly DocPage[] = [
     ],
   },
   {
+    id: 'pc-explorador',
+    title: 'File explorer (SMB)',
+    summary: 'The PC app to browse its folders and open shared folders: smb:// or // on GNU/Linux (mounted under /run/user/UID/gvfs, as Ubuntu’s Files does) and \\\\server\\share on Windows (a drive letter, as net use).',
+    markdownBase: MD,
+    blocks: [
+      p('The **File explorer** (a tab of the PC, in Settings → Applications) shows the PC’s folders as its terminal’s user (alumno on GNU/Linux, user on Windows): an address bar, the places on the left and the folder on the right, with New folder, Rename, Delete and Refresh. In the bar you type a path or the address of a **shared folder**; its form depends on the PC’s system.'),
+      table(['System', 'Address of a share', 'Where it appears'], [
+        ['GNU/Linux', '`smb://srv/publico` or `//srv/publico` (forward slashes)', 'Mounted at `/run/user/1000/gvfs/smb-share:server=srv,share=publico`, as Ubuntu’s Files (Nautilus) does with gvfs: only that user sees it (700), and the terminal and mc use it too.'],
+        ['Windows', '`\\\\srv\\publico` (backslashes)', 'On a **drive letter** you choose (Z:, Y:…), the same connection as `net use`: it shows in `net use` and in the terminal as `Z:`.'],
+      ]),
+      steps(
+        ['Type the address', 'GNU/Linux: `smb://srv/publico`; Windows: `\\\\srv\\publico`. Press Enter or **Go**.'],
+        ['Log in', 'User and password of a Samba account, or an empty user to connect as the **guest**. On Windows, choose the drive letter too.'],
+        ['Connect', 'The share appears under **Other Locations** (GNU/Linux) or **Network drives** (Windows), with **Unmount** or **Disconnect**.'],
+      ),
+      h('Where GNU/Linux mounts it'),
+      table(['Folder', 'Usual use on Ubuntu'], [
+        ['/run/user/UID/gvfs', 'What the desktop (Files, gio mount) mounts for a user, without sudo. This explorer uses it.'],
+        ['/mnt and /media', 'Manual mounts with `sudo mount -t cifs //srv/publico /mnt/publico -o guest` (package cifs-utils) or removable disks.'],
+        ['/mnt/samba (or another under /mnt)', 'Permanent mounts from `/etc/fstab`: `//srv/publico /mnt/samba cifs guest,uid=1000 0 0`.'],
+      ]),
+      p('On Windows, C: is the folder `/mnt/c` of the PC’s disk and each network drive is `/mnt/LETTER` (Z: is `/mnt/z`). Drives connected with `net use` in the terminal show in the explorer too, and the other way round.'),
+      warn('The slashes', 'On GNU/Linux an address with backslashes does not work, nor one with forward slashes on Windows: the explorer reminds you of the right form. The server decides the operations: a read-only share answers «Permission denied» to creating or deleting.'),
+      table(['Message', 'Cause'], [
+        ['Server “srv” not found.', 'The name does not resolve: nmbd stopped, another network (use the IP address) or a typo.'],
+        ['Wrong user name or password.', 'The Samba account does not exist (`smbpasswd -a`) or the password is not that one.'],
+        ['The server has no share “x”.', 'The share does not exist (`testparm -s` on the server).'],
+        ['Access denied.', 'You are not in `valid users`, or you connect as the guest to a share without `guest ok`.'],
+        ['Cannot connect to the server.', 'smbd stopped or a firewall on 445.'],
+      ]),
+      exercise('Both systems', 'In the Samba lab, open [publico] from PC1’s explorer (GNU/Linux) and create a folder; then open it from PC0 (Windows) on drive Y:.', 'PC1: `smb://srv/publico`, empty user, Connect, New folder. In its terminal, `ls /run/user/1000/gvfs/` shows `smb-share:server=srv,share=publico`. PC0: `\\\\srv\\publico`, letter Y:, Connect; in cmd, `net use` lists `Y:  \\\\srv\\publico`.'),
+    ],
+  },
+  {
     id: 'srv-samba-clientes',
     title: 'Samba: access from Windows and GNU/Linux',
     summary: 'How the server is found by its name, net view and net use on Windows, smbclient on GNU/Linux, and what each error means.',

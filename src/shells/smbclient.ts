@@ -101,12 +101,19 @@ function* resolveBy(host: Host, method: NameResolveMethod, server: string, wins:
  * Samba's «name resolve order» of smb.conf (lmhosts wins host bcast by default): the «wins server» by unicast, which
  * crosses routers; the system resolver (/etc/hosts, DNS… as nsswitch.conf says); a NetBIOS broadcast, which nmbd answers.
  */
-function* serverIp(ctx: Ctx, host: Host, server: string): Steps<number | null> {
+/** 0.133.0: the server's address by smb.conf's name resolve order, as libsmbclient finds it (smbclient, gvfs). */
+export function* smbServerIpSteps(host: Host, server: string): Steps<number | undefined> {
   const conf = parseSmbConf(readHostFile(host, SMB_CONF) ?? '');
   for (const method of conf.nameResolveOrder) {
     const ip = yield* resolveBy(host, method, server, conf.winsServers);
     if (ip !== undefined) return ip;
   }
+  return undefined;
+}
+
+function* serverIp(ctx: Ctx, host: Host, server: string): Steps<number | null> {
+  const ip = yield* smbServerIpSteps(host, server);
+  if (ip !== undefined) return ip;
   ctx.err(`do_connect: Connection to ${server} failed (Error NT_STATUS_UNSUCCESSFUL)\n`);
   return null;
 }

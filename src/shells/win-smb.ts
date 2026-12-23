@@ -9,9 +9,10 @@ import { ANONYMOUS, smbCallSteps, smbPath } from '../clients/smb-client.ts';
 import { runSteps, type Steps } from '../net/live-wait.ts';
 import type { SmbClientStatus, SmbLogin } from '../clients/smb-client.ts';
 import { resolveHostSteps } from './net-tools.ts';
+import type { MountFailure } from '../clients/smb-mount.ts';
 
 /** A drive letter (or a connection without one, Local '') to a share. */
-interface Mapping {
+export interface Mapping {
   readonly local: string;
   readonly server: string;
   readonly share: string;
@@ -45,6 +46,21 @@ const LETTERS = 'ZYXWVUTSRQPONMLKJIHGFED';
 
 const mappings = new WeakMap<Host, Mapping[]>();
 const mapped = (host: Host): Mapping[] => mappings.get(host) ?? [];
+const watchers = new Set<(host: Host) => void>();
+/** 0.133.0: the drives changed (net use, the explorer): their folders on the disk follow. */
+export function onDrivesChange(fn: (host: Host) => void): void { watchers.add(fn); }
+function setMapped(host: Host, list: Mapping[]): void {
+  mappings.set(host, list);
+  for (const fn of watchers) fn(host);
+}
+/** 0.133.0: the connections net use lists (the explorer shows the drives among them). */
+export const mappedDrives = (host: Host): readonly Mapping[] => mapped(host);
+/** The letters a new drive may take, Z: first (as `net use *`). */
+export const freeDrives = (host: Host): string[] => [...LETTERS].map((l) => `${l}:`).filter((l) => !mapped(host).some((m) => m.local === l));
+/** net use X: /delete, without its words. */
+export function unmapDrive(host: Host, local: string): void {
+  setMapped(host, mapped(host).filter((m) => m.local !== local));
+}
 
 const systemError = (code: number, text: string): string[] => [`System error ${code} has occurred.`, '', text, ''];
 
@@ -120,19 +136,24 @@ function remove(host: Host, local: string): string[] {
   const key = local.toUpperCase();
   const gone = all.filter((m) => m.local === key || (!m.local && `\\\\${m.server}\\${m.share}`.toLowerCase() === local.toLowerCase()));
   if (!gone.length) return ['The network connection could not be found.', '', 'More help is available by typing NET HELPMSG 2250.', ''];
-  mappings.set(host, all.filter((m) => !gone.includes(m)));
+  setMapped(host, all.filter((m) => !gone.includes(m)));
   return [`${local} was deleted successfully.`, ''];
 }
 
-/** Tree connect with that login; the drive is recorded when the server accepts it. */
-function* connect(host: Host, local: string, server: string, share: string, login: SmbLogin): Steps<string[]> {
+/** Tree connect with that login; the drive (or connection, local '') is recorded when the server accepts it (0.133.0: the explorer's too). */
+export function* mapDriveSteps(host: Host, local: string, server: string, share: string, login: SmbLogin): Steps<'NT_STATUS_OK' | MountFailure> {
   const r = yield* resolveHostSteps(host, server, 'windows');
-  if (r.kind !== 'ip') return systemError(53, NOT_FOUND_PATH);
+  if (r.kind !== 'ip') return 'NAME_NOT_FOUND';
   const tree = yield* smbCallSteps(host, r.ip, login, share, { op: 'tree' });
-  if (tree.status !== 'NT_STATUS_OK') return connectError(tree.status);
+  if (tree.status !== 'NT_STATUS_OK') return tree.status;
   const kept = mapped(host).filter((m) => !(local ? m.local === local : !m.local && sameShare(m, server, share)));
-  mappings.set(host, [...kept, { local, server, share, ip: r.ip, login }]);
-  return DONE;
+  setMapped(host, [...kept, { local, server, share, ip: r.ip, login }]);
+  return 'NT_STATUS_OK';
+}
+
+function* connect(host: Host, local: string, server: string, share: string, login: SmbLogin): Steps<string[]> {
+  const s = yield* mapDriveSteps(host, local, server, share, login);
+  return s === 'NT_STATUS_OK' ? DONE : s === 'NAME_NOT_FOUND' ? systemError(53, NOT_FOUND_PATH) : connectError(s);
 }
 
 interface UseArgs {

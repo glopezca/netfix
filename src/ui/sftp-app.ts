@@ -29,7 +29,7 @@ const size = (e: SftpEntry): string => (e.kind === 'dir' ? '' : e.size < KIB ? `
 const perms = (e: SftpEntry): string => `${e.kind === 'dir' ? 'd' : '-'}${'rwxrwxrwx'.split('').map((c, i) => ((e.mode >> (8 - i)) & 1 ? c : '-')).join('')}`;
 const date = (ms: number): string => new Date(ms).toISOString().replace('T', ' ').slice(0, 16);
 
-interface PaneOpts {
+export interface PaneOpts {
   readonly title: string;
   readonly path: string;
   readonly entries: readonly SftpEntry[];
@@ -41,7 +41,7 @@ interface PaneOpts {
   open(name: string): void;
 }
 
-function pane(o: PaneOpts): HTMLElement {
+export function pane(o: PaneOpts): HTMLElement {
   const sorted = [...o.entries].sort((a, b) => Number(b.kind === 'dir') - Number(a.kind === 'dir') || a.name.localeCompare(b.name));
   const row = (e: SftpEntry): HTMLElement => {
     const tr = el('tr', { class: e.name === o.selected ? 'is-current' : '', tabindex: '0', 'aria-selected': String(e.name === o.selected) },

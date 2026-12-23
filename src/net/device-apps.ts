@@ -9,7 +9,7 @@ import type { HostKind } from '../devices/kinds.ts';
 
 /** What the Configuración tab of each kind lists, in its order. */
 export const APPS_BY_KIND: Readonly<Record<HostKind, readonly FeatureId[]>> = {
-  pc: ['ip', 'browser', 'mail', 'ssh', 'sftp', 'linux', 'windows'],
+  pc: ['ip', 'browser', 'mail', 'ssh', 'sftp', 'explorer', 'linux', 'windows'],
   server: ['ip', ...SERVICE_IDS, 'firewall', 'linux', 'windows'],
   linuxrouter: ['firewall', 'vpn', ...SERVICE_IDS, 'linux', 'windows'],
 };
@@ -20,7 +20,7 @@ const ALWAYS: readonly FeatureId[] = ['sysctl'];
 const FRESH: readonly FeatureId[] = ['ip', 'files', 'log'];
 
 /** The PC client applications: one lab switch («apps») covers them all. */
-export const PC_APPS: readonly FeatureId[] = ['browser', 'mail', 'ssh', 'sftp'];
+export const PC_APPS: readonly FeatureId[] = ['browser', 'mail', 'ssh', 'sftp', 'explorer'];
 /** Off in a new PC: few labs use the mail client or SFTP. */
 const PC_OFF: readonly FeatureId[] = ['mail', 'sftp'];
 /** A longer list in a file is not a list of applications. */

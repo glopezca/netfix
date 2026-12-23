@@ -88,7 +88,7 @@ try {
   assert.match(await win.locator('.browser-view').innerText(), /530|usuario|contraseña|Permission denied/, 'no anonymous yet');
 
   // The Files app: the local card selected and Upload greyed before connecting; the remote one once connected.
-  await win.locator('.win-tab:has-text("Archivos")').click();
+  await win.locator('.win-tab[data-tab="sftp"]').click();
   const card = (n) => win.locator('.ft-pane').nth(n);
   assert.equal(await card(0).getAttribute('aria-current'), 'true', 'local card selected before connecting');
   assert.equal(await win.locator('.ft-actions button:text-is("Subir →")').isDisabled(), true);
