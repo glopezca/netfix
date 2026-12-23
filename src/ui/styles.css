@@ -762,6 +762,17 @@
   .ft-path { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--panel-2); overflow-x: auto; white-space: nowrap; }
   .ft-list tbody tr { cursor: pointer; }
   .ft-list td.num { text-align: right; white-space: nowrap; }
+  /* 0.133.0: the file explorer (places on the left, the folder on the right). */
+  .exp-field { flex: 1 1 320px; }
+  .ft-field input.exp-address { width: 100%; }
+  .exp-body { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 12px; }
+  .exp-places { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .exp-place { text-align: left; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .exp-place[aria-current="true"] { border-color: var(--accent); }
+  .exp-share { display: flex; gap: 4px; } .exp-share .exp-place { flex: 1 1 auto; min-width: 0; }
+  .exp-heading { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--ink-2, var(--ink)); }
+  .exp-msg { margin: 0; font-size: 13px; }
+  @media (max-width: 760px) { .exp-body { grid-template-columns: 1fr; } }
   @media (max-width: 760px) { .ft-panes { grid-template-columns: 1fr; } .ft-field input { width: 100%; } .ft-field { flex: 1 1 140px; } }
   @media (pointer: coarse) { .ft-list td { padding-block: 10px; } }
   .pane-part { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

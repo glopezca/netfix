@@ -86,6 +86,40 @@ export const SAMBA_DOCS: readonly DocPage[] = [
     ],
   },
   {
+    id: 'pc-explorador',
+    title: 'Explorador de archivos (SMB)',
+    summary: 'La aplicación de los PCs para ver sus carpetas y abrir recursos compartidos: smb:// o // en GNU/Linux (montados en /run/user/UID/gvfs, como Archivos de Ubuntu) y \\\\servidor\\recurso en Windows (una letra de unidad, como net use).',
+    markdownBase: MD,
+    blocks: [
+      p('El **Explorador de archivos** (una pestaña del PC, en Configuración → Aplicaciones) muestra las carpetas del equipo como el usuario de su terminal (alumno en GNU/Linux, user en Windows): una barra de dirección, los lugares a la izquierda y la carpeta a la derecha, con Nueva carpeta, Renombrar, Borrar y Actualizar. En la barra se escribe una ruta o la dirección de un **recurso compartido**; la forma depende del sistema del PC.'),
+      table(['Sistema', 'Dirección de un recurso', 'Dónde aparece'], [
+        ['GNU/Linux', '`smb://srv/publico` o `//srv/publico` (barras normales)', 'Montado en `/run/user/1000/gvfs/smb-share:server=srv,share=publico`, como hace Archivos (Nautilus) de Ubuntu con gvfs: solo lo ve ese usuario (700) y lo usan también la terminal y mc.'],
+        ['Windows', '`\\\\srv\\publico` (barras invertidas)', 'En una **letra de unidad** que se elige (Z:, Y:…), la misma conexión que `net use`: aparece en `net use` y en la terminal como `Z:`.'],
+      ]),
+      steps(
+        ['Escribe la dirección', 'GNU/Linux: `smb://srv/publico`; Windows: `\\\\srv\\publico`. Pulsa Intro o **Ir**.'],
+        ['Inicia sesión', 'Usuario y contraseña de una cuenta de Samba, o el usuario vacío para entrar como **invitado**. En Windows, elige también la letra de unidad.'],
+        ['Conecta', 'El recurso aparece en **Otras ubicaciones** (GNU/Linux) o en **Unidades de red** (Windows), con **Desmontar** o **Desconectar**.'],
+      ),
+      h('Dónde se monta en GNU/Linux'),
+      table(['Carpeta', 'Uso habitual en Ubuntu'], [
+        ['/run/user/UID/gvfs', 'Lo que monta el escritorio (Archivos, gio mount) para un usuario, sin sudo. Es lo que usa este explorador.'],
+        ['/mnt y /media', 'Montajes a mano con `sudo mount -t cifs //srv/publico /mnt/publico -o guest` (paquete cifs-utils) o discos extraíbles.'],
+        ['/mnt/samba (u otra de /mnt)', 'Montajes permanentes de `/etc/fstab`: `//srv/publico /mnt/samba cifs guest,uid=1000 0 0`.'],
+      ]),
+      p('En Windows, C: es la carpeta `/mnt/c` del disco del PC y cada unidad de red es `/mnt/LETRA` (Z: es `/mnt/z`). Las unidades conectadas con `net use` en la terminal aparecen también en el explorador, y al revés.'),
+      warn('Las barras', 'En GNU/Linux una dirección con barras invertidas no vale, ni en Windows una con barras normales: el explorador recuerda la forma correcta. Las operaciones las decide el servidor: un recurso de solo lectura responde «Permission denied» al crear o borrar.'),
+      table(['Mensaje', 'Causa'], [
+        ['No se encuentra el servidor «srv».', 'El nombre no se resuelve: nmbd parado, otra red (usa la dirección IP) o un nombre mal escrito.'],
+        ['Usuario o contraseña incorrectos.', 'La cuenta de Samba no existe (`smbpasswd -a`) o la contraseña no es esa.'],
+        ['El servidor no tiene el recurso «x».', 'El recurso no existe (`testparm -s` en el servidor).'],
+        ['Acceso denegado.', 'No estás en `valid users`, o entras como invitado a un recurso sin `guest ok`.'],
+        ['No se puede conectar con el servidor.', 'smbd parado o un cortafuegos en el 445.'],
+      ]),
+      exercise('Los dos sistemas', 'En el laboratorio de Samba, abre [publico] desde el explorador de PC1 (GNU/Linux) y crea una carpeta; luego ábrelo desde PC0 (Windows) en la unidad Y:.', 'PC1: `smb://srv/publico`, usuario vacío, Conectar, Nueva carpeta. En su terminal, `ls /run/user/1000/gvfs/` muestra `smb-share:server=srv,share=publico`. PC0: `\\\\srv\\publico`, letra Y:, Conectar; en cmd, `net use` lista `Y:  \\\\srv\\publico`.'),
+    ],
+  },
+  {
     id: 'srv-samba-clientes',
     title: 'Samba: acceder desde Windows y GNU/Linux',
     summary: 'Cómo se encuentra el servidor por su nombre, net view y net use en Windows, smbclient en GNU/Linux, y qué significa cada error.',

@@ -28,6 +28,7 @@ import { hostPanels } from '../net/pkg-units.ts';
 import { browserApp, mailApp } from './pc-apps.ts';
 import { sshApp } from './ssh-app.ts';
 import { sftpApp } from './sftp-app.ts';
+import { explorerApp } from './explorer-app.ts';
 import { iosWebSettings } from './ios-web-settings.ts';
 import { Cloud } from '../devices/cloud.ts';
 import { cloudTabs } from './cloud-window.ts';
@@ -217,7 +218,8 @@ function openHostWindow(placed: Placed, h: Host, app: WindowHost, again?: { init
   const svcTab = (render: () => HTMLElement): Tab[] => (panels.length ? [{ id: 'svc', label: t('win.services'), render }] : []);
   const svc: Tab[] = h instanceof Server ? svcTab(() => servicesTab(h, app, panels)) : svcTab(() => pcServicesTab(h, app, panels));
   const pcApps: Tab[] = h instanceof Pc ? [{ id: 'web', label: t('win.browser'), render: () => browserApp(h, app) }, { id: 'mail', label: t('win.mail'), render: () => mailApp(h, app) },
-    { id: 'ssh', label: t('ssh.tab'), render: () => sshApp(h, app) }, { id: 'sftp', label: t('sftp.tab'), render: () => sftpApp(h, app) }].filter((tab) => has(tab.id === 'web' ? 'browser' : tab.id as FeatureId)) : [];
+    { id: 'ssh', label: t('ssh.tab'), render: () => sshApp(h, app) }, { id: 'sftp', label: t('sftp.tab'), render: () => sftpApp(h, app) },
+    { id: 'explorer', label: t('exp.tab'), render: () => explorerApp(h, app) }].filter((tab) => has(tab.id === 'web' ? 'browser' : tab.id as FeatureId)) : [];
   const config: Tab = { id: 'apps', label: t('dev.tab'), render: () => deviceConfig(h, () => app.afterCommand()) };
   const tabs: Tab[] = [settingsTab, ifTab, ...(h instanceof LinuxRouter ? svc : [...svc, ...(has('ip') ? [ipTab] : []), ...pcApps]), ...order.filter(has).map(terminal), config];
   openHosts.set(h.id, { placed, app });

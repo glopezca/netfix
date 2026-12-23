@@ -8,7 +8,7 @@ import { KNOWN_DEVICE_KINDS, declaredTabs, type DeviceKind } from '../net/device
 
 /** The kinds a policy may name: built-in and declared ones (net/device-kinds.ts), live. */
 export const DEVICE_KINDS: readonly DeviceKind[] = KNOWN_DEVICE_KINDS;
-const BUILTIN_TABS = ['host', 'ifaces', 'cli', 'web', 'ip', 'svc', 'mail', 'ssh', 'sftp', 'linux', 'windows', 'apps', 'isp', 'lines'] as const;
+const BUILTIN_TABS = ['host', 'ifaces', 'cli', 'web', 'ip', 'svc', 'mail', 'ssh', 'sftp', 'explorer', 'linux', 'windows', 'apps', 'isp', 'lines'] as const;
 /** A window tab: a built-in one or one of a declared kind. */
 export type TabId = string;
 const isTab = (x: unknown): x is TabId => typeof x === 'string' && ((BUILTIN_TABS as readonly string[]).includes(x) || DEVICE_KINDS.some((k) => declaredTabs(k)?.includes(x)));

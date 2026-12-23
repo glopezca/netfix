@@ -29,6 +29,7 @@ function walk(dir: Dir, path: string, out: FileRecord[]): void {
     if (node.kind === 'file' && node.dirty && !node.generated) out.push({ ...meta, kind: 'file', content: node.content });
     else if (node.kind === 'link' && node.dirty) out.push({ ...meta, kind: 'link', target: node.target });
     else if (node.kind === 'dir') {
+      if (node.mount?.owner) continue; // a mounted share: not the lab's
       if (node.dirty) out.push({ ...meta, kind: 'dir' });
       walk(node, p, out);
     }
