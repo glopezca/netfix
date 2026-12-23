@@ -242,3 +242,19 @@ test('0.130.0: the browser as an FTP client: anonymous index, a login at 530, a 
   assert.equal(refused.kind, 'error');
   assert.match(refused.kind === 'error' ? refused.message : '', /^550 Permission denied\. .*modo pasivo/);
 });
+
+test('0.131.1: an FTP index draws only valid sizes and dates, and its //host links stay FTP (review LOWs)', async () => {
+  const { indexPage, parseFtpUrl } = await import('../../src/clients/browser-ftp.ts');
+  const { resolveLink } = await import('../../src/web/url.ts');
+  const u = parseFtpUrl('ftp://172.20.0.10/pub/');
+  assert.ok(u);
+  const odd = [
+    { name: 'raro.txt', kind: 'file', size: Number('x'), mtime: 1e20, mode: 0o644, uid: 0, gid: 0 },
+    { name: 'bien.txt', kind: 'file', size: 2048, mtime: Date.UTC(2026, 11, 23, 10, 0), mode: 0o644, uid: 0, gid: 0 },
+  ] as unknown as Parameters<typeof indexPage>[3];
+  const body = indexPage(u, 'anonymous', '/pub/', odd, '220 (vsFTPd 3.0.5)').body;
+  assert.match(body, /bien\.txt<\/a><\/td><td>2\.0 KB<\/td><td>2026-12-23 10:00<\/td>/);
+  assert.match(body, /raro\.txt<\/a><\/td><td><\/td><td><\/td>/, 'no NaN size, no throw on a bad date');
+  assert.equal(resolveLink('ftp://172.20.0.10/pub/', '//172.20.0.11/x'), 'ftp://172.20.0.11/x');
+  assert.equal(resolveLink('http://srv/a', '//cdn/x'), 'http://cdn/x');
+});
