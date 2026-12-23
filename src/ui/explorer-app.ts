@@ -7,19 +7,16 @@ import { el } from './dom.ts';
 import { button, iconButton, input, select } from './forms.ts';
 import type { AfterChange } from './host-ip.ts';
 import type { Pc } from '../devices/pc.ts';
-import type { Host } from '../devices/host.ts';
 import type { SftpEntry } from '../net/packets.ts';
 import type { UserInfo } from '../bash/types.ts';
 import type { Vfs } from '../bash/vfs.ts';
-import { defaultLinuxUser, hostSystem, hostUsers } from '../shells/host-system.ts';
-import { usersDir, windowsAccount } from '../shells/win-system.ts';
-import { windowsConsoleUser } from '../shells/console-account.ts';
-import { drive, type Steps } from '../net/live-wait.ts';
+import { hostSystem } from '../shells/host-system.ts';
 import { t } from '../i18n/t.ts';
 import { pane } from './sftp-app.ts';
 import { ANONYMOUS, type SmbLogin } from '../clients/smb-client.ts';
-import { driveDir, gvfsMount, gvfsMounts, parseAddress, shownPath, smbDirMount, smbShareSteps, type MountFailure } from '../clients/smb-mount.ts';
-import { freeDrives, mapDriveSteps, mappedDrives, onDrivesChange, unmapDrive } from '../shells/win-smb.ts';
+import { parseAddress, shownPath, type MountFailure } from '../clients/smb-mount.ts';
+import { closeShare, connectShare, openShares, shareMountedAt, terminalAccount } from '../clients/smb-shares.ts';
+import { freeDrives } from '../shells/win-smb.ts';
 
 type Os = 'linux' | 'windows';
 /** A share the address bar asked for that is not mounted yet: the form asks how to connect. */
@@ -39,22 +36,8 @@ interface Ctx {
 }
 
 const join = (dir: string, name: string): string => (dir === '/' ? `/${name}` : `${dir}/${name}`);
-const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** The drives net use maps are folders of the disk (Z: is /mnt/z, as C: is /mnt/c), mounted again whenever they change. */
-function syncDrives(host: Host): void {
-  const fs = hostSystem(host).fs;
-  const user = account(host, fs)?.user;
-  if (!user) return;
-  const maps = mappedDrives(host).filter((m) => m.local);
-  const mnt = fs.tryLookup('/mnt')?.kind === 'dir' ? fs.readdir('/mnt') : [];
-  for (const name of mnt) if (!maps.some((m) => driveDir(m.local) === `/mnt/${name}`)) fs.unmount(`/mnt/${name}`); // only remote trees go
-  for (const m of maps) {
-    try { fs.mountRemote(driveDir(m.local), smbDirMount({ host, ip: m.ip, login: m.login, share: m.share }, user)); } catch { /* a real folder there stays */ }
-  }
-}
-onDrivesChange(syncDrives);
 
 function failure(f: MountFailure, w: Want): string {
   switch (f) {
@@ -67,27 +50,11 @@ function failure(f: MountFailure, w: Want): string {
   }
 }
 
-/** Where a share is mounted already (its gvfs folder, its drive's), or null. */
-function mountedAt(c: Ctx, w: Want): string | null {
-  if (c.os === 'windows') {
-    const m = mappedDrives(c.pc).find((x) => x.local && same(x.server, w.server) && same(x.share, w.share));
-    return m ? driveDir(m.local) : null;
-  }
-  return gvfsMounts(c.fs, c.user.uid).find((m) => same(m.server, w.server) && same(m.share, w.share))?.path ?? null;
-}
-
-type Mounted = { readonly path: string; readonly done: string } | { readonly fail: string };
-
-function* mountSteps(c: Ctx, w: Want, login: SmbLogin, letter: string): Steps<Mounted> {
-  if (c.os === 'windows') {
-    const s = yield* mapDriveSteps(c.pc, letter, w.server, w.share, login);
-    if (s !== 'NT_STATUS_OK') return { fail: failure(s, w) };
-    return { path: driveDir(letter), done: t('exp.mapped', { drive: letter, unc: `\\\\${w.server}\\${w.share}` }) };
-  }
-  const ref = yield* smbShareSteps(c.pc, w.server, w.share, login);
-  if (typeof ref === 'string') return { fail: failure(ref, w) };
-  const path = gvfsMount(c.fs, c.user, w.server, w.share, ref);
-  return { path, done: t('exp.mounted', { path }) };
+/** Opens the share: a message of where it went, or why not. */
+async function mount(c: Ctx, w: Want, login: SmbLogin, letter: string): Promise<{ readonly path: string; readonly done: string } | { readonly fail: string }> {
+  const r = await connectShare(c.pc, w.server, w.share, login, letter);
+  if ('fail' in r) return { fail: failure(r.fail, w) };
+  return { path: r.path, done: c.os === 'windows' ? t('exp.mapped', { drive: letter, unc: `\\\\${w.server}\\${w.share}` }) : t('exp.mounted', { path: r.path }) };
 }
 
 function addressBar(c: Ctx): HTMLElement {
@@ -96,7 +63,7 @@ function addressBar(c: Ctx): HTMLElement {
     const a = parseAddress(c.os, addr.value, c.home);
     if (a.kind === 'bad') { c.s.msg = t(c.os === 'windows' ? 'exp.hintWindows' : 'exp.hintLinux'); c.redraw(); return; }
     if (a.kind === 'path') { c.go(a.path); return; }
-    const at = mountedAt(c, a);
+    const at = shareMountedAt(c.pc, a.server, a.share);
     if (at) { c.go(a.rest ? join(at, a.rest) : at); return; }
     c.s.want = a;
     c.s.msg = '';
@@ -119,7 +86,7 @@ function connectForm(c: Ctx, w: Want): HTMLElement {
     const login = user.value.trim() ? { user: user.value.trim(), password: pass.value } : ANONYMOUS;
     pass.value = '';
     c.s.busy = true;
-    void drive(c.pc.hooks, mountSteps(c, w, login, letter.value)).then((r) => {
+    void mount(c, w, login, letter.value).then((r) => {
       c.s.busy = false;
       if ('fail' in r) { c.s.msg = r.fail; c.redraw(); return; }
       c.s.want = null;
@@ -147,9 +114,7 @@ function places(c: Ctx): HTMLElement {
   const leave = (path: string): void => { if (c.s.dir === path || c.s.dir.startsWith(`${path}/`)) c.s.dir = c.home; };
   const share = (label: string, dir: string, off: () => void): HTMLElement =>
     el('div', { class: 'exp-share' }, place(label, dir), button(t(c.os === 'windows' ? 'exp.disconnect' : 'exp.eject'), () => { off(); leave(dir); c.redraw(); }, 'btn btn-small'));
-  const shares = c.os === 'windows'
-    ? mappedDrives(c.pc).filter((m) => m.local).map((m) => share(`${m.share} (\\\\${m.server}) (${m.local})`, driveDir(m.local), () => unmapDrive(c.pc, m.local)))
-    : gvfsMounts(c.fs, c.user.uid).map((m) => share(t('exp.shareOn', { share: m.share, server: m.server }), m.path, () => c.fs.unmount(m.path)));
+  const shares = openShares(c.pc).map((m) => share(m.drive ? `${m.share} (\\\\${m.server}) (${m.drive})` : t('exp.shareOn', { share: m.share, server: m.server }), m.path, () => closeShare(c.pc, m.path)));
   const disk = c.os === 'windows' ? place(t('exp.localDisk'), '/mnt/c') : place(t('exp.computer'), '/');
   return el('nav', { class: 'exp-places', 'aria-label': t('exp.places') }, place(t('exp.home'), c.home), disk,
     el('div', { class: 'exp-heading' }, t(c.os === 'windows' ? 'exp.network' : 'exp.other')), ...(shares.length ? shares : [el('p', { class: 'muted' }, t('exp.noShares'))]));
@@ -187,22 +152,10 @@ function actions(c: Ctx): HTMLElement {
     iconButton(t('sftp.refresh'), 'refresh', () => run(() => undefined)));
 }
 
-/** Who the explorer works as: the terminal's user (C:\Users\NAME on Windows, ~ on GNU/Linux). */
-function account(pc: Host, fs: Vfs): { readonly user: UserInfo; readonly home: string } | null {
-  const users = hostUsers(pc);
-  if (pc.os !== 'windows') {
-    const u = users.find((x) => x.name === defaultLinuxUser(pc));
-    return u ? { user: u, home: u.home } : null;
-  }
-  const name = windowsConsoleUser(pc);
-  const u = windowsAccount(users, name, defaultLinuxUser(pc));
-  return u ? { user: u, home: fs.tryLookup(usersDir(name))?.kind === 'dir' ? usersDir(name) : u.home } : null;
-}
-
 export function explorerApp(pc: Pc, app: AfterChange): HTMLElement {
   const root = el('div', { class: 'pane ft explorer' });
   const fs = hostSystem(pc).fs;
-  const acct = account(pc, fs);
+  const acct = terminalAccount(pc);
   if (!acct) return root;
   const { user, home } = acct;
   const os: Os = pc.os;
