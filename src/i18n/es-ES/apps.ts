@@ -68,6 +68,7 @@ export const APPS_ES = {
   'sftp.hostKey': 'El servidor {host} no es conocido.\nHuella de su clave: {fp}\n¿Confías en él y quieres guardarla en known_hosts?',
   'sftp.askName': 'Nombre:',
   'sftp.confirmDelete': '¿Borrar «{name}» del servidor?',
+  'sftp.confirmDeleteLocal': '¿Borrar «{name}» del equipo local?',
   'sftp.log': 'Mensajes',
 } as const;
 

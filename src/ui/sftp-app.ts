@@ -1,6 +1,6 @@
 /** PC app "Files (FTP/SFTP)" (FileZilla-like): quick connect bar (protocol, host…), message log, local and remote panes. */
 import { el } from './dom.ts';
-import { button, input, select } from './forms.ts';
+import { button, iconButton, input, select } from './forms.ts';
 import type { AfterChange } from './host-ip.ts';
 import type { Pc } from '../devices/pc.ts';
 import type { SftpEntry } from '../net/packets.ts';
@@ -64,19 +64,24 @@ function pane(o: PaneOpts): HTMLElement {
   return card;
 }
 
+/** 0.132.0: what was last typed in each app's bar (not the password), so a redraw does not put SFTP, 22 and admin back. */
+interface BarValues { readonly proto: string; readonly host: string; readonly user: string; readonly port: string; readonly mode: string }
+const typed = new WeakMap<FileTransfer, BarValues>();
+
 function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unknown>) => void): HTMLElement {
-  const host = input({ placeholder: '10.0.0.2', 'aria-label': t('ssh.host') });
-  const user = input({ value: 'admin', 'aria-label': t('ssh.user') });
+  const last = typed.get(ft);
+  const host = input({ placeholder: '10.0.0.2', value: last?.host ?? '', 'aria-label': t('ssh.host') });
+  const user = input({ value: last?.user ?? 'admin', 'aria-label': t('ssh.user') });
   const pass = input({ type: 'password', autocomplete: 'off', 'aria-label': t('sftp.password') });
-  const port = input({ value: '22', inputmode: 'numeric', class: 'ft-port', 'aria-label': t('ssh.port') });
+  const port = input({ value: last?.port ?? '22', inputmode: 'numeric', class: 'ft-port', 'aria-label': t('ssh.port') });
   // 0.127.0: SFTP or FTP, as FileZilla's site protocol; changing it moves an untouched port to its default.
   // 0.128.0: and each FTP security mechanism an extension registers (services/ftp-security.ts), on FTP's port.
-  const proto = select([['sftp', 'SFTP'], ['ftp', 'FTP'], ...ftpClientSecurities().map((c): [string, string] => [c.id, c.label])], 'sftp');
+  const proto = select([['sftp', 'SFTP'], ['ftp', 'FTP'], ...ftpClientSecurities().map((c): [string, string] => [c.id, c.label])], last?.proto ?? 'sftp');
   proto.setAttribute('aria-label', t('sftp.protocol'));
   // 0.129.0: FTP's transfer mode, as FileZilla's site settings (Default: passive, active if the server refuses it).
-  const mode = select([['', t('sftp.modeDefault')], ['active', t('sftp.modeActive')], ['passive', t('sftp.modePassive')]], '');
+  const mode = select([['', t('sftp.modeDefault')], ['active', t('sftp.modeActive')], ['passive', t('sftp.modePassive')]], last?.mode ?? '');
   mode.setAttribute('aria-label', t('sftp.mode'));
-  mode.disabled = true;
+  mode.disabled = proto.value === 'sftp';
   proto.addEventListener('change', () => {
     if (port.value === '22' || port.value === '21') port.value = proto.value === 'sftp' ? '22' : '21';
     mode.disabled = proto.value === 'sftp';
@@ -84,6 +89,7 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
   const go = (): void => {
     const protocol = proto.value;
     const m = mode.value;
+    typed.set(ft, { proto: protocol, host: host.value, user: user.value, port: port.value, mode: m });
     const transferMode: { transferMode?: FtpDataMode } = m === 'active' || m === 'passive' ? { transferMode: m } : {};
     run(ft.connectSteps({ host: host.value.trim(), port: Number(port.value) || (protocol === 'sftp' ? 22 : 21), user: user.value.trim(), password: pass.value, protocol, ...transferMode }, {
       hostKey: (h, fp) => globalThis.confirm(t('sftp.hostKey', { host: h, fp })),
@@ -148,11 +154,12 @@ export function sftpApp(pc: Pc, app: AfterChange): HTMLElement {
     // Upload and download need the server: greyed out until a connection is made.
     const offline = (b: HTMLButtonElement): HTMLButtonElement => { b.disabled = ft.session === null; return b; };
     const actions = el('div', { class: 'row-actions ft-actions' },
-      offline(button(t('sftp.upload'), () => need(localSel, (n) => run(ft.uploadSteps(n))))), offline(button(t('sftp.download'), () => need(remoteSel, (n) => run(ft.downloadSteps(n))))),
-      button(t('sftp.mkdir'), () => { const n = globalThis.prompt(t('sftp.askName')); if (n) act('mkdir', n); }, 'btn btn-small'),
-      button(t('sftp.rename'), () => need(sel(), (n) => { const to = globalThis.prompt(t('sftp.askName'), n); if (to) act('rename', n, to); }), 'btn btn-small'),
-      button(t('sftp.delete'), () => need(sel(), (n) => { if (globalThis.confirm(t('sftp.confirmDelete', { name: n }))) act('delete', n); }), 'btn btn-small danger'),
-      button(t('sftp.refresh'), refresh, 'btn btn-small'));
+      offline(iconButton(t('sftp.upload'), 'upload', () => need(localSel, (n) => run(ft.uploadSteps(n))))), offline(iconButton(t('sftp.download'), 'download', () => need(remoteSel, (n) => run(ft.downloadSteps(n))))),
+      iconButton(t('sftp.mkdir'), 'folderNew', () => { const n = globalThis.prompt(t('sftp.askName')); if (n) act('mkdir', n); }),
+      iconButton(t('sftp.rename'), 'rename', () => need(sel(), (n) => { const to = globalThis.prompt(t('sftp.askName'), n); if (to) act('rename', n, to); })),
+      // 0.132.0: Borrar's glyph is a red X; its text keeps the usual colour.
+      iconButton(t('sftp.delete'), 'remove', () => need(sel(), (n) => { if (globalThis.confirm(t(onRemote ? 'sftp.confirmDelete' : 'sftp.confirmDeleteLocal', { name: n }))) act('delete', n); }), true),
+      iconButton(t('sftp.refresh'), 'refresh', refresh));
     root.replaceChildren(connectBar(ft, redraw, run), log, el('div', { class: 'ft-panes' }, local, remote), actions);
     log.scrollTop = log.scrollHeight;
   };

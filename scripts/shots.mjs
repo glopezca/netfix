@@ -1,5 +1,5 @@
 // Captures the help screenshots (local panel and WebGUI of each service) as WebP into assets/docs/<id>.<es|en>.webp.
-// Usage: node scripts/shots.mjs   (then npm run build embeds them through scripts/gen-shots.mjs)
+// Usage: node scripts/shots.mjs [ftp]   (ftp: only the PC's FTP clients; then npm run build embeds them through scripts/gen-shots.mjs)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
@@ -14,8 +14,8 @@ let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(join(process.env.PLAYWRIGHT_PATH ?? `${process.env.HOME}/.npm-global/lib/node_modules`, 'playwright')); }
 
 const MAX_WIDTH = 900;
-const LOCALES = { es: { locale: 'es-ES', services: 'Servicios', browser: 'Navegador', admin: 'Gestión web del servidor', apply: 'Aplicar', on: 'Activado', save: 'Guardar cambios' },
-  en: { locale: 'en-GB', services: 'Services', browser: 'Browser', admin: 'Server web management', apply: 'Apply', on: 'Enabled', save: 'Save settings' } };
+const LOCALES = { es: { locale: 'es-ES', services: 'Servicios', browser: 'Navegador', files: 'Archivos', admin: 'Gestión web del servidor', apply: 'Aplicar', on: 'Activado', save: 'Guardar cambios' },
+  en: { locale: 'en-GB', services: 'Services', browser: 'Browser', files: 'Files', admin: 'Server web management', apply: 'Apply', on: 'Enabled', save: 'Save settings' } };
 /** Local panel: a Servicios sub-tab (`subnav`) or a main tab (`tab`), scrolled to `focus`. WebGUI: the page (`web`) of the web management, opened from a PC. */
 const SHOTS = [
   { id: 'dns-panel', subnav: 'DNS', focus: '.dns-mode' }, { id: 'dns-webgui', web: 'dns', focus: '.web-adm-modes' },
@@ -94,7 +94,7 @@ try {
       await save(s.id, await win.screenshot());
     };
 
-    for (const [labId, lab] of Object.entries(LABS)) {
+    for (const [labId, lab] of Object.entries(process.argv[2] === 'ftp' ? {} : LABS)) {
       const mine = (x) => (x.lab ?? 'servidores') === labId;
       await page.locator('select.select').first().selectOption(labId);
       await page.waitForTimeout(300);
@@ -153,6 +153,46 @@ try {
       }
       await win.locator('.win-close').click();
     }
+
+    // 0.132.0: the PC's FTP clients in the «ftp» lab: the Files app logged in as ana after an upload, and mc's FTP link.
+    await page.locator('select.select').first().selectOption('ftp');
+    await page.waitForTimeout(400);
+    const term = async (cmd) => { await page.locator('.terminal:visible input.term-input').fill(cmd); await page.keyboard.press('Enter'); await page.waitForTimeout(300); };
+    // The server as the mission leaves it: uploads allowed and passive mode on (the lab starts with both off).
+    await page.dblclick('g.device:has-text("SRV")');
+    await win.locator('.win-tab:has-text("GNU/Linux")').click();
+    for (const cmd of ['sudo -i', 'netfix', "sed -i 's/^#write_enable=YES/write_enable=YES/; /^pasv_enable=NO/d' /etc/vsftpd.conf", 'systemctl restart vsftpd']) await term(cmd);
+    await win.locator('.win-close').click();
+    await page.dblclick('g.device:has-text("PC1")');
+    await win.locator('.win-tab:has-text("GNU/Linux")').click();
+    await term('echo "Informe de la práctica" > informe.txt');
+    await win.locator(`.win-tab:has-text("${L.files}")`).click();
+    await win.locator('.ft-bar select').first().selectOption('ftp');
+    await win.locator('.ft-bar input').nth(0).fill('172.20.0.10');
+    await win.locator('.ft-bar input').nth(1).fill('ana');
+    await win.locator('.ft-bar input[type="password"]').fill('ana1');
+    await win.locator('.ft-bar button').first().click();
+    await page.waitForTimeout(700);
+    await win.locator('.ft-pane').nth(0).locator('tr', { hasText: 'informe.txt' }).click();
+    await win.locator('.ft-actions button').first().click();
+    await page.waitForTimeout(700);
+    await win.locator('.ft-pane').nth(1).click({ position: { x: 4, y: 4 } });
+    await page.waitForTimeout(300);
+    await save('files-ftp', await win.screenshot());
+    await win.locator('.win-tab:has-text("GNU/Linux")').click();
+    await term('mc ~ ~');
+    await page.waitForTimeout(500);
+    for (const k of ['F9', 'ArrowDown', 'p']) { await page.keyboard.press(k); await page.waitForTimeout(200); }
+    await save('mc-ftp-link', await win.screenshot());
+    await page.keyboard.type('ana@172.20.0.10');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await page.keyboard.type('ana1');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(700);
+    await save('mc-ftp-panel', await win.screenshot());
+    await page.keyboard.press('F10');
+    await win.locator('.win-close').click();
 
     await page.close();
   }

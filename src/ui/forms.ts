@@ -1,6 +1,6 @@
 /** Small form and table builders for the device windows. All text goes through textContent. */
 import { t } from '../i18n/t.ts';
-import { el } from './dom.ts';
+import { el, svg } from './dom.ts';
 
 let uid = 0;
 export function nextId(prefix: string): string {
@@ -27,6 +27,23 @@ export function select(options: readonly (readonly [string, string])[], value?: 
 export function button(label: string, onClick: () => void, cls = 'btn'): HTMLButtonElement {
   const b = el('button', { type: 'button', class: cls }, label);
   b.addEventListener('click', onClick);
+  return b;
+}
+
+/** 0.132.0: outline glyphs (24×24, stroked) for the file operations' buttons. */
+export const GLYPHS = {
+  upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  folderNew: 'M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5',
+  rename: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  remove: 'M6 6l12 12M18 6L6 18',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
+} as const;
+
+/** A button with an outline glyph before its label (`danger`: the glyph red, the label the usual colour). */
+export function iconButton(label: string, glyph: keyof typeof GLYPHS, onClick: () => void, danger = false): HTMLButtonElement {
+  const b = button(label, onClick, `btn btn-small btn-icon${danger ? ' btn-delete' : ''}`);
+  b.prepend(svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: GLYPHS[glyph] })));
   return b;
 }
 
