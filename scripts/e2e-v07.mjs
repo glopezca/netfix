@@ -89,9 +89,9 @@ try {
 
   // 2. Changing language while reading the docs keeps the docs open, now in the other language.
   await page.click('button.seg:has-text("Help")');
-  await page.waitForSelector('.doc-group:has-text("GNU/Linux Terminal")');
+  await page.waitForSelector('.doc-group:has-text("Networking concepts")');
   await page.selectOption('.select-lang', 'es-ES');
-  await page.waitForSelector('.doc-group:has-text("Terminal GNU/Linux")');
+  await page.waitForSelector('.doc-group:has-text("Conceptos de red")');
   assert.equal(await page.getAttribute('#app', 'data-view'), 'docs');
   assert.equal(await page.locator('button.seg[aria-pressed="true"]:has-text("Ayuda")').count(), 1);
   await page.selectOption('.select-lang', 'en-GB');

@@ -16,17 +16,30 @@ export interface OutlineGroup {
 
 export const OUTLINE: readonly OutlineGroup[] = [
   { id: 'netfix', title: 'Netfix', sections: [[null, ['inicio', 'dibujo', 'guardar', 'simulacion', 'configuracion', 'usuarios', 'huevos']]] },
-  { id: 'pc', title: 'PC', icon: 'pc', sections: [[null, ['pc-ip', 'pc-equipo', 'pc-apps', 'windows-cmd']]] },
+  {
+    id: 'pc', title: 'PC', icon: 'pc', sections: [
+      ['Equipo', ['pc-ip', 'pc-equipo']],
+      ['Terminal Windows', ['windows-cmd']],
+      ['Midnight Commander', ['mc']],
+      ['Terminal GNU/Linux', ['linux-intro', 'linux-ficheros', 'linux-programas', 'linux-red', 'linux-apt', 'nano', 'vim']],
+      ['bash: lenguaje', ['bash-sintaxis', 'bash-expansiones', 'bash-control', 'bash-funciones', 'bash-redirecciones']],
+      ['bash: referencia', ['bash-variables', 'bash-opciones', 'bash-interactivo', 'bash-53', 'bash-builtins']],
+      ['Navegador y correo', ['pc-apps']],
+      // Clients by service: graphical first, then text (mc), then the terminal.
+      ['SSH, SFTP y FTP', ['pc-archivos', 'pc-mc-remoto', 'pc-ftp', 'srv-sftp']],
+      ['Samba/SMB', ['srv-samba-clientes']],
+    ],
+  },
   {
     id: 'servidor', title: 'Servidor', icon: 'server', sections: [
       ['General', ['srv-intro']],
-      ['SSH', ['srv-ssh', 'srv-ssh-claves', 'srv-sshd-config', 'srv-sftp']],
-      ['FTP', ['srv-ftp']],
+      ['SSH', ['srv-ssh', 'srv-ssh-claves', 'srv-sshd-config']],
       ['DHCP', ['srv-dhcp']],
       ['DNS', ['srv-dns', 'srv-dns-names']],
       ['HTTP', ['srv-http', 'srv-apache', 'srv-webadmin', 'srv-roundcube']],
       ['Correo', ['srv-mail']],
-      ['Samba', ['srv-samba', 'srv-samba-clientes', 'win-compartir']],
+      ['FTP', ['srv-ftp']],
+      ['Samba', ['srv-samba', 'win-compartir']],
       ['Configuración y registros', ['srv-config-logs']],
     ],
   },
@@ -35,12 +48,5 @@ export const OUTLINE: readonly OutlineGroup[] = [
   { id: 'linuxrouter', title: 'Router GNU/Linux', icon: 'linuxrouter', sections: [['Parámetros', ['linux-router']], ['Cortafuegos', ['linux-nftables']], ['VPN', ['linux-wireguard']]] },
   { id: 'nube', title: 'WAN del ISP', icon: 'cloud', sections: [[null, ['inet-cloud', 'inet-dns']]] },
   { id: 'red', icon: 'network', title: 'Conceptos de red', sections: [[null, ['red-broadcast', 'red-nombres', 'inet-trace']]] },
-  { id: 'linux', icon: 'terminal', title: 'Terminal GNU/Linux', sections: [[null, ['linux-intro', 'linux-ficheros', 'linux-programas', 'linux-red', 'linux-apt']], ['Midnight Commander', ['mc']], ['Editores', ['nano', 'vim']]] },
-  {
-    id: 'bash', icon: 'script', title: 'GNU bash 5.3', sections: [
-      ['Lenguaje', ['bash-sintaxis', 'bash-expansiones', 'bash-control', 'bash-funciones', 'bash-redirecciones']],
-      ['Referencia', ['bash-variables', 'bash-opciones', 'bash-interactivo', 'bash-53', 'bash-builtins']],
-    ],
-  },
   labsOutline('es-ES', 'Laboratorios'),
 ];

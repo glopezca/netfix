@@ -85,13 +85,13 @@ test('the Help tab and man follow the interface language', async () => {
   const { setLocale } = await import('../../src/i18n/locale.ts');
   try {
     setLocale('en-GB');
-    assert.equal(docGroups().find((g) => g.id === 'linux')?.title, 'GNU/Linux Terminal');
+    assert.equal(docGroups().find((g) => g.id === 'servidor')?.title, 'Server');
     assert.equal(findPage('ios-ipsec')?.id, 'ios-ipsec');
     assert.match(manPage('ls') ?? '', /SEE ALSO\n\s+The Help tab/);
     assert.match(manPage('bash') ?? '', /version 5\.3\.20 in Netfix/);
     assert.ok(searchDocs('wireguard').length > 0);
     setLocale('es-ES');
-    assert.equal(docGroups().find((g) => g.id === 'linux')?.title, 'Terminal GNU/Linux');
+    assert.equal(docGroups().find((g) => g.id === 'servidor')?.title, 'Servidor');
     assert.match(manPage('ls') ?? '', /La pestaña Ayuda/);
   } finally {
     setLocale('es-ES');
