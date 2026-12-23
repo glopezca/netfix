@@ -26,7 +26,7 @@ export const OUTLINE: readonly OutlineGroup[] = [
       ['bash: referencia', ['bash-variables', 'bash-opciones', 'bash-interactivo', 'bash-53', 'bash-builtins']],
       ['Navegador y correo', ['pc-apps']],
       // Clients by service: graphical first, then text (mc), then the terminal.
-      ['SSH, SFTP y FTP', ['pc-archivos', 'pc-mc-remoto', 'pc-ftp', 'srv-sftp']],
+      ['SSH, SFTP y FTP', ['pc-archivos', 'pc-mc-remoto', 'pc-ftp', 'srv-sftp', 'pc-ssh']],
       ['Samba/SMB', ['srv-samba-clientes']],
     ],
   },

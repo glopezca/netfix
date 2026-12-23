@@ -96,6 +96,12 @@ try {
   await win.locator('.ft-actions button:text-is("Nueva carpeta")').click();
   await page.waitForTimeout(200);
   assert.match(await card(0).innerText(), /apuntes/, 'New folder on the local card');
+  await card(0).locator('tr', { hasText: 'apuntes' }).click();
+  const asked = new Promise((r) => page.once('dialog', (d) => { r(d.message()); void d.accept(); }));
+  await win.locator('.ft-actions button:text-is("Borrar")').click();
+  assert.match(await asked, /equipo local/, 'Borrar on the local card asks about the local site');
+  await page.waitForTimeout(200);
+  assert.doesNotMatch(await card(0).innerText(), /apuntes/);
   await win.locator('select').first().selectOption('ftp');
   await win.locator('input[aria-label="Servidor"], input[placeholder="10.0.0.2"]').first().fill('172.20.0.10');
   await win.locator('.ft-bar input').nth(1).fill('ana');
@@ -103,6 +109,12 @@ try {
   await win.locator('.ft-bar button').first().click();
   await page.waitForTimeout(400);
   assert.equal(await card(1).getAttribute('aria-current'), 'true', 'the remote card once connected');
+  // 0.132.0: the bar keeps what was typed; each operation has its glyph, Borrar's X in red and its text not.
+  assert.equal(await win.locator('.ft-bar select').first().inputValue(), 'ftp', 'the protocol stays FTP after connecting');
+  assert.equal(await win.locator('.ft-actions button.btn-icon svg').count(), 6);
+  const del = win.locator('.ft-actions button.btn-delete');
+  const [ink, x] = await del.evaluate((b) => [getComputedStyle(b).color, getComputedStyle(b.querySelector('svg')).stroke]);
+  assert.notEqual(ink, x, `the X red, the label not: ${ink} / ${x}`);
   assert.equal(await win.locator('.ft-actions button:text-is("Subir →")').isDisabled(), false);
   await card(0).click({ position: { x: 4, y: 4 } });
   await page.waitForTimeout(200);

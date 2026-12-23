@@ -1,6 +1,6 @@
 /** Documentación: Midnight Commander y los editores nano y vim de la Terminal GNU/Linux. */
 import type { DocPage } from './types.ts';
-import { check, code, exercise, h, list, note, p, steps, table, term, tip, warn } from './types.ts';
+import { check, code, exercise, h, list, note, p, shot, steps, table, term, tip, warn } from './types.ts';
 
 export const NANO_KEYS: readonly (readonly [string, string])[] = [
   ['Ctrl+O', 'Guardar (Write Out): confirma o cambia el nombre y pulsa Intro'],
@@ -101,15 +101,17 @@ export const EDITOR_DOCS: readonly DocPage[] = [
   {
     id: 'pc-mc-remoto',
     title: 'mc como cliente FTP, SFTP y SSH',
-    summary: 'Midnight Commander en modo texto como cliente: un panel en otra máquina por FTP, SFTP o SSH (Shell link), y F5 y F6 para copiar y mover.',
+    summary: 'Midnight Commander en modo texto como cliente, paso a paso: un panel en otra máquina por FTP, SFTP o SSH (Shell link), copiar y mover con F5 y F6, y el modo pasivo.',
     markdownBase: 'https://github.com/glopezca/netfix/blob/main/',
     blocks: [
       p('Después del gráfico, el cliente **de texto**: Midnight Commander abre en uno de sus paneles los ficheros de otra máquina, y se copia entre los dos paneles como en local. Sus teclas se explican en **Midnight Commander (mc)**.'),
-      h('Conectar'),
-      p('Se abre con **F9** › **Izquierdo** (o **Derecho**) › **conexión por FTP**, **conexión por SSH** o **conexión por SFTP**.'),
-      p('Como en mc: pide la máquina (`usuario@IP`, `usuario:contraseña@IP`, con `:puerto` y `/carpeta` opcionales) y la contraseña si falta; FTP sin usuario entra como anónimo. Ese panel muestra los archivos del servidor (título `ftp://`, `sh://` o `sftp://`), con el otro panel en el equipo: F5 y F6 copian y mueven entre los dos, F7 y F8 actúan en el servidor; «..» en su raíz vuelve a la carpeta local. La línea de órdenes no ejecuta nada en un panel remoto. FTP necesita vsftpd en el servidor (`sudo apt install vsftpd`); SSH y SFTP, su servicio SSH. La conexión por SSH va por SFTP, no por FISH'),
+      h('Conectar paso a paso'),
+      steps(['Abre mc', 'En la Terminal GNU/Linux del PC, `mc`. El panel en el que estés (Tab cambia) será el del servidor.'], ['Abre el menú', '**F9** › **Izquierdo** (o **Derecho**) con ↓ › **conexión por FTP** (tecla p), **conexión por SSH** (h) o **conexión por SFTP** (t).'], ['Escribe la máquina', '`usuario@IP`, con `:puerto` y `/carpeta` si hacen falta (`ana@172.20.0.10/pub`). Por FTP, sin usuario entra como anónimo.'], ['La contraseña', 'mc la pide («FTP: Contraseña requerida para ana») y la muestra con asteriscos; también vale `usuario:contraseña@IP`.'], ['Trabaja', 'El título del panel es `ftp://ana@172.20.0.10/home/ana` (o `sftp://`, `sh://`). Marca con Insert o + y copia con **F5** o mueve con **F6** hacia el otro panel; **F7** crea una carpeta y **F8** borra en el servidor.'], ['Vuelve', 'La fila «..» de la carpeta inicial devuelve el panel a tu equipo.']),
+      shot('mc-ftp-link', 'La conexión por FTP de mc: el diálogo pide la máquina.'),
+      shot('mc-ftp-panel', 'El panel izquierdo en ftp://ana@172.20.0.10, el derecho en la carpeta del PC.'),
+      table(['Conexión', 'Protocolo y puerto', 'Qué hace falta en el servidor'], [['conexión por FTP', 'FTP, 21 (activo o pasivo)', 'vsftpd en marcha; para subir, write_enable=YES'], ['conexión por SFTP', 'SFTP, 22', 'sshd con su Subsystem sftp'], ['conexión por SSH (Shell link)', 'SSH, 22 (FISH: órdenes de shell por la sesión)', 'sshd y una cuenta con shell']]),
       h('Modo pasivo'),
-      p('Opciones › sistema de archivos Virtual (VFS) › usar modo Pasivo (activado por defecto) elige el modo de las conexiones FTP; Opciones › Guardar configuración lo deja para la próxima vez.'),
+      p('Opciones › sistema de archivos Virtual (VFS) › **usar modo Pasivo** (activado por defecto) elige el modo de las conexiones FTP: desmárcalo para el activo (PORT). Opciones › Guardar configuración lo deja para la próxima vez en ~/.config/mc/ini.'),
     ],
   },
   {

@@ -70,5 +70,6 @@ export const APPS_EN: Readonly<Record<AppsKey, string>> = {
   'sftp.hostKey': 'The server {host} is unknown.\nKey fingerprint: {fp}\nDo you trust it and want to save it in known_hosts?',
   'sftp.askName': 'Name:',
   'sftp.confirmDelete': 'Delete “{name}” from the server?',
+  'sftp.confirmDeleteLocal': 'Delete «{name}» from the local site?',
   'sftp.log': 'Messages',
 };

@@ -1,6 +1,6 @@
 /** Documentación: el PC (configuración IP, nombre, navegador y correo, Terminal Windows), en estilo guiado. */
 import type { DocGroup } from './types.ts';
-import { check, code, exercise, figure, h, list, note, p, steps, table, term, tip, warn } from './types.ts';
+import { check, code, exercise, figure, h, list, note, p, shot, steps, table, term, tip, warn } from './types.ts';
 
 const MD = 'https://github.com/glopezca/netfix/blob/main/';
 
@@ -189,16 +189,23 @@ export const CLIENT_DOCS: DocGroup = {
     {
       id: 'pc-archivos',
       title: 'Archivos (FTP/SFTP) y Cliente SSH',
-      summary: 'Los clientes gráficos del PC: la app Archivos (como FileZilla) para FTP y SFTP, con su panel local y remoto, y el Cliente SSH (como PuTTY).',
+      summary: 'Los clientes gráficos del PC, paso a paso: la app Archivos (como FileZilla) por FTP y SFTP, sus opciones, sus paneles y botones, y el Cliente SSH (como PuTTY).',
       markdownBase: MD,
       blocks: [
-        p('Los clientes **gráficos** del PC van primero: no hay órdenes que recordar y su registro enseña lo que viaja por la red. Se activan en la Configuración del equipo (**Archivos (FTP/SFTP)**, **Cliente SSH**) y aparecen como pestañas de su ventana.'),
+        p('Los clientes **gráficos** del PC van primero: no hay órdenes que recordar y su registro enseña lo que viaja por la red. Se activan en la **Configuración** del equipo (**Archivos (FTP/SFTP)**, **Cliente SSH**) y aparecen como pestañas de su ventana.'),
         h('Archivos (FTP/SFTP)'),
-        p('La app **Archivos (FTP/SFTP)** del PC (como FileZilla): Protocolo FTP y puerto 21; su registro muestra cada orden (USER, PASS ****, LIST, RETR, STOR…) y su respuesta. El panel resaltado es donde actúan Nueva carpeta, Renombrar y Borrar: el local antes de conectar, el remoto al conectar; un clic en el otro panel lo cambia. Subir y Descargar están en gris hasta conectar.'),
-        p('Archivos (FTP/SFTP) (como FileZilla): Protocolo SFTP (puerto 22) o FTP (puerto 21, vsftpd; el registro muestra las órdenes USER, PASS, LIST, RETR, STOR… y la contraseña viaja en claro); conexión rápida, panel local y remoto, subir, descargar, nueva carpeta, renombrar y borrar; pregunta por la huella del servidor la primera vez.'),
-        p('Para FTP, el modo de transferencia es **Por defecto** (pasivo y, si el servidor lo rechaza, activo), **Activo** o **Pasivo**; el registro muestra PASV o PORT y su respuesta.'),
+        p('Como FileZilla: arriba, la barra de conexión; debajo, los **Mensajes** (cada orden y su respuesta) y dos paneles, **Equipo local** a la izquierda y **Servidor** a la derecha; al pie, los botones de las operaciones.'),
+        shot('files-ftp', 'Archivos conectado por FTP a SRV como ana en el laboratorio «Servidor FTP»: el panel Servidor resaltado, los Mensajes con USER, PASS ****, PASV, LIST y STOR (la subida de informe.txt).'),
+        steps(['Ábrelo', 'Doble clic en el PC → pestaña **Archivos (FTP/SFTP)**.'], ['Elige el protocolo', '**FTP** (vsftpd, puerto 21) o **SFTP** (sshd, puerto 22). Si no habías tocado el puerto, cambia solo.'], ['Escribe el servidor y la cuenta', '**Servidor** (IP o nombre), **Usuario** y **Contraseña**. Para el FTP anónimo, usuario `anonymous` y cualquier contraseña.'], ['Elige el modo (solo FTP)', '**Modo de transferencia**: Por defecto, Activo o Pasivo (véase la tabla).'], ['Conecta', '**Conexión rápida** (o Intro en la contraseña). Por SFTP, la primera vez pregunta si confías en la huella del servidor. El panel Servidor muestra tu carpeta y queda resaltado.']),
+        table(['Opción', 'Qué es'], [['Protocolo', 'SFTP (por SSH, todo cifrado) o FTP (la contraseña y los datos en claro). Las extensiones pueden añadir FTPS.'], ['Servidor · Usuario · Contraseña', 'La máquina (`192.168.1.10`, `srv.aula.lab`) y la cuenta con la que entrar. La contraseña no se guarda.'], ['Puerto', '22 para SFTP, 21 para FTP, u otro si el servidor escucha en él.'], ['Modo de transferencia', '**Por defecto**: pasivo (PASV) y, si el servidor lo rechaza, activo (PORT). **Activo** o **Pasivo**: solo ese; si el servidor lo rechaza, falla el listado.'], ['Desconectar', 'Cierra la sesión (QUIT en FTP): el panel Servidor queda «Sin conexión.».']]),
+        h('Paneles y botones'),
+        p('Un clic elige un fichero; doble clic (o Intro) abre una carpeta, y la fila «..» sube un nivel. El panel **resaltado** es el que usan los botones Nueva carpeta, Renombrar y Borrar: antes de conectar, el local; al conectar, el del servidor; un clic en el otro panel (en su borde o dentro) lo cambia.'),
+        table(['Botón', 'Qué hace'], [['Subir →', 'Copia el fichero elegido en Equipo local a la carpeta abierta del servidor (STOR). En gris hasta conectar.'], ['← Descargar', 'Copia el fichero elegido en Servidor a la carpeta local (RETR). En gris hasta conectar.'], ['Nueva carpeta · Renombrar', 'En el panel resaltado (MKD, RNFR/RNTO en el servidor).'], ['Borrar (✕ rojo)', 'Borra el fichero o la carpeta vacía elegidos en el panel resaltado, tras preguntar.'], ['Actualizar', 'Vuelve a pedir el listado del servidor.']]),
+        warn('Si falla', '«530 Login incorrect.»: usuario o contraseña (o el usuario está en /etc/ftpusers). «550 Permission denied.» al subir: el servidor no tiene write_enable=YES. Sin listado en modo Pasivo: el servidor tiene pasv_enable=NO; usa Por defecto o Activo.'),
+        check('Compruébalo', 'En el servidor, `sudo cat /var/log/vsftpd.log` muestra «OK LOGIN» y «OK UPLOAD» con la dirección del PC.'),
         h('Cliente SSH'),
-        p('Cliente SSH (como PuTTY): sesiones guardadas, una terminal por sesión, generación de pares de claves y lista de hosts conocidos con su huella.'),
+        p('Como PuTTY: abre una terminal del servidor con el usuario del PC, guarda sesiones y gestiona pares de claves.'),
+        steps(['Sesión', '**Servidor**, **Puerto** (22), **Usuario** y, si quieres, la **Clave privada** (por defecto, las de ~/.ssh y luego la contraseña); **Abrir**.'], ['La primera vez', 'Acepta la huella del servidor: queda en **Hosts conocidos** (known_hosts).'], ['Guárdala', 'Con un **Nombre de la sesión**, **Guardar sesión**; **Cargar** la vuelve a rellenar.'], ['Claves', '**Generar clave** (tipo, fichero y frase de paso opcional) y **Copiar pública** para pegarla en ~/.ssh/authorized_keys del servidor.']),
       ],
     },
   ],

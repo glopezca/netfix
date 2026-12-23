@@ -80,5 +80,5 @@ test('the outline places every page exactly once: devices in palette order, sect
   // The PC: its terminals after cmd, then the browser and mail, then the clients by service (graphical, text, terminal).
   const pc = OUTLINE.find((g) => g.id === 'pc')?.sections ?? [];
   assert.deepEqual(pc.map(([s]) => s), ['Equipo', 'Terminal Windows', 'Midnight Commander', 'Terminal GNU/Linux', 'bash: lenguaje', 'bash: referencia', 'Navegador y correo', 'SSH, SFTP y FTP', 'Samba/SMB']);
-  assert.deepEqual(pc.find(([s]) => s === 'SSH, SFTP y FTP')?.[1], ['pc-archivos', 'pc-mc-remoto', 'pc-ftp', 'srv-sftp']);
+  assert.deepEqual(pc.find(([s]) => s === 'SSH, SFTP y FTP')?.[1], ['pc-archivos', 'pc-mc-remoto', 'pc-ftp', 'srv-sftp', 'pc-ssh']);
 });

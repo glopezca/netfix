@@ -1,6 +1,6 @@
 /** Documentation: the PC (IP configuration, name, web browser and mail, Windows Terminal), in guided style. */
 import type { DocGroup } from '../types.ts';
-import { check, code, exercise, figure, h, list, note, p, steps, table, term, tip, warn } from '../types.ts';
+import { check, code, exercise, figure, h, list, note, p, shot, steps, table, term, tip, warn } from '../types.ts';
 
 const MD = 'https://github.com/glopezca/netfix/blob/main/';
 
@@ -189,16 +189,23 @@ export const CLIENT_DOCS: DocGroup = {
     {
       id: 'pc-archivos',
       title: 'Files (FTP/SFTP) and SSH client',
-      summary: 'The PC\'s graphical clients: the Files app (like FileZilla) for FTP and SFTP, with its local and remote panes, and the SSH client (like PuTTY).',
+      summary: 'The PC\'s graphical clients, step by step: the Files app (like FileZilla) over FTP and SFTP, its options, panes and buttons, and the SSH client (like PuTTY).',
       markdownBase: MD,
       blocks: [
-        p('The PC\'s **graphical** clients come first: there are no commands to remember and their log shows what travels over the network. They are turned on in the device\'s Settings (**Files (FTP/SFTP)**, **SSH client**) and appear as tabs of its window.'),
+        p('The PC\'s **graphical** clients come first: there are no commands to remember and their log shows what travels over the network. They are turned on in the device\'s **Settings** (**Files (FTP/SFTP)**, **SSH client**) and appear as tabs of its window.'),
         h('Files (FTP/SFTP)'),
-        p('The PC\'s **Files (FTP/SFTP)** app (like FileZilla): Protocol FTP and port 21; its log shows each command (USER, PASS ****, LIST, RETR, STOR…) and its reply. The highlighted pane is where New folder, Rename and Delete act: the local one before connecting, the remote one on connecting; a click on the other pane switches it. Upload and Download stay grey until connected.'),
-        p('Files (FTP/SFTP) (like FileZilla): Protocol SFTP (port 22) or FTP (port 21, vsftpd; the log shows the USER, PASS, LIST, RETR, STOR… commands and the password travels in clear); quick connect, local and remote panes, upload, download, new folder, rename and delete; asks about the server’s fingerprint the first time.'),
-        p('For FTP, the transfer mode is **Default** (passive and, if the server refuses it, active), **Active** or **Passive**; the log shows PASV or PORT and its reply.'),
+        p('Like FileZilla: at the top, the connection bar; below it, the **Messages** (each command and its reply) and two panes, **Local site** on the left and **Remote site** on the right; at the foot, the operations\' buttons.'),
+        shot('files-ftp', 'Files connected over FTP to SRV as ana in the «FTP server» lab: the Remote site pane highlighted, the Messages with USER, PASS ****, PASV, LIST and STOR (the upload of informe.txt).'),
+        steps(['Open it', 'Double-click the PC → **Files (FTP/SFTP)** tab.'], ['Choose the protocol', '**FTP** (vsftpd, port 21) or **SFTP** (sshd, port 22). If you had not changed the port, it follows.'], ['Type the server and the account', '**Server**, **User** and **Password**. For anonymous FTP, user `anonymous` and any password.'], ['Choose the mode (FTP only)', '**Transfer mode**: Default, Active or Passive (see the table).'], ['Connect', '**Quickconnect** (or Enter in the password). Over SFTP, the first time it asks whether you trust the server\'s fingerprint. The Remote site pane shows your folder and is highlighted.']),
+        table(['Option', 'What it is'], [['Protocol', 'SFTP (over SSH, all encrypted) or FTP (password and data in clear). Extensions can add FTPS.'], ['Server · User · Password', 'The machine (`192.168.1.10`, `srv.aula.lab`) and the account to log in with. The password is not kept.'], ['Port', '22 for SFTP, 21 for FTP, or another one if the server listens on it.'], ['Transfer mode', '**Default**: passive (PASV) and, if the server refuses it, active (PORT). **Active** or **Passive**: only that one; if the server refuses it, the listing fails.'], ['Disconnect', 'Ends the session (QUIT over FTP): the Remote site pane is «Not connected.».']]),
+        h('Panes and buttons'),
+        p('A click selects a file; a double click (or Enter) opens a folder, and the «..» row goes up a level. The **highlighted** pane is the one New folder, Rename and Delete use: the local one before connecting, the remote one on connecting; a click on the other pane (on its border or inside) switches it.'),
+        table(['Button', 'What it does'], [['Upload →', 'Copies the file selected in Local site to the server\'s open folder (STOR). Grey until connected.'], ['← Download', 'Copies the file selected in Remote site to the local folder (RETR). Grey until connected.'], ['New folder · Rename', 'In the highlighted pane (MKD, RNFR/RNTO on the server).'], ['Delete (red ✕)', 'Deletes the file or empty folder selected in the highlighted pane, after asking.'], ['Refresh', 'Asks the server for the listing again.']]),
+        warn('If it fails', '«530 Login incorrect.»: user or password (or the user is in /etc/ftpusers). «550 Permission denied.» on upload: the server lacks write_enable=YES. No listing in Passive mode: the server has pasv_enable=NO; use Default or Active.'),
+        check('Check it', 'On the server, `sudo cat /var/log/vsftpd.log` shows «OK LOGIN» and «OK UPLOAD» with the PC\'s address.'),
         h('SSH client'),
-        p('SSH client (like PuTTY): saved sessions, one terminal per session, key-pair generation and a list of known hosts with their fingerprints.'),
+        p('Like PuTTY: it opens a terminal on the server as the PC\'s user, saves sessions and manages key pairs.'),
+        steps(['Session', '**Server**, **Port** (22), **User** and, if you wish, the **Private key** (by default, those in ~/.ssh and then the password); **Open**.'], ['The first time', 'Accept the server\'s fingerprint: it is kept in **Known hosts** (known_hosts).'], ['Save it', 'With a **Session name**, **Save session**; **Load** fills it in again.'], ['Keys', '**Generate key** (type, file and optional passphrase) and **Copy public** to paste it into the server\'s ~/.ssh/authorized_keys.']),
       ],
     },
   ],

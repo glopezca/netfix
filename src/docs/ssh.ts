@@ -134,4 +134,19 @@ export const SSH_DOCS: readonly DocPage[] = [
       exercise('Entrega la tarea', 'En el laboratorio «Server: DHCP, DNS, web, correo y SSH», crea en PC1 un fichero tarea.txt y súbelo al home de admin en SRV, primero con sftp y después con scp como copia.txt.', '`echo hola > tarea.txt`; `sftp admin@srv.aula.lab`, `put tarea.txt` («Uploading tarea.txt to /home/admin/tarea.txt»), `bye`. Después `scp tarea.txt admin@srv.aula.lab:copia.txt`. En SRV, `ls ~admin` muestra copia.txt y tarea.txt.'),
     ],
   },
+  {
+    id: 'pc-ssh',
+    title: 'ssh (terminal)',
+    summary: 'La orden ssh de OpenSSH: conectarse, ejecutar una orden remota, sus opciones (-p, -l, -i, -o) y los mensajes que da.',
+    markdownBase: MD,
+    blocks: [
+      p('`ssh` abre una terminal en otra máquina por el puerto 22, cifrada, desde la Terminal GNU/Linux o la Terminal Windows del PC (Windows trae el mismo cliente OpenSSH). El servidor se prepara en **Servidor › SSH**.'),
+      h('Paso a paso'),
+      steps(['Conéctate', '`ssh usuario@servidor` (IP o nombre). Sin `usuario@`, el tuyo del PC.'], ['La primera vez', 'Responde **yes** a «Are you sure you want to continue connecting»: la huella queda en ~/.ssh/known_hosts.'], ['Entra', 'La contraseña (no se ve al escribirla) o tu par de claves. El indicador pasa a ser el del servidor (`ana@srv:~$`).'], ['Sal', '`exit` o Ctrl+D: vuelves al PC con el estado de salida de la sesión.']),
+      term('shell', 'alumno@pc1:~$ ssh -p 22 ana@172.20.0.10 hostname\nana@172.20.0.10\'s password:\nsrv'),
+      table(['Opción u orden', 'Efecto'], [['ssh USUARIO@SERVIDOR', 'Abre una sesión interactiva.'], ['ssh USUARIO@SERVIDOR ORDEN…', 'Ejecuta la orden en el servidor, muestra su salida y vuelve (su estado de salida es el de ssh).'], ['-p PUERTO', 'Puerto de sshd si no es el 22 (en sftp y scp es -P mayúscula).'], ['-l USUARIO', 'El usuario, como USUARIO@ delante del servidor.'], ['-i CLAVE', 'La clave privada con la que entrar (puede repetirse).'], ['-o StrictHostKeyChecking=accept-new|yes|no', 'Qué hacer con una huella nueva: guardarla sin preguntar, negarse o aceptarla sin guardarla.'], ['-o PasswordAuthentication=no · PubkeyAuthentication=no', 'Solo con claves · solo con contraseña.'], ['-o BatchMode=yes', 'No pregunta nada (para scripts): falla si haría falta una contraseña.'], ['-o UserKnownHostsFile=FICHERO · IdentityFile=CLAVE · User= · Port=', 'Las mismas opciones de ssh_config en la orden.'], ['-V', 'La versión de OpenSSH.']]),
+      table(['Mensaje', 'Causa'], [['Permission denied, please try again.', 'Contraseña errónea; a la tercera, «Permission denied (publickey,password).».'], ['Connection refused', 'sshd parado o en otro puerto (prueba -p).'], ['Could not resolve hostname', 'El nombre no está en el DNS: usa la IP.'], ['Host key verification failed.', 'Respondiste no a la huella o cambió (ver «SSH con pares de claves»).']]),
+      tip('Sin contraseña', '`ssh-keygen` crea el par y `ssh-copy-id usuario@servidor` copia la pública: lo explica «SSH con pares de claves».'),
+    ],
+  },
 ];

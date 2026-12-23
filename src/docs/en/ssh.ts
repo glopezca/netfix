@@ -134,4 +134,19 @@ export const SSH_DOCS: readonly DocPage[] = [
       exercise('Hand in the assignment', 'In the «Server: DHCP, DNS, web, mail and SSH» lab, create a file tarea.txt on PC1 and upload it to admin’s home on SRV, first with sftp and then with scp as copia.txt.', '`echo hola > tarea.txt`; `sftp admin@srv.aula.lab`, `put tarea.txt` (“Uploading tarea.txt to /home/admin/tarea.txt”), `bye`. Then `scp tarea.txt admin@srv.aula.lab:copia.txt`. On SRV, `ls ~admin` shows copia.txt and tarea.txt.'),
     ],
   },
+  {
+    id: 'pc-ssh',
+    title: 'ssh (terminal)',
+    summary: 'OpenSSH\'s ssh command: connecting, running a remote command, its options (-p, -l, -i, -o) and the messages it gives.',
+    markdownBase: MD,
+    blocks: [
+      p('`ssh` opens an encrypted terminal on another machine over port 22, from the PC\'s GNU/Linux Terminal or Windows Terminal (Windows ships the same OpenSSH client). The server is set up in **Server › SSH**.'),
+      h('Step by step'),
+      steps(['Connect', '`ssh user@server` (IP or name). Without `user@`, your PC user.'], ['The first time', 'Answer **yes** to «Are you sure you want to continue connecting»: the fingerprint is kept in ~/.ssh/known_hosts.'], ['Log in', 'The password (not shown as you type) or your key pair. The prompt becomes the server\'s (`ana@srv:~$`).'], ['Leave', '`exit` or Ctrl+D: back on the PC with the session\'s exit status.']),
+      term('shell', 'alumno@pc1:~$ ssh -p 22 ana@172.20.0.10 hostname\nana@172.20.0.10\'s password:\nsrv'),
+      table(['Option or command', 'Effect'], [['ssh USER@SERVER', 'Opens an interactive session.'], ['ssh USER@SERVER COMMAND…', 'Runs the command on the server, shows its output and returns (its exit status is ssh\'s).'], ['-p PORT', 'sshd\'s port if it is not 22 (in sftp and scp it is capital -P).'], ['-l USER', 'The user, like USER@ before the server.'], ['-i KEY', 'The private key to log in with (may be repeated).'], ['-o StrictHostKeyChecking=accept-new|yes|no', 'What to do with a new fingerprint: save it without asking, refuse, or accept it without saving it.'], ['-o PasswordAuthentication=no · PubkeyAuthentication=no', 'Keys only · password only.'], ['-o BatchMode=yes', 'Asks nothing (for scripts): fails if a password would be needed.'], ['-o UserKnownHostsFile=FILE · IdentityFile=KEY · User= · Port=', 'The same ssh_config options on the command line.'], ['-V', 'OpenSSH\'s version.']]),
+      table(['Message', 'Cause'], [['Permission denied, please try again.', 'Wrong password; on the third, «Permission denied (publickey,password).».'], ['Connection refused', 'sshd stopped or on another port (try -p).'], ['Could not resolve hostname', 'The name is not in the DNS: use the IP.'], ['Host key verification failed.', 'You answered no to the fingerprint or it changed (see «SSH with key pairs»).']]),
+      tip('Without a password', '`ssh-keygen` makes the pair and `ssh-copy-id user@server` copies the public key: see «SSH with key pairs».'),
+    ],
+  },
 ];

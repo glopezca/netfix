@@ -737,6 +737,10 @@
   .fw-form { margin: 10px 0; }
   .fw-form summary { cursor: pointer; font-weight: 600; padding: 6px 0; min-height: 32px; }
   .btn.danger { color: var(--err, #b42318); border-color: currentColor; }
+  /* 0.132.0: file operations with an outline glyph before the label; Borrar's X red, its text the usual colour. */
+  .btn-icon { display: inline-flex; align-items: center; gap: 6px; }
+  .btn-icon svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .btn-icon.btn-delete svg { stroke: var(--err, #b42318); stroke-width: 2; }
   label.inline { display: inline-flex; gap: 6px; align-items: center; }
 
   /* PC apps: SSH client and file transfer (SFTP) */
