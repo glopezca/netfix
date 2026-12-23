@@ -2,8 +2,8 @@
 
 /** Resolves a link found in a page against the page's URL ("ayuda.html", "/x", "../y", "?q=1", "http://h/y"). */
 export function resolveLink(base: string, href: string): string {
-  if (/^https?:\/\//i.test(href)) return href;
-  const m = /^(https?:\/\/)?([^/?#]+)([^?#]*)/i.exec(base);
+  if (/^(?:https?|ftp):\/\//i.test(href)) return href;
+  const m = /^((?:https?|ftp):\/\/)?([^/?#]+)([^?#]*)/i.exec(base);
   const origin = `${m?.[1] ?? 'http://'}${m?.[2] ?? ''}`;
   const basePath = m?.[3] || '/';
   if (href.startsWith('//')) return `http:${href}`;

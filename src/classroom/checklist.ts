@@ -75,7 +75,7 @@ const cidr: Field = (v, at) => {
   return v;
 };
 const httpUrl: Field = (v, at) => {
-  if (typeof v !== 'string' || v.length > MAX_TEXT || !/^http:\/\/[^\s/]+(\/\S*)?$/.test(v)) invalid(`${at} debe ser una URL http://`);
+  if (typeof v !== 'string' || v.length > MAX_TEXT || !/^(?:http|ftp):\/\/[^\s/]+(\/\S*)?$/.test(v)) invalid(`${at} debe ser una URL http:// o ftp://`);
   return v;
 };
 const status: Field = (v, at) => {

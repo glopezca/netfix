@@ -19,6 +19,9 @@ import { createShell } from '../shells/factory.ts';
 import { setWindowsWins } from '../net/win-wins.ts';
 import type { DnsRecord } from '../services/config.ts';
 import { MISSION_PLANS } from './mission-plans.ts';
+import { FileTransfer } from '../clients/file-transfer.ts';
+import { hostSystem, hostUsers } from '../shells/host-system.ts';
+import { FTP_LAB_IP } from '../net/labs-ftp.ts';
 import type { MissionPlan } from './mission-plans.ts';
 
 export interface Mission extends MissionPlan {
@@ -180,6 +183,23 @@ function solveDnsForward(t: Topology): void {
   t.settle();
 }
 
+/** ftp: anonymous read, writing, passive back on with its ports; ana uploads with ftp.exe (PC0) and the Files app (PC1). */
+function solveFtp(t: Topology): void {
+  const srv = host(t, 'SRV');
+  if (!(srv instanceof Server)) throw new Error('mission: SRV is not a server');
+  rootScript(srv, `sed -i 's/^anonymous_enable=NO/anonymous_enable=YES/; s/^#write_enable=YES/write_enable=YES/; /^pasv_enable=NO/d' /etc/vsftpd.conf
+printf 'pasv_min_port=40000\\npasv_max_port=40100\\n' >> /etc/vsftpd.conf
+systemctl restart vsftpd`);
+  const win = createShell(host(t, 'PC0'), 'windows');
+  for (const line of ['echo Entrega de Ana> entrega.txt', `ftp ${FTP_LAB_IP.srv}`, 'ana', 'ana1', 'put entrega.txt', 'bye']) win.run(line);
+  const pc1 = host(t, 'PC1');
+  const acct = hostUsers(pc1).find((u) => u.uid >= 1000) ?? hostUsers(pc1)[0];
+  if (!acct) return;
+  hostSystem(pc1).fs.writeFile(`${acct.home}/informe.txt`, 'Informe de Ana\n', { uid: acct.uid, gid: acct.gid, groups: [] });
+  const ft = new FileTransfer(pc1, hostSystem(pc1).fs, acct);
+  if (ft.connect({ host: FTP_LAB_IP.srv, port: 21, user: 'ana', password: 'ana1', protocol: 'ftp' }, { hostKey: () => true, passphrase: () => null })) ft.upload('informe.txt');
+}
+
 const CHANGES: Readonly<Record<string, Changes>> = {
   basico: { start: (t) => ios(t, 'GW', 'ip dhcp pool LAN\n no default-router\n no dns-server') },
   'basico-linux': { start: breakBasicoLinux },
@@ -187,6 +207,7 @@ const CHANGES: Readonly<Record<string, Changes>> = {
   'reservas-linux': { start: breakReservasLinux },
   relay: { start: breakRelay },
   cliente: { start: breakClient },
+  ftp: { solve: solveFtp },
   'nombres-lan': { solve: solveNamesLan },
   'nombres-resolved': { solve: solveNamesResolved },
   'dns-reenvio': { start: breakForwarders, solve: solveDnsForward },

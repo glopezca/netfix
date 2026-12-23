@@ -257,4 +257,19 @@ export class FileTransfer {
     if (r.status !== 'ok') { this.fail(`${op} ${path}`, r); return false; }
     return true;
   }
+
+  /** 0.130.0: mkdir, rename or delete on the local side (the selected card), as the PC's user; false with its error logged. */
+  local(op: 'mkdir' | 'delete' | 'rename', name: string, to?: string): boolean {
+    const path = joinPath(this.localDir, name);
+    try {
+      if (op === 'mkdir') this.fs.mkdir(path, this.cred);
+      else if (op === 'rename') this.fs.rename(path, joinPath(this.localDir, to ?? name), this.cred);
+      else this.fs.remove(path, this.cred, false, this.fs.tryLookup(path, this.cred)?.kind === 'dir');
+    } catch (e) {
+      this.add('error', `Error: ${op} ${path}: ${e instanceof Error ? e.message : 'failure'}`);
+      return false;
+    }
+    this.add('status', `Status: ${op === 'delete' ? 'Deleted' : op === 'mkdir' ? 'Created directory' : 'Renamed'} "${path}"${to ? ` to "${to}"` : ''}`);
+    return true;
+  }
 }

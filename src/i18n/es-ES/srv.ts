@@ -76,6 +76,7 @@ export const SRV_ES = {
   'files.hint': 'Los ficheros tal como están ahora en el disco (cat como root). Los cambios hechos en los paneles o en el terminal se ven al actualizar.',
   'files.mdns': 'mDNS (avahi-daemon)',
   'files.winbind': 'winbind',
+  'srv.groupTail': 'Ficheros y registros',
   'files.ftp': 'FTP (vsftpd.conf)',
   'ftp.tab': 'FTP',
   'ftp.box': 'Servicio FTP',

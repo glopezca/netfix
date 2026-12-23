@@ -7,7 +7,7 @@ export type LabGroupId = 'dhcp' | 'switching' | 'services' | 'names' | 'internet
 const groups: [LabGroupId, string[]][] = [
   ['dhcp', ['basico', 'basico-linux', 'reservas', 'reservas-linux', 'relay', 'cliente']],
   ['switching', ['vlans', 'stp', 'snooping']],
-  ['services', ['servidores', 'ssh-sftp', 'samba']],
+  ['services', ['servidores', 'ssh-sftp', 'ftp', 'samba']],
   ['names', ['nombres-lan', 'nombres-redes', 'nombres-resolved', 'dns-reenvio']],
   ['internet', ['internet', 'vpn-ipsec', 'vpn-wireguard']],
   ['security', ['linux-dmz', 'bastionado']],

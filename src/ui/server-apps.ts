@@ -1,4 +1,4 @@
-/** Server → Servicios: SSH first, then DHCP, DNS, HTTP, Correo, FTP (with apt), Samba (with apt), SMB (Windows sharing), Configuración and Registros. */
+/** Server → Servicios: SSH first, then DHCP, DNS, mDNS, HTTP, Correo, FTP (with apt), Samba (with apt), SMB (Windows sharing), Configuración and Registros. */
 import { localized } from '../services/default-site.ts';
 import { t } from '../i18n/t.ts';
 import { firewallPanel, sysctlPanel } from './firewall-panel.ts';
@@ -49,13 +49,14 @@ function servicePanels(server: Server, app: AfterChange): { id: string; label: s
     { id: 'ssh', label: 'SSH', render: () => sshPanel(server, app) },
     { id: 'dhcp', label: 'DHCP', render: () => dhcpPanel(server, app) },
     { id: 'dns', label: 'DNS', render: () => dnsPanel(server, app) },
+    // 0.130.0: similar services together: the names (DNS, mDNS), the web and mail, file transfer and sharing.
+    { id: 'mdns', label: t('mdns.tab'), render: () => mdnsPanel(server, app).root },
     { id: 'http', label: 'HTTP', render: () => httpPanel(server, app) },
     { id: 'mail', label: t('srv.mail'), render: () => mailPanel(server, app) },
     // apt install vsftpd: its own panel (0.129.0).
     { id: 'ftp', label: t('ftp.tab'), render: () => ftpPanel(server, app).root },
     // apt install samba (Ubuntu): its own panel, beside the files and the logs of smbd and nmbd.
     { id: 'samba', label: t('smb.tab'), render: () => sambaPanel(server, app).root },
-    { id: 'mdns', label: t('mdns.tab'), render: () => mdnsPanel(server, app).root },
     { id: 'winbind', label: t('wbd.tab'), render: () => winbindPanel(server, app).root },
     // Windows Server with file and printer sharing ticked in its Configuración tab.
     { id: 'winshare', label: t('wsh.tab'), render: () => winSharePanel(server, app).root },

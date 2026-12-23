@@ -78,6 +78,7 @@ export const SRV_EN: Readonly<Record<SrvKey, string>> = {
   'files.hint': 'The files as they are on disk right now (cat as root). Changes made in the panels or in the terminal show up on refresh.',
   'files.mdns': 'mDNS (avahi-daemon)',
   'files.winbind': 'winbind',
+  'srv.groupTail': 'Files and logs',
   'files.ftp': 'FTP (vsftpd.conf)',
   'ftp.tab': 'FTP',
   'ftp.box': 'FTP service',

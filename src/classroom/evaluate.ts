@@ -14,6 +14,8 @@ import { IosDevice } from '../ios/device.ts';
 import { parseIp, formatIp } from '../core/ip.ts';
 import { runPing } from '../net/ping.ts';
 import { resolveHost, httpRequest } from '../shells/net-tools.ts';
+import { ftpBrowseSteps } from '../clients/browser-ftp.ts';
+import { runSteps } from '../net/live-wait.ts';
 import { hostSystem } from '../shells/host-system.ts';
 import { runSync } from '../net/sync.ts';
 import type { ProbeResult } from '../net/tcp.ts';
@@ -178,12 +180,22 @@ function dnsCheck(t: Topology, c: Extract<Check, { type: 'dns' }>): Outcome {
 function httpCheck(t: Topology, c: Extract<Check, { type: 'http' }>): Outcome {
   const h = host(t, c.from);
   if (!(h instanceof Host)) return h;
+  if (/^ftp:\/\//i.test(c.url)) return ftpCheck(h, c);
   const r = httpRequest(h, c.url);
   if (r.kind !== 'ok') return fail(`«${c.from}» no obtiene ${c.url}: ${r.message}`);
   const st = r.response.status;
   if (c.status !== undefined ? st !== c.status : st >= HTTP_ERROR) return fail(`${c.url} responde ${st} ${r.response.reason}.`);
   if (c.contains && !r.response.body.includes(c.contains)) return fail(`La página ${c.url} no contiene «${c.contains}».`);
   return pass(`${c.url} responde ${st}.`);
+}
+
+/** 0.130.0: an ftp:// URL, opened as the browser opens it (anonymous unless the URL gives a user, passive mode). */
+function ftpCheck(h: Host, c: Extract<Check, { type: 'http' }>): Outcome {
+  const r = runSteps(h.hooks, ftpBrowseSteps(h, c.url));
+  if (r.kind === 'auth') return fail(`«${c.from}» no obtiene ${c.url}: el servidor pide usuario y contraseña (530).`);
+  if (r.kind === 'error') return fail(`«${c.from}» no obtiene ${c.url}: ${r.message}`);
+  if (c.contains && !r.response.body.includes(c.contains)) return fail(`${c.url} no contiene «${c.contains}».`);
+  return pass(`${c.url} responde.`);
 }
 
 function fileCheck(t: Topology, c: Extract<Check, { type: 'file' }>): Outcome {

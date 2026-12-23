@@ -8,6 +8,8 @@ import type { HttpMethod } from '../net/packets.ts';
 import { basicHeader, encodeForm } from '../web/http.ts';
 import type { HttpResponse } from '../web/http.ts';
 import { resolveLink } from '../web/url.ts';
+import { ftpBrowseSteps, ftpOrigin, parseFtpUrl } from './browser-ftp.ts';
+import type { FtpLoginData } from './browser-ftp.ts';
 
 const MAX_REDIRECTS = 10;
 const MAX_COOKIES = 50;
@@ -45,6 +47,8 @@ export class BrowserEngine {
   private readonly host: Host;
   private readonly jar = new Map<string, Map<string, Cookie>>();
   private readonly credentials = new Map<string, string>();
+  /** 0.130.0: the FTP logins given at a 530, per host:port. */
+  private readonly ftpLogins = new Map<string, FtpLoginData>();
 
   constructor(host: Host) {
     this.host = host;
@@ -67,10 +71,20 @@ export class BrowserEngine {
 
   /** Remembers user and password for the site (login, or the live window's own open after it). */
   remember(url: string, user: string, password: string): void {
+    const ftp = parseFtpUrl(url);
+    if (ftp) { this.ftpLogins.set(ftpOrigin(ftp), { user, password }); return; }
     this.credentials.set(originOf(url), basicHeader(user, password));
   }
 
   private *openSteps(target: string, nav: Navigation): Steps<BrowseResult> {
+    const ftp = /^ftp:\/\//i.test(target.trim()) ? parseFtpUrl(target) : null;
+    if (ftp || /^ftp:\/\//i.test(target.trim())) {
+      // The password typed in the URL is kept per site, not in the URL bar or the lab's saved browser address (review).
+      const shown = target.trim().replace(/^(ftp:\/\/[^:@/]*):[^@/]*@/i, '$1@');
+      const r = yield* ftpBrowseSteps(this.host, target.trim(), ftp ? this.ftpLogins.get(ftpOrigin(ftp)) : undefined);
+      if (r.kind !== 'auth' && ftp?.user !== undefined && ftp.password !== undefined) this.ftpLogins.set(ftpOrigin(ftp), { user: ftp.user, password: ftp.password });
+      return { ...r, url: shown };
+    }
     let url = /^https?:\/\//i.test(target) ? target : `http://${target}`;
     let method: HttpMethod = nav.method ?? 'GET';
     let body: string | undefined;

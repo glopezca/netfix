@@ -16,6 +16,7 @@ import { ipsecLab, wireguardLab } from './labs-vpn.ts';
 import { dmzLab, dnsForwardLab } from './labs-linux.ts';
 import { hardeningLab, sshLab } from './labs-security.ts';
 import { sambaLab } from './labs-samba.ts';
+import { ftpLab } from './labs-ftp.ts';
 import { namesLanLab, namesNetsLab } from './labs-names.ts';
 import { resolvedLab } from './labs-resolved.ts';
 import { basicoLinuxLab, clienteLinuxLab, relayLinuxLab, reservasLinuxLab } from './labs-dhcp-linux.ts';
@@ -253,6 +254,7 @@ interface GigabitEthernet0/0
   dmzLab,
   dnsForwardLab,
   sshLab,
+  ftpLab,
   sambaLab,
   hardeningLab,
   namesLanLab,

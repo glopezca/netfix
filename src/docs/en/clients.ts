@@ -98,7 +98,7 @@ export const CLIENT_DOCS: DocGroup = {
         h('Web browser'),
         steps(
           ['Open it', 'Double-click the PC → **Web Browser** tab.'],
-          ['Type the address', 'A URL such as `http://192.168.10.2`, `http://srv.aula.lab` or `http://srv.aula.lab:8080/path` and click **Go**. With a name, the PC first asks its DNS server.'],
+          ['Type the address', 'A URL such as `http://192.168.10.2`, `http://srv.aula.lab` or `http://srv.aula.lab:8080/path` and click **Go**. With a name, the PC first asks its DNS server. It also opens `ftp://server/` (anonymous FTP, passive mode; see Server › FTP).'],
           ['Browse', 'Links and forms work. If the site asks for a user and password (like web management), a sign-in box appears.'],
         ),
         warn('“This site can’t be reached”', 'If the error mentions DNS, check the PC’s DNS server and the name’s record on the server. Otherwise check that the HTTP service is running on that port and that there is a route to the server (`ping`).'),

@@ -753,6 +753,8 @@
   .ft-panes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .ft-pane { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-ctl); display: flex; flex-direction: column; max-height: 48vh; }
   .ft-pane .table-wrap { overflow: auto; }
+  .ft-pane { cursor: default; }
+  .ft-pane.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .ft-path { display: flex; gap: 8px; align-items: baseline; padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--panel-2); overflow-x: auto; white-space: nowrap; }
   .ft-list tbody tr { cursor: pointer; }
   .ft-list td.num { text-align: right; white-space: nowrap; }
