@@ -12,7 +12,7 @@ import { SshLogin } from '../shells/ssh-client.ts';
 import { runSteps, type Steps } from '../net/live-wait.ts';
 import { linuxSshStore } from '../shells/ssh-stores.ts';
 import { baseName, joinPath, SftpSession } from './sftp-client.ts';
-import { ftpLoginSteps, type FtpSecure } from './ftp-client.ts';
+import { ftpLoginSteps, type FtpDataMode, type FtpSecure } from './ftp-client.ts';
 import { ftpClientSecurities } from '../services/ftp-security.ts';
 
 export interface ConnectParams {
@@ -25,6 +25,11 @@ export interface ConnectParams {
   /** SFTP (default) or FTP. */
   /** sftp (default), ftp, or (0.128.0) the id of a registered FTP security mechanism (services/ftp-security.ts). */
   readonly protocol?: string;
+  /**
+   * 0.129.0, FTP: FileZilla's transfer mode. Unset ("Default"): passive (PASV), falling back to active when refused;
+   * 'passive' or 'active': only that one.
+   */
+  readonly transferMode?: FtpDataMode;
 }
 
 /** Questions the UI answers with its own dialogs. */
@@ -131,6 +136,8 @@ export class FileTransfer {
       this.add('command', `Command: ${command}`);
       this.add(/^[45]/.test(reply) ? 'error' : 'status', `Response: ${reply}`);
     };
+    s.dataMode = p.transferMode ?? 'passive';
+    s.fallback = p.transferMode === undefined;
     yield* s.startSteps();
     this.session = s;
     this.target = `${secure ? secure.client.id : 'ftp'}://${user}@${p.host}`;

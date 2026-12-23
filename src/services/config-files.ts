@@ -38,6 +38,9 @@ const SERVICES: readonly ConfigSource[] = [
   { id: 'mail', label: 'files.mail', paths: ['/etc/postfix/main.cf', '/etc/dovecot/dovecot.conf'] },
 ];
 
+/** Brought by apt install vsftpd (0.129.0): read as vsftpd starts. */
+const FTP: ConfigSource = { id: 'ftp', label: 'files.ftp', paths: ['/etc/vsftpd.conf', '/etc/ftpusers'] };
+
 /** Brought by apt install samba, on any GNU/Linux host. */
 const SAMBA: ConfigSource = { id: 'samba', label: 'files.samba', paths: ['/etc/samba/smb.conf'] };
 
@@ -48,7 +51,7 @@ const LINK: readonly ConfigSource[] = [
 ];
 
 /** Every service the «Ficheros» view knows (tests/shells/editable-configs.test.ts checks each file has an owner). */
-export const CONFIG_SOURCES: readonly ConfigSource[] = [SYSCTL, ...ROUTER, ...SERVICES, SAMBA, ...LINK];
+export const CONFIG_SOURCES: readonly ConfigSource[] = [SYSCTL, ...ROUTER, ...SERVICES, FTP, SAMBA, ...LINK];
 
 /**
  * The services of a device in the order of its Services tab (the kernel parameters, the router's own panels, then
@@ -56,7 +59,7 @@ export const CONFIG_SOURCES: readonly ConfigSource[] = [SYSCTL, ...ROUTER, ...SE
  */
 export function configSources(device: AppsDevice): readonly ConfigSource[] {
   const panels = hostPanels(device);
-  const samba = [...(panels.includes('samba') ? [SAMBA] : []), ...LINK.filter((s) => panels.includes(s.id))];
+  const samba = [...(panels.includes('ftp') ? [FTP] : []), ...(panels.includes('samba') ? [SAMBA] : []), ...LINK.filter((s) => panels.includes(s.id))];
   const sysctl = appAvailable(device, 'sysctl') && linuxSide(device) ? [SYSCTL] : [];
   // Only what is installed: a service whose box is off has no files to show.
   const on = (s: ConfigSource): boolean => appAvailable(device, s.id as FeatureId);
@@ -91,7 +94,7 @@ function expand(fs: Vfs, path: string): string[] {
 
 /** The files of a service with their current content; unknown ids and unreadable files are left out. */
 export function configFiles(fs: Vfs, id: string): ConfigFile[] {
-  const source = [SYSCTL, ...ROUTER, ...SERVICES, SAMBA].find((s) => s.id === id);
+  const source = [SYSCTL, ...ROUTER, ...SERVICES, FTP, SAMBA].find((s) => s.id === id);
   if (!source) return [];
   // A directory listed after some of its files (named.conf first, then /etc/bind) adds only the rest.
   return [...new Set(source.paths.flatMap((p) => expand(fs, p)))].flatMap((path) => {

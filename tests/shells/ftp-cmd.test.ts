@@ -114,3 +114,36 @@ test('Windows ftp.exe: built in, its own prompts, ASCII by default, ls names, di
   assert.match(hostSystem(srv).fs.readFile('/home/admin/subir.txt'), /^hola/);
   assert.doesNotMatch(win.prompt(), /ftp>/);
 });
+
+test('0.129.0 modes: tnftp passive (EPSV), refused passive falls back to PORT, passive off; pasv_enable and port_enable', () => {
+  const { srv, pc, ip } = lab();
+  const root = createShell(srv, 'linux', 'root');
+  const sh = createShell(pc, 'linux');
+  sh.run('sudo apt install -y tnftp');
+  sh.run(`ftp ${ip}`);
+  sh.run('admin');
+  sh.run('cisco');
+  assert.match(all(sh.run('ls')), /^229 Entering Extended Passive Mode \(\|\|\|\d+\|\)\n150 Here comes the directory listing\./);
+  root.run("echo pasv_enable=NO >> /etc/vsftpd.conf && systemctl restart vsftpd");
+  sh.run('user admin cisco');
+  assert.match(all(sh.run('ls')), /^550 Permission denied\.\nPassive mode refused\.\n200 PORT command successful\. Consider using PASV\.\n150 /);
+  assert.deepEqual(sh.run('passive'), ['Passive mode: off; fallback to active mode: off.']);
+  assert.match(all(sh.run('get notas.txt')), /^local: notas\.txt remote: notas\.txt\n200 PORT command successful/);
+  root.run("echo port_enable=NO >> /etc/vsftpd.conf && systemctl restart vsftpd");
+  sh.run('user admin cisco');
+  assert.deepEqual(sh.run('put notas.txt otra.txt'), ['local: notas.txt remote: otra.txt', '550 Permission denied.']);
+  assert.equal(all(root.run('ls /home/admin')), 'notas.txt', 'no transfer without a data connection');
+  assert.deepEqual(sh.run('passive'), ['Passive mode: on; fallback to active mode: on.']);
+  assert.match(all(sh.run('ls')), /^550 Permission denied\.\nPassive mode refused\.\n550 Permission denied\.$/);
+});
+
+test('0.129.0 modes: ftp.exe only knows active mode, so port_enable=NO leaves it without transfers', () => {
+  const { srv, pc, ip } = lab();
+  createShell(srv, 'linux', 'root').run("echo port_enable=NO >> /etc/vsftpd.conf && systemctl restart vsftpd");
+  const win = createShell(pc, 'windows');
+  win.run(`ftp ${ip}`);
+  win.run('admin');
+  win.run('cisco');
+  assert.deepEqual(win.run('ls'), ['550 Permission denied.']);
+  assert.deepEqual(win.run('passive'), ['Invalid command.']);
+});

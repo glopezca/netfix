@@ -173,7 +173,9 @@ export function hostPanels(d: AppsDevice): string[] {
   const smb = winShareActive(d) ? ['winshare'] : [];
   // avahi-daemon (mDNS) and winbind: a GNU/Linux service each, on any kind.
   const linux = linuxSide(d) ? LINK_PANELS.filter(([, pkg]) => hasPackage(d, pkg)).map(([id]) => id) : [];
-  if (runsServices(d.kind)) return [...(samba ? ['samba'] : []), ...linux, ...smb];
+  // 0.129.0: vsftpd, a service of a Server or Linux router with its GNU/Linux terminal.
+  const ftp = linuxSide(d) && hasPackage(d, 'vsftpd') ? ['ftp'] : [];
+  if (runsServices(d.kind)) return [...ftp, ...(samba ? ['samba'] : []), ...linux, ...smb];
   if (!linuxSide(d)) return smb;
   const nft = unitInstalled(d, NFTABLES_UNIT);
   const logs = nft || samba || linux.length > 0;

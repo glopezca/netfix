@@ -20,6 +20,8 @@ const UNREGISTERED: Readonly<Record<string, string>> = {
   '/etc/apache2/ports.conf': "Apache's own tree",
   '/etc/apache2/sites-enabled': "Apache's own tree",
   '/etc/apache2/conf-enabled': 'the Roundcube and web management snippets are read-only views of Servicios → HTTP; the rest is Apache’s own tree',
+  '/etc/vsftpd.conf': 'an ordinary root file: vsftpd reads it as it starts (a bad line leaves the unit failed)',
+  '/etc/ftpusers': 'an ordinary root file: vsftpd reads it at each login',
   '/etc/samba/smb.conf': 'an ordinary root file: smbd, nmbd and winbind read it (testparm checks it)',
   '/etc/avahi/avahi-daemon.conf': 'an ordinary root file read by avahi-daemon',
   '/etc/nsswitch.conf': 'an ordinary root file read by the resolver',

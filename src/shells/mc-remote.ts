@@ -79,7 +79,7 @@ function passwordQuestion(link: McLink, who: string): string {
 }
 
 /** Opens a link from the local panel in `localDir`; mc asks the password and calls again when told to. */
-export function mcConnect(host: Host, fs: Vfs, acct: UserInfo, local: McFs, localDir: string, link: McLink, text: string, typed: string | null): McConnect {
+export function mcConnect(host: Host, fs: Vfs, acct: UserInfo, local: McFs, localDir: string, link: McLink, text: string, typed: string | null, passive = true): McConnect {
   const t = parseTarget(link, text);
   if (!t) return { error: mcFormat(mcT('Cannot chdir to "%s"'), text) };
   const anonymous = link === 'ftp' && t.user === null;
@@ -88,7 +88,7 @@ export function mcConnect(host: Host, fs: Vfs, acct: UserInfo, local: McFs, loca
   if (link === 'ftp' && known === null) return { ask: passwordQuestion(link, user) };
   const ft = new FileTransfer(host, fs, acct);
   let wanted = false;
-  const ok = ft.connect({ host: t.host, port: t.port, user, password: known ?? '', protocol: link === 'ftp' ? 'ftp' : 'sftp' }, {
+  const ok = ft.connect({ host: t.host, port: t.port, user, password: known ?? '', protocol: link === 'ftp' ? 'ftp' : 'sftp', transferMode: passive ? 'passive' : 'active' }, {
     hostKey: () => true, passphrase: () => known ?? '',
     password: () => { wanted = known === null; return known; },
   });

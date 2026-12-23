@@ -48,7 +48,7 @@ export function mcFs(ctx: Ctx): McFs {
   const editor = ctx.sh.env.editorProgram?.();
   const connect = ctx.sh.env.mcConnect;
   const local: McFs = {
-    ...(connect ? { connect: (link: McLink, target: string, password: string | null, dir: string) => connect(ctx.sh.user, local, dir, link, target, password) } : {}),
+    ...(connect ? { connect: (link: McLink, target: string, password: string | null, dir: string, passive?: boolean) => connect(ctx.sh.user, local, dir, link, target, password, passive) } : {}),
     ...(editor ? { edit: (path: string) => run(ctx, [editor, path]) } : {}),
     home: ctx.sh.user.home,
     exec: (argv) => run(ctx, argv),

@@ -15,7 +15,8 @@ const TITLE: Readonly<Record<McLink, string>> = { ftp: 'FTP to machine', shell: 
 function attempt(app: McApp, p: Panel, link: McLink, target: string, password: string | null): void {
   const connect = app.local.connect;
   if (!connect || !target) return;
-  const r = connect(link, target, password, p.remote ? p.back : p.dir);
+  // 0.129.0: Options › Virtual FS › Use passive mode (ftpfs_use_passive_connections) for the FTP link's transfers
+  const r = connect(link, target, password, p.remote ? p.back : p.dir, app.setup.ftpPassive);
   if ('ask' in r) {
     app.dialog = { kind: 'input', title: mcT('Password:'), label: r.ask, value: '', secret: true, onOk: (typed) => attempt(app, p, link, target, typed) };
     return;

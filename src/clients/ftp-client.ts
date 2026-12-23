@@ -10,8 +10,13 @@ import { resolveHost, tcpSteps } from '../shells/net-tools.ts';
 import type { Steps } from '../net/live-wait.ts';
 import type { TcpResult } from '../net/tcp.ts';
 import { SftpSession } from './sftp-client.ts';
+import { formatIp } from '../core/ip.ts';
 
 export const FTP_PORT = 21;
+/** 0.129.0: passive (PASV/EPSV: the server opens a port) or active (PORT: the client does). */
+export type FtpDataMode = 'passive' | 'active';
+// shortcut: the client's PORT ports count up from here (a real client asks its kernel for a free one).
+const ACTIVE_FIRST_PORT = 50000;
 const FTP_WAIT_MS = 30_000;
 
 /** A command and the server's reply line, as a client's log shows them. */
@@ -45,9 +50,40 @@ export class FtpSession extends SftpSession {
   onExchange: FtpExchange | null = null;
   /** 0.128.0: logged in after AUTH: its commands travel protected. */
   secured = false;
+  /** 0.129.0: how each listing or transfer opens its data connection; EPSV instead of PASV when `extended`. */
+  dataMode: FtpDataMode = 'passive';
+  extended = false;
+  /** Passive refused: try active (tnftp's activefallback). */
+  fallback = false;
+  /** The client's own lines between replies (tnftp's «Passive mode refused.»). */
+  onNote: ((line: string) => void) | null = null;
+  private nextPort = ACTIVE_FIRST_PORT;
+
+  /** PASV/EPSV or PORT before a data operation: null when the channel is ready, else the refusal to report. */
+  private *openDataSteps(): Steps<SftpResult | null> {
+    const modes: readonly FtpDataMode[] = this.dataMode === 'active' ? ['active'] : this.fallback ? ['passive', 'active'] : ['passive'];
+    let last: SftpResult = { status: 'failure', message: 'Connection closed' };
+    for (const mode of modes) {
+      const ip = this.host.sourceFor(this.ip) ?? 0;
+      const port = this.nextPort++;
+      const command = mode === 'active' ? `PORT ${formatIp(ip).replace(/\./g, ',')},${port >> 8},${port & 255}` : this.extended ? 'EPSV' : 'PASV';
+      const payload: AppPayload = { app: 'FTP', kind: 'ftp-data', session: this.id, mode, ...(this.extended ? { extended: true } : {}), ...(mode === 'active' ? { ip, port } : {}), ...(this.secured ? { secured: true } : {}) };
+      const out = replyOf(yield* tcpSteps(this.host, this.ip, this.port, payload, FTP_WAIT_MS));
+      if (!out) { this.closed = true; this.onExchange?.(command, '421 Connection closed'); return last; }
+      this.onExchange?.(command, `${out.code} ${out.text}`);
+      if (out.code < 400) return null;
+      last = { status: 'failure', message: `${out.code} ${out.text}` };
+      if (mode === 'passive' && modes.length > 1) this.onNote?.('Passive mode refused.');
+    }
+    return last;
+  }
 
   override *requestSteps(req: SftpOp): Steps<SftpResult> {
     if (this.closed) return { status: 'failure', message: 'Connection closed' };
+    if (req.op === 'list' || req.op === 'read' || req.op === 'write') {
+      const refused = yield* this.openDataSteps();
+      if (refused) return refused;
+    }
     const command = ftpCommand(req);
     const r = yield* tcpSteps(this.host, this.ip, this.port, { app: 'FTP', kind: 'ftp-command', session: this.id, command, req, ...(this.secured ? { secured: true } : {}) }, FTP_WAIT_MS);
     const out = replyOf(r);

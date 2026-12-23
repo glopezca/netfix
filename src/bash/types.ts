@@ -127,7 +127,7 @@ export interface HostEnv {
   /** The command of the host's editor program (shells/programs.ts `editor`), mc's $EDITOR; undefined when none. */
   editorProgram?(): string | undefined;
   /** 0.127.0: mc's FTP, SFTP and Shell links (shells/mc-remote.ts) as `user`, from the local panel `local` in `dir`. */
-  mcConnect?(user: UserInfo, local: McFs, dir: string, link: McLink, target: string, password: string | null): McConnect;
+  mcConnect?(user: UserInfo, local: McFs, dir: string, link: McLink, target: string, password: string | null, passive?: boolean): McConnect;
 }
 
 export interface HostNames {

@@ -1,4 +1,4 @@
-/** Server → Servicios: SSH first, then DHCP, DNS, HTTP, Correo, Samba (with apt), SMB (Windows sharing), Configuración and Registros. */
+/** Server → Servicios: SSH first, then DHCP, DNS, HTTP, Correo, FTP (with apt), Samba (with apt), SMB (Windows sharing), Configuración and Registros. */
 import { localized } from '../services/default-site.ts';
 import { t } from '../i18n/t.ts';
 import { firewallPanel, sysctlPanel } from './firewall-panel.ts';
@@ -12,6 +12,7 @@ import { filesPanel } from './files-panel.ts';
 import { logPanel, packageLogUnits } from './log-panel.ts';
 import type { LogUnit } from './log-panel.ts';
 import { sambaPanel } from './samba-panel.ts';
+import { ftpPanel } from './ftp-panel.ts';
 import { mdnsPanel, winbindPanel } from './link-panels.ts';
 import { systemSubnav } from './system-subnav.ts';
 import { winSharePanel } from './win-share-panel.ts';
@@ -50,6 +51,8 @@ function servicePanels(server: Server, app: AfterChange): { id: string; label: s
     { id: 'dns', label: 'DNS', render: () => dnsPanel(server, app) },
     { id: 'http', label: 'HTTP', render: () => httpPanel(server, app) },
     { id: 'mail', label: t('srv.mail'), render: () => mailPanel(server, app) },
+    // apt install vsftpd: its own panel (0.129.0).
+    { id: 'ftp', label: t('ftp.tab'), render: () => ftpPanel(server, app).root },
     // apt install samba (Ubuntu): its own panel, beside the files and the logs of smbd and nmbd.
     { id: 'samba', label: t('smb.tab'), render: () => sambaPanel(server, app).root },
     { id: 'mdns', label: t('mdns.tab'), render: () => mdnsPanel(server, app).root },
