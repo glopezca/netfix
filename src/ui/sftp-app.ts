@@ -1,4 +1,8 @@
-/** PC app "Files (FTP/SFTP)" (FileZilla-like): quick connect bar (protocol, host…), message log, local and remote panes. */
+/**
+ * PC app «Transferencia de archivos» (FileZilla-like): quick connect bar (protocol, host…), message log, local and remote
+ * panes. 0.134.0: Copiar / Mover send the selected file to the other card; a double click opens a file in the editor
+ * (one on the server: downloaded first, as FileZilla's View/Edit).
+ */
 import { el } from './dom.ts';
 import { button, iconButton, input, select } from './forms.ts';
 import type { AfterChange } from './host-ip.ts';
@@ -39,6 +43,8 @@ export interface PaneOpts {
   activate(): void;
   select(name: string): void;
   open(name: string): void;
+  /** 0.134.0: a double click on a file (not a folder): the editor. */
+  edit?(name: string): void;
 }
 
 export function pane(o: PaneOpts): HTMLElement {
@@ -47,7 +53,7 @@ export function pane(o: PaneOpts): HTMLElement {
     const tr = el('tr', { class: e.name === o.selected ? 'is-current' : '', tabindex: '0', 'aria-selected': String(e.name === o.selected) },
       el('td', {}, `${e.kind === 'dir' ? '📁 ' : '📄 '}${e.name}`), el('td', { class: 'num' }, size(e)), el('td', { class: 'mono' }, perms(e)), el('td', {}, date(e.mtime)));
     tr.addEventListener('click', () => o.select(e.name));
-    tr.addEventListener('dblclick', () => { if (e.kind === 'dir') o.open(e.name); });
+    tr.addEventListener('dblclick', () => { if (e.kind === 'dir') o.open(e.name); else o.edit?.(e.name); });
     tr.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { if (e.kind === 'dir') o.open(e.name); else o.select(e.name); } });
     return tr;
   };
@@ -62,6 +68,23 @@ export function pane(o: PaneOpts): HTMLElement {
   // A click on the card, its border or a row makes it the one the actions use (capture: before the row redraws).
   card.addEventListener('click', () => { if (!o.active) o.activate(); }, { capture: true });
   return card;
+}
+
+/** A file of that name at the destination is only replaced when the user says so (it may be a link to another file). */
+const keep = (there: readonly SftpEntry[], n: string): boolean => !there.some((e) => e.name === n) || globalThis.confirm(t('sftp.overwrite', { name: n }));
+
+const localPath = (ft: FileTransfer, n: string): string => (ft.localDir === '/' ? `/${n}` : `${ft.localDir}/${n}`);
+
+/** Copiar or Mover from the selected card to the other: an upload or a download, then (Mover) the original goes. */
+function* toOther(ft: FileTransfer, fromServer: boolean, n: string, move: boolean): Steps<void> {
+  const ok = fromServer ? yield* ft.downloadSteps(n) : yield* ft.uploadSteps(n);
+  if (!ok || !move) return;
+  if (fromServer) yield* ft.remoteSteps('delete', n);
+  else ft.local('delete', n);
+}
+
+function* editRemote(ft: FileTransfer, n: string, edit: (path: string) => void): Steps<void> {
+  if (yield* ft.downloadSteps(n)) edit(localPath(ft, n));
 }
 
 /** 0.132.0: what was last typed in each app's bar (not the password), so a redraw does not put SFTP, 22 and admin back. */
@@ -104,7 +127,7 @@ function connectBar(ft: FileTransfer, redraw: () => void, run: (steps: Steps<unk
     button(t('sftp.connect'), go), ...(ft.session ? [button(t('sftp.disconnect'), () => { ft.disconnect(); redraw(); }, 'btn btn-small')] : []));
 }
 
-export function sftpApp(pc: Pc, app: AfterChange): HTMLElement {
+export function sftpApp(pc: Pc, app: AfterChange, edit: (path: string) => void): HTMLElement {
   const ft = engineFor(pc);
   const root = el('div', { class: 'pane ft' });
   if (!ft) return root;
@@ -139,9 +162,9 @@ export function sftpApp(pc: Pc, app: AfterChange): HTMLElement {
     if (ft.session !== shown) { shown = ft.session; side = ft.session ? 'remote' : 'local'; }
     const onRemote = side === 'remote' && ft.session !== null;
     const activate = (s: 'local' | 'remote') => (): void => { side = s; redraw(); };
-    const local = pane({ title: t('sftp.local'), path: ft.localDir, entries: ft.localList(), selected: localSel, active: !onRemote, activate: activate('local'), select: (n) => { localSel = n; redraw(); }, open: (n) => { ft.localCd(n); localSel = null; redraw(); } });
+    const local = pane({ title: t('sftp.local'), path: ft.localDir, entries: ft.localList(), selected: localSel, active: !onRemote, activate: activate('local'), select: (n) => { localSel = n; redraw(); }, open: (n) => { ft.localCd(n); localSel = null; redraw(); }, edit: (n) => edit(localPath(ft, n)) });
     const remote = ft.session
-      ? pane({ title: `${t('sftp.remote')} · ${ft.target}`, path: ft.session.cwd, entries: remoteEntries, selected: remoteSel, active: onRemote, activate: activate('remote'), select: (n) => { remoteSel = n; redraw(); }, open: (n) => { remoteSel = null; run(ft.remoteCdSteps(n)); } })
+      ? pane({ title: `${t('sftp.remote')} · ${ft.target}`, path: ft.session.cwd, entries: remoteEntries, selected: remoteSel, active: onRemote, activate: activate('remote'), select: (n) => { remoteSel = n; redraw(); }, open: (n) => { remoteSel = null; run(ft.remoteCdSteps(n)); }, edit: (n) => { if (keep(ft.localList(), n)) run(editRemote(ft, n, edit)); } })
       : el('section', { class: 'ft-pane' }, el('p', { class: 'muted' }, t('sftp.notConnected')));
     const sel = (): string | null => (onRemote ? remoteSel : localSel);
     // The footer works on the selected card: the server's (as steps) or the PC's own files.
@@ -155,6 +178,11 @@ export function sftpApp(pc: Pc, app: AfterChange): HTMLElement {
     const offline = (b: HTMLButtonElement): HTMLButtonElement => { b.disabled = ft.session === null; return b; };
     const actions = el('div', { class: 'row-actions ft-actions' },
       offline(iconButton(t('sftp.upload'), 'upload', () => need(localSel, (n) => run(ft.uploadSteps(n))))), offline(iconButton(t('sftp.download'), 'download', () => need(remoteSel, (n) => run(ft.downloadSteps(n))))),
+      ...[false, true].map((move) => offline(iconButton(t(move ? 'sftp.move' : 'sftp.copy'), move ? 'move' : 'copy', () => need(sel(), (n) => {
+        if (!keep(onRemote ? ft.localList() : remoteEntries, n)) return;
+        if (!onRemote) localSel = null;
+        run(toOther(ft, onRemote, n, move));
+      })))),
       iconButton(t('sftp.mkdir'), 'folderNew', () => { const n = globalThis.prompt(t('sftp.askName')); if (n) act('mkdir', n); }),
       iconButton(t('sftp.rename'), 'rename', () => need(sel(), (n) => { const to = globalThis.prompt(t('sftp.askName'), n); if (to) act('rename', n, to); })),
       // 0.132.0: Borrar's glyph is a red X; its text keeps the usual colour.

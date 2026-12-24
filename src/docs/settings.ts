@@ -33,7 +33,7 @@ export const SETTINGS_DOCS: readonly DocPage[] = [
       h('La pestaña Configuración de cada equipo'),
       p('Cada PC, servidor y router GNU/Linux tiene además su propia pestaña **Configuración**: casillas para sus aplicaciones, servicios y terminales. Solo lista lo que el laboratorio permite (lo de arriba es el máximo), y al cambiar una casilla la ventana se reabre en esa pestaña con las pestañas nuevas.'),
       table(['Equipo', 'Activado por defecto', 'Desactivado por defecto'], [
-        ['PC', 'TCP/IP, navegador, cliente SSH y el terminal de su sistema operativo', 'Correo, Archivos (FTP/SFTP), Samba (con terminal GNU/Linux), Compartir archivos e impresoras para redes Microsoft (Windows) y el terminal del otro sistema'],
+        ['PC', 'TCP/IP, Explorador de archivos, navegador y el terminal de su sistema operativo', 'Transferencia de archivos, Correo, Cliente SSH, los paneles de Servicios (Parámetros del kernel, Firewall con nftables, Ficheros de configuración y Registros), Samba (con terminal GNU/Linux), Compartir archivos e impresoras para redes Microsoft (Windows) y el terminal del otro sistema'],
         ['Servidor', 'Colocado desde la paleta: configuración IP, ficheros, registros y el terminal GNU/Linux. Parámetros del kernel siempre (sin casilla)', 'Todos los servicios, Samba incluido, y el firewall: se marcan aquí o se instalan con apt (Instalar paquetes con apt)'],
         ['Router GNU/Linux', 'Colocado desde la paleta: ficheros, registros y el terminal GNU/Linux. Parámetros del kernel siempre', 'Servicios (Samba incluido), firewall y VPN (casilla o apt)'],
       ]),

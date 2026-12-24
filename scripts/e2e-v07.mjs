@@ -179,6 +179,10 @@ try {
   // 4. SSH client app of a PC: generate a key, then the open session survives a visit to the Keys tab.
   await page.click('button.seg:has-text("Network")');
   await page.dblclick('g.device-pc >> nth=0');
+  // 0.134.0: the SSH client is a box away in Settings.
+  await page.click('.window .win-tab:has-text("Settings")');
+  await page.check('.window input[name="dev-ssh"]');
+  await page.waitForSelector('.window .win-tab:has-text("SSH client")');
   await page.click('.win-tab:has-text("SSH client")');
   await page.click('.subnav-item:has-text("Keys")');
   await page.click('.window button >> text="Generate key"');

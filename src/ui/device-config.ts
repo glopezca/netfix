@@ -7,10 +7,10 @@
 import { el } from './dom.ts';
 import { t, tDynamic } from '../i18n/t.ts';
 import type { MessageKey } from '../i18n/catalog.ts';
-import { APPS_BY_KIND, PC_APPS, deviceApps, labAllows, labViewOf } from '../net/device-apps.ts';
+import { APPS_BY_KIND, PC_APPS, PC_PANELS, deviceApps, labAllows, labViewOf } from '../net/device-apps.ts';
 import type { FeatureId } from '../net/lab-features.ts';
 import type { Host } from '../devices/host.ts';
-import { linuxSide, sambaOffered } from '../net/pkg-units.ts';
+import { hostPanels, linuxSide, sambaOffered } from '../net/pkg-units.ts';
 import { runsServices } from '../devices/kinds.ts';
 import { hasPackage } from '../net/host-packages.ts';
 import { setSambaInstalled } from '../shells/samba-install.ts';
@@ -78,7 +78,7 @@ function group(title: string, boxes: readonly HTMLElement[]): HTMLElement[] {
 }
 
 /** 0.130.0: the order of the service boxes: similar services together, the files and the logs last. */
-const BOX_ORDER: readonly string[] = ['firewall', 'vpn', 'ssh', 'dhcp', 'dns', 'http', 'mail', 'ftp', 'samba', 'winshare', 'files', 'log'];
+const BOX_ORDER: readonly string[] = ['sysctl', 'firewall', 'vpn', 'ssh', 'dhcp', 'dns', 'http', 'mail', 'ftp', 'samba', 'winshare', 'files', 'log'];
 
 function serviceBoxes(h: Host, services: readonly FeatureId[], box: (id: FeatureId) => HTMLElement, changed: () => void): HTMLElement[] {
   const all: [string, HTMLElement[]][] = [
@@ -100,7 +100,8 @@ export function deviceConfig(h: Host, changed: () => void): HTMLElement {
     return el('label', { class: 'set-choice', ...(last ? { title: t('dev.lastSystem') } : {}) }, input, appName(h, id));
   };
   const apps = h.kind === 'pc' ? allowed.filter((id) => id === 'ip' || PC_APPS.includes(id)) : allowed.filter((id) => id === 'ip');
-  const services = h.kind === 'pc' ? [] : allowed.filter((id) => id !== 'ip' && !TERMINALS.includes(id) && serviceOffered(h, id));
+  // 0.134.0: a PC's service panels that its system and packages have (the firewall with nftables), each a box.
+  const services = h.kind === 'pc' ? allowed.filter((id) => PC_PANELS.includes(id) && hostPanels(h).includes(id)) : allowed.filter((id) => id !== 'ip' && !TERMINALS.includes(id) && serviceOffered(h, id));
   const packages = listedPackages(h);
   return el('section', { class: 'dev-config', 'aria-label': t('dev.tab') },
     el('p', { class: 'muted' }, t('dev.intro')),

@@ -20,13 +20,13 @@ test('two PCs on the same switch: one has the Windows terminal and the other the
   assert.deepEqual(terminals(host(lab('bastionado'), 'ADMIN')), ['linux'], 'alone on its switch: its own system');
 });
 
-test('mail only where an account is set up, SFTP only where the lab uses it; browser and SSH always', () => {
+test('mail only where an account is set up, SFTP and SSH only where the lab uses them; the browser always', () => {
   const srv = lab('servidores');
   assert.ok(deviceApps(host(srv, 'PC0')).includes('mail'));
   const basico = deviceApps(host(lab('basico'), 'PC0'));
-  assert.ok(!basico.includes('mail') && !basico.includes('sftp') && basico.includes('browser') && basico.includes('ssh'));
+  assert.ok(!basico.includes('mail') && !basico.includes('sftp') && basico.includes('browser') && !basico.includes('ssh'));
   const sftp = lab('ssh-sftp');
-  assert.ok(deviceApps(host(sftp, 'PC1')).includes('sftp'));
+  assert.ok(deviceApps(host(sftp, 'PC1')).includes('sftp') && deviceApps(host(sftp, 'PC1')).includes('ssh'));
   assert.ok(!deviceApps(host(sftp, 'PC0')).includes('sftp'));
 });
 

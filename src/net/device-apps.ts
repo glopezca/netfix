@@ -9,7 +9,7 @@ import type { HostKind } from '../devices/kinds.ts';
 
 /** What the Configuración tab of each kind lists, in its order. */
 export const APPS_BY_KIND: Readonly<Record<HostKind, readonly FeatureId[]>> = {
-  pc: ['ip', 'browser', 'mail', 'ssh', 'sftp', 'explorer', 'linux', 'windows'],
+  pc: ['ip', 'explorer', 'sftp', 'browser', 'mail', 'ssh', 'sysctl', 'firewall', 'files', 'log', 'linux', 'windows'],
   server: ['ip', ...SERVICE_IDS, 'firewall', 'linux', 'windows'],
   linuxrouter: ['firewall', 'vpn', ...SERVICE_IDS, 'linux', 'windows'],
 };
@@ -20,9 +20,11 @@ const ALWAYS: readonly FeatureId[] = ['sysctl'];
 const FRESH: readonly FeatureId[] = ['ip', 'files', 'log'];
 
 /** The PC client applications: one lab switch («apps») covers them all. */
-export const PC_APPS: readonly FeatureId[] = ['browser', 'mail', 'ssh', 'sftp', 'explorer'];
-/** Off in a new PC: few labs use the mail client or SFTP. */
-const PC_OFF: readonly FeatureId[] = ['mail', 'sftp'];
+export const PC_APPS: readonly FeatureId[] = ['explorer', 'sftp', 'browser', 'mail', 'ssh'];
+/** 0.134.0: the panels of a GNU/Linux PC's Servicios tab, each with its box (the GNU/Linux terminal's lab switch). */
+export const PC_PANELS: readonly FeatureId[] = ['sysctl', 'firewall', 'files', 'log'];
+/** Off in a new PC (0.134.0): the explorer, the browser and the terminal show; the rest is a box away. */
+const PC_OFF: readonly FeatureId[] = ['mail', 'sftp', 'ssh', ...PC_PANELS];
 /** A longer list in a file is not a list of applications. */
 const MAX_LIST = 64;
 
@@ -44,7 +46,7 @@ const chosen = new WeakMap<object, readonly FeatureId[]>();
 const labs = new WeakMap<object, () => LabView>();
 
 /**
- * Everything but the other system's terminal (and, in a PC, mail and SFTP). A Server or Linux router placed from the
+ * Everything but the other system's terminal (and, in a PC, what PC_OFF lists). A Server or Linux router placed from the
  * palette starts instead with freshApps: the defaults are what files and recorded labs had before v0.26.
  */
 export function defaultApps(d: AppsDevice): FeatureId[] {
@@ -114,6 +116,7 @@ export function setDeviceApps(d: AppsDevice, list: readonly FeatureId[] | undefi
 
 /** The lab switch behind a device switch. */
 export function labFeature(kind: HostKind, id: FeatureId): FeatureId {
+  if (kind === 'pc' && PC_PANELS.includes(id)) return 'linux';
   return kind === 'pc' && PC_APPS.includes(id) ? 'apps' : id;
 }
 

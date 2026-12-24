@@ -60,7 +60,7 @@ export const NETFIX_DOCS: DocGroup = {
         table(['Device', 'Tabs'], [
           ['IOS router / IOS switch', 'Device (workspace name and, derived from it, the hostname), Interfaces (state, MAC, far end of the cable, description, address or VLAN and shutdown, applied as CLI commands), CLI (Cisco IOS 15) and Web management (ip http server).'],
           ['ISP WAN', 'Device (name and derived host name), ISP (provider, public block, domains), Interfaces (summary of the six lines) and Lines (mode, LAN, NAT, port forwarding).'],
-          ['PC', 'Device, Interfaces (MAC, link, speed, far end of the cable and port status), TCP/IP, Web Browser, Mail, SSH client, Files (FTP/SFTP), Windows terminal and GNU/Linux terminal.'],
+          ['PC', 'Device, Interfaces (MAC, link, speed, far end of the cable and port status), TCP/IP, File explorer, File transfer, Web Browser, Mail, Windows terminal and GNU/Linux terminal, SSH client, Services and Settings.'],
           ['GNU/Linux router', 'Device, Interfaces (address of eth0-eth2, MAC, far end of the cable, forwarding and routes; unticking “DHCP” on eth0 keeps the address it received as static, now editable), Services (Parameters, Firewall, VPN, and the Server services starting with SSH) and GNU/Linux terminal.'],
           ['Server', 'Device, Interfaces, Services (SSH, DHCP, DNS, HTTP, mail, Configuration and Logs), TCP/IP, GNU/Linux terminal and Windows terminal. No kernel or firewall panels: they belong to the GNU/Linux router (sysctl and nft remain in its terminal).'],
         ]),

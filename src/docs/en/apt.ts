@@ -33,7 +33,7 @@ export const APT_DOCS: readonly DocPage[] = [
         ['nftables', 'Firewall (and, in the web management, Routing)'],
         ['wireguard (or wireguard-tools)', 'VPN (GNU/Linux router)'],
         ['rsyslog', 'Logs'],
-        ['vsftpd', 'FTP server (TCP 21) on servers and GNU/Linux routers: /etc/vsftpd.conf (local_enable, write_enable, anonymous_enable with /srv/ftp, chroot_local_user, allow_writeable_chroot) and /etc/ftpusers; `systemctl restart vsftpd` rereads it and an error leaves it failed with vsftpd’s “500 OOPS” message in `journalctl -u vsftpd`. This vsftpd has no SSL: ssl_enable=YES does not start (FTPS is not in Netfix). Clients: the PC’s Files (FTP/SFTP) app and mc’s FTP links.'],
+        ['vsftpd', 'FTP server (TCP 21) on servers and GNU/Linux routers: /etc/vsftpd.conf (local_enable, write_enable, anonymous_enable with /srv/ftp, chroot_local_user, allow_writeable_chroot) and /etc/ftpusers; `systemctl restart vsftpd` rereads it and an error leaves it failed with vsftpd’s “500 OOPS” message in `journalctl -u vsftpd`. This vsftpd has no SSL: ssl_enable=YES does not start (FTPS is not in Netfix). Clients: the PC’s File transfer app and mc’s FTP links.'],
         ['samba', 'Samba (servers, GNU/Linux routers and PCs). Settings → Current lab can take it away from each kind of device: then apt says “Unable to locate package samba”.'],
       ]),
       h('Packages for any GNU/Linux device'),

@@ -111,7 +111,7 @@ try {
   assert.equal(await card(1).getAttribute('aria-current'), 'true', 'the remote card once connected');
   // 0.132.0: the bar keeps what was typed; each operation has its glyph, Borrar's X in red and its text not.
   assert.equal(await win.locator('.ft-bar select').first().inputValue(), 'ftp', 'the protocol stays FTP after connecting');
-  assert.equal(await win.locator('.ft-actions button.btn-icon svg').count(), 6);
+  assert.equal(await win.locator('.ft-actions button.btn-icon svg').count(), 8, 'Upload, Download, Copy, Move, New folder, Rename, Delete, Refresh');
   const del = win.locator('.ft-actions button.btn-delete');
   const [ink, x] = await del.evaluate((b) => [getComputedStyle(b).color, getComputedStyle(b.querySelector('svg')).stroke]);
   assert.notEqual(ink, x, `the X red, the label not: ${ink} / ${x}`);

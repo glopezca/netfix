@@ -91,7 +91,7 @@ export const SAMBA_DOCS: readonly DocPage[] = [
     summary: 'The PC app to browse its folders and open shared folders: smb:// or // on GNU/Linux (mounted under /run/user/UID/gvfs, as Ubuntu’s Files does) and \\\\server\\share on Windows (a drive letter, as net use).',
     markdownBase: MD,
     blocks: [
-      p('The **File explorer** (a tab of the PC, in Settings → Applications) shows the PC’s folders as its terminal’s user (alumno on GNU/Linux, user on Windows): an address bar, the places on the left and the folder on the right, with New folder, Rename, Delete and Refresh. In the bar you type a path or the address of a **shared folder**; its form depends on the PC’s system.'),
+      p('The **File explorer** (a tab of the PC, in Settings → Applications) shows the PC’s folders as its terminal’s user (alumno on GNU/Linux, user on Windows): an address bar, the places on the left and the folder on the right, with the buttons below. In the bar you type a path or the address of a **shared folder**; its form depends on the PC’s system.'),
       table(['System', 'Address of a share', 'Where it appears'], [
         ['GNU/Linux', '`smb://srv/publico` or `//srv/publico` (forward slashes)', 'Mounted at `/run/user/1000/gvfs/smb-share:server=srv,share=publico`, as Ubuntu’s Files (Nautilus) does with gvfs: only that user sees it (700), and the terminal and mc use it too.'],
         ['Windows', '`\\\\srv\\publico` (backslashes)', 'On a **drive letter** you choose (Z:, Y:…), the same connection as `net use`: it shows in `net use` and in the terminal as `Z:`.'],
@@ -101,6 +101,14 @@ export const SAMBA_DOCS: readonly DocPage[] = [
         ['Log in', 'User and password of a Samba account, or an empty user to connect as the **guest**. On Windows, choose the drive letter too.'],
         ['Connect', 'The share appears under **Other Locations** (GNU/Linux) or **Network drives** (Windows), with **Unmount** or **Disconnect**.'],
       ),
+      h('Buttons and double click'),
+      table(['Button', 'What it does'], [
+        ['Connect to server', 'Opens the connection form with its own address (the same as typing it in the bar).'],
+        ['New folder · New file', 'Creates a folder or an empty file in the open folder (never over one that is there).'],
+        ['Copy · Move · Paste', 'Copy or Move takes what is selected; open the destination folder (another on the disk or a share) and press **Paste**. Moving between the disk and a share copies, then deletes the original.'],
+        ['Rename · Delete · Refresh', 'On what is selected or the open folder.'],
+      ]),
+      p('A double click on a folder opens it; on a file, it opens it in the **editor**: the PC’s terminal comes to the front with the code editor when installed and, if not, `nano` on GNU/Linux or `edit` on Windows.'),
       h('Where GNU/Linux mounts it'),
       table(['Folder', 'Usual use on Ubuntu'], [
         ['/run/user/UID/gvfs', 'What the desktop (Files, gio mount) mounts for a user, without sudo. This explorer uses it.'],

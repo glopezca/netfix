@@ -134,6 +134,18 @@ export function editorProgram(host: Host, system: ProgramSystem): ProgramDef | u
   return programsOn(host, system).find((d) => d.editor === true);
 }
 
+/**
+ * 0.134.0: the line a file manager types in the terminal to open a file (a double click): the host's editor program
+ * when it has one, else nano on GNU/Linux and edit on Windows. `path` is as that system writes it; null when it cannot be typed safely.
+ */
+export function editCommand(host: Host, system: ProgramSystem, path: string): string | null {
+  // A name from a share can hold anything: one that would end the quotes, expand (%) or end the line is not typed.
+  if (/[\x00-\x1f\x7f]/.test(path) || (system === 'windows' && /["%^]/.test(path))) return null;
+  const name = editorProgram(host, system)?.name ?? (system === 'linux' ? 'nano' : 'edit');
+  // A Windows name cannot hold ", so quotes suffice there; on GNU/Linux single quotes, each ' as '\''.
+  return system === 'windows' ? `${name} "${path}"` : `${name} '${path.replaceAll("'", "'\\''")}'`;
+}
+
 /** The registered programs a host has on one system. */
 export function programsOn(host: Host, system: ProgramSystem): ProgramDef[] {
   return [...defs.values()].filter((d) => d.systems.includes(system) && d.applies(host));

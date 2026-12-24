@@ -42,6 +42,10 @@ try {
 
   // PC1 (GNU/Linux): the kernel parameters and its files, and no web GUI; apt brings the rest and takes it away.
   await page.dblclick('g.device:has-text("PC1")');
+  // 0.134.0: a PC's panels are boxes in Configuración, off at first: no Servicios tab until one is ticked.
+  assert.equal(await win.locator('.win-tab:has-text("Servicios")').count(), 0);
+  await win.locator('.win-tab:text-is("Configuración")').click();
+  for (const id of ['sysctl', 'firewall', 'files', 'log']) { await win.locator(`input[name="dev-${id}"]`).check(); await page.waitForTimeout(300); }
   assert.deepEqual(await subnav(), ['Parámetros', 'Firewall', 'Configuración', 'Registros']);
   await win.locator('.win-tab:has-text("Terminal GNU/Linux")').click();
   assert.match(await run(page, 'sudo apt install -y nftables samba'), /Setting up samba/);

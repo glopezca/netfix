@@ -91,7 +91,7 @@ export const SAMBA_DOCS: readonly DocPage[] = [
     summary: 'La aplicación de los PCs para ver sus carpetas y abrir recursos compartidos: smb:// o // en GNU/Linux (montados en /run/user/UID/gvfs, como Archivos de Ubuntu) y \\\\servidor\\recurso en Windows (una letra de unidad, como net use).',
     markdownBase: MD,
     blocks: [
-      p('El **Explorador de archivos** (una pestaña del PC, en Configuración → Aplicaciones) muestra las carpetas del equipo como el usuario de su terminal (alumno en GNU/Linux, user en Windows): una barra de dirección, los lugares a la izquierda y la carpeta a la derecha, con Nueva carpeta, Renombrar, Borrar y Actualizar. En la barra se escribe una ruta o la dirección de un **recurso compartido**; la forma depende del sistema del PC.'),
+      p('El **Explorador de archivos** (una pestaña del PC, en Configuración → Aplicaciones) muestra las carpetas del equipo como el usuario de su terminal (alumno en GNU/Linux, user en Windows): una barra de dirección, los lugares a la izquierda y la carpeta a la derecha, con los botones de abajo. En la barra se escribe una ruta o la dirección de un **recurso compartido**; la forma depende del sistema del PC.'),
       table(['Sistema', 'Dirección de un recurso', 'Dónde aparece'], [
         ['GNU/Linux', '`smb://srv/publico` o `//srv/publico` (barras normales)', 'Montado en `/run/user/1000/gvfs/smb-share:server=srv,share=publico`, como hace Archivos (Nautilus) de Ubuntu con gvfs: solo lo ve ese usuario (700) y lo usan también la terminal y mc.'],
         ['Windows', '`\\\\srv\\publico` (barras invertidas)', 'En una **letra de unidad** que se elige (Z:, Y:…), la misma conexión que `net use`: aparece en `net use` y en la terminal como `Z:`.'],
@@ -101,6 +101,14 @@ export const SAMBA_DOCS: readonly DocPage[] = [
         ['Inicia sesión', 'Usuario y contraseña de una cuenta de Samba, o el usuario vacío para entrar como **invitado**. En Windows, elige también la letra de unidad.'],
         ['Conecta', 'El recurso aparece en **Otras ubicaciones** (GNU/Linux) o en **Unidades de red** (Windows), con **Desmontar** o **Desconectar**.'],
       ),
+      h('Botones y doble clic'),
+      table(['Botón', 'Qué hace'], [
+        ['Conectar a servidor', 'Abre el formulario de conexión con su propia dirección (lo mismo que escribirla en la barra).'],
+        ['Nueva carpeta · Nuevo archivo', 'Crea una carpeta o un archivo vacío en la carpeta abierta (nunca encima de uno que ya está).'],
+        ['Copiar · Mover · Pegar', 'Copiar o Mover toma lo elegido; abre la carpeta de destino (otra del disco o un recurso compartido) y pulsa **Pegar**. Mover entre el disco y un recurso copia y luego borra el original.'],
+        ['Renombrar · Borrar · Actualizar', 'Sobre lo elegido o la carpeta abierta.'],
+      ]),
+      p('Doble clic en una carpeta la abre; en un archivo, lo abre en el **editor**: la terminal del PC pasa al frente con el editor de código si está instalado y, si no, `nano` en GNU/Linux o `edit` en Windows.'),
       h('Dónde se monta en GNU/Linux'),
       table(['Carpeta', 'Uso habitual en Ubuntu'], [
         ['/run/user/UID/gvfs', 'Lo que monta el escritorio (Archivos, gio mount) para un usuario, sin sudo. Es lo que usa este explorador.'],

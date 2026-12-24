@@ -282,7 +282,7 @@ export class Vfs {
     const node = this.lookup(src, cred, false);
     const dst = this.tryLookup(to, cred)?.kind === 'dir' ? normalize(basename(src), normalize(to)) : normalize(to);
     if (dst === src) return;
-    if (dst.startsWith(`${src}/`)) throw new FsError('EINVAL');
+    if (dst.startsWith(`${src}/`) || (node.kind === 'dir' && `${this.realpath(dirname(dst))}/`.startsWith(`${this.realpath(src)}/`))) throw new FsError('EINVAL'); // into itself, through a link too
     const target = this.lookup(dirname(dst), cred);
     const parent = this.lookup(dirname(src), cred);
     if (target.kind !== 'dir' || parent.kind !== 'dir') throw new FsError('ENOTDIR');
