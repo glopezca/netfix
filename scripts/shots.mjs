@@ -14,8 +14,8 @@ let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(join(process.env.PLAYWRIGHT_PATH ?? `${process.env.HOME}/.npm-global/lib/node_modules`, 'playwright')); }
 
 const MAX_WIDTH = 900;
-const LOCALES = { es: { locale: 'es-ES', services: 'Servicios', browser: 'Navegador', files: 'Archivos', admin: 'Gestión web del servidor', apply: 'Aplicar', on: 'Activado', save: 'Guardar cambios' },
-  en: { locale: 'en-GB', services: 'Services', browser: 'Browser', files: 'Files', admin: 'Server web management', apply: 'Apply', on: 'Enabled', save: 'Save settings' } };
+const LOCALES = { es: { locale: 'es-ES', services: 'Servicios', browser: 'Navegador', files: 'Transferencia de archivos', admin: 'Gestión web del servidor', apply: 'Aplicar', on: 'Activado', save: 'Guardar cambios' },
+  en: { locale: 'en-GB', services: 'Services', browser: 'Browser', files: 'File transfer', admin: 'Server web management', apply: 'Apply', on: 'Enabled', save: 'Save settings' } };
 /** Local panel: a Servicios sub-tab (`subnav`) or a main tab (`tab`), scrolled to `focus`. WebGUI: the page (`web`) of the web management, opened from a PC. */
 const SHOTS = [
   { id: 'dns-panel', subnav: 'DNS', focus: '.dns-mode' }, { id: 'dns-webgui', web: 'dns', focus: '.web-adm-modes' },
@@ -55,7 +55,7 @@ async function webp(page, png) {
 
 /** The GNU/Linux router has no «HTTP» panel: its web management is switched on by saving the lab, editing the JSON and opening it again. */
 async function enableAdmin(page, label) {
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('button:has-text("Guardar"), button:has-text("Save")').first().click()]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('button:has-text("Exportar"), button:has-text("Export")').first().click()]);
   const file = join(tmpdir(), 'netfix-shots-lab.json');
   await dl.saveAs(file);
   const lab = JSON.parse(readFileSync(file, 'utf8'));
@@ -117,7 +117,12 @@ try {
       await page.dblclick(lab.dev);
       if (lab.pkgs.length) {
         await win.locator('.win-tab').last().click();
-        for (const name of lab.pkgs) await win.locator(`input[name="dev-pkg-${name}"]`).check();
+        // The catalogue packages are folded (device-config.ts collapsed) and each box redraws the window: open them each time.
+        for (const name of lab.pkgs) {
+          await win.locator('details.dev-collapse').evaluateAll((ds) => ds.forEach((d) => { d.open = true; }));
+          await win.locator(`input[name="dev-pkg-${name}"]`).check();
+          await page.waitForTimeout(400);
+        }
         // The firewall switch is on while the package is: its rules are saved, nothing is left «sin guardar».
         if (lab.pkgs.includes('nftables')) await win.locator('input[name="dev-firewall"]').check();
       }
