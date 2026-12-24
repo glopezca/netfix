@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { renderPage, escapeHtml, euros, LOCALES, REPO_URL, PAYPAL_URL, AMOUNTS } from '../../scripts/site-render.mjs';
+import { LAB_GROUPS } from '../../src/labs/lab-groups.ts';
 
 const template = readFileSync('site/index.template.html', 'utf8');
 const catalogue = (lang: string): Record<string, string> => JSON.parse(readFileSync(`site/i18n/${lang}.json`, 'utf8')) as Record<string, string>;
@@ -58,4 +59,13 @@ test('every local image, icon and stylesheet of the pages exists in the site sou
     assert.ok(refs.length >= 8, lang);
     for (const r of refs) assert.ok(existsSync(sources[r] ?? `site/${r}`), `${lang}: ${r}`);
   }
+});
+
+test('the labs on the page are the Labs menu, chapter by chapter, and the count says how many', () => {
+  const chapters = [...template.matchAll(/<h3>\{\{labs\.chapter\.([\w-]+)\}\}<\/h3>\s*<ol>([^]*?)<\/ol>/g)]
+    .map(([, group, list]) => [group, [...(list ?? '').matchAll(/\{\{labs\.([\w-]+)\}\}/g)].map((m) => m[1])]);
+  assert.deepEqual(chapters, LAB_GROUPS.map(([group, ids]) => [group, [...ids]]));
+  const labs = LAB_GROUPS.reduce((n, [, ids]) => n + ids.length, 0);
+  assert.equal(en['facts.2.value'], String(labs));
+  assert.equal(es['facts.2.value'], String(labs));
 });
