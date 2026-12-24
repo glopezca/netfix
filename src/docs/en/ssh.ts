@@ -95,7 +95,7 @@ export const SSH_DOCS: readonly DocPage[] = [
   {
     id: 'srv-sftp',
     title: 'SFTP and scp',
-    summary: 'Copying files over SSH: interactive and batch sftp, scp, and the PC’s SSH Client and Files (FTP/SFTP) apps.',
+    summary: 'Copying files over SSH: interactive and batch sftp, scp, and the PC’s SSH Client and File transfer apps.',
     markdownBase: MD,
     blocks: [
       p('**sftp** and **scp** copy files over the same encrypted SSH connection (password or key pair), through the “Subsystem sftp …” subsystem in sshd_config. Every operation runs with the user’s permissions on the server: without write permission, “Permission denied”.'),

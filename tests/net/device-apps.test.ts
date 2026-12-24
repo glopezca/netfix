@@ -7,14 +7,14 @@ import { Topology } from '../../src/net/topology.ts';
 import type { Pc } from '../../src/devices/pc.ts';
 import type { Server } from '../../src/devices/server.ts';
 
-test('defaults: a PC has IP, browser, SSH and the file explorer but no mail or SFTP, and only the terminal of its system', () => {
-  assert.deepEqual(defaultApps({ kind: 'pc', os: 'windows' }), ['ip', 'browser', 'ssh', 'explorer', 'windows']);
-  assert.deepEqual(defaultApps({ kind: 'pc', os: 'linux' }), ['ip', 'browser', 'ssh', 'explorer', 'linux']);
+test('defaults (0.134.0): a PC has IP, the file explorer and the browser; no mail, SFTP, SSH or service panels; only the terminal of its system', () => {
+  assert.deepEqual(defaultApps({ kind: 'pc', os: 'windows' }), ['ip', 'explorer', 'browser', 'windows']);
+  assert.deepEqual(defaultApps({ kind: 'pc', os: 'linux' }), ['ip', 'explorer', 'browser', 'linux']);
   assert.deepEqual(defaultApps({ kind: 'server', os: 'linux' }), ['ip', 'ssh', 'dhcp', 'dns', 'http', 'mail', 'files', 'log', 'firewall', 'linux']);
   assert.deepEqual(defaultApps({ kind: 'linuxrouter', os: 'linux' }), ['firewall', 'vpn', 'ssh', 'dhcp', 'dns', 'http', 'mail', 'files', 'log', 'linux']);
   assert.deepEqual(freshApps({ kind: 'server', os: 'linux' }), ['ip', 'files', 'log', 'linux'], 'placed from the palette: no service');
   assert.deepEqual(freshApps({ kind: 'linuxrouter', os: 'linux' }), ['files', 'log', 'linux']);
-  assert.deepEqual(APPS_BY_KIND.pc, ['ip', 'browser', 'mail', 'ssh', 'sftp', 'explorer', 'linux', 'windows']);
+  assert.deepEqual(APPS_BY_KIND.pc, ['ip', 'explorer', 'sftp', 'browser', 'mail', 'ssh', 'sysctl', 'firewall', 'files', 'log', 'linux', 'windows']);
 });
 
 test('a device choice is kept until it equals the defaults again; the defaults follow the system', () => {
@@ -22,10 +22,10 @@ test('a device choice is kept until it equals the defaults again; the defaults f
   const pc = t.add('pc', 0, 0).device as Pc;
   setDeviceApps(pc, ['ip', 'browser', 'mail', 'ssh', 'windows']);
   assert.deepEqual(deviceApps(pc), ['ip', 'browser', 'mail', 'ssh', 'windows']);
-  setDeviceApps(pc, ['windows', 'explorer', 'ssh', 'browser', 'ip', 'nope' as never]);
+  setDeviceApps(pc, ['windows', 'browser', 'explorer', 'ip', 'nope' as never]);
   assert.equal(customApps(pc), undefined, 'same as the defaults (in any order, unknown ids dropped): not kept');
   pc.os = 'linux';
-  assert.deepEqual(deviceApps(pc), ['ip', 'browser', 'ssh', 'explorer', 'linux']);
+  assert.deepEqual(deviceApps(pc), ['ip', 'explorer', 'browser', 'linux']);
 });
 
 test('available = allowed by the lab and switched on in the device', () => {
@@ -58,14 +58,14 @@ test('the device choices and the web option travel with the file', () => {
   const t = new Topology();
   const pc = t.add('pc', 0, 0).device as Pc;
   const srv = t.add('server', 0, 0).device as Server;
-  setDeviceApps(pc, ['ip', 'browser', 'sftp', 'linux', 'windows']);
+  setDeviceApps(pc, ['ip', 'sftp', 'browser', 'linux', 'windows']);
   const json = t.toJSON();
   assert.equal(json.devices.find((d) => d.kind === 'server')?.pc?.enabled, undefined, 'defaults are not saved');
   assert.equal(json.webHideOff, undefined);
   t.webHideOff = true;
   const again = Topology.fromJSON(JSON.parse(JSON.stringify(t.toJSON())));
   const pc2 = [...again.placed.values()].find((p) => p.device.kind === 'pc')!.device as Pc;
-  assert.deepEqual(deviceApps(pc2), ['ip', 'browser', 'sftp', 'linux', 'windows']);
+  assert.deepEqual(deviceApps(pc2), ['ip', 'sftp', 'browser', 'linux', 'windows']);
   assert.equal(again.webHideOff, true);
   assert.equal(labViewOf(pc2).webHideOff, true);
   assert.deepEqual(deviceApps([...again.placed.values()].find((p) => p.label === 'Server0')!.device as Server), deviceApps(srv));
@@ -75,9 +75,9 @@ test('the system chosen when a PC is placed: its stack and its terminals', () =>
   const t = new Topology();
   const pc = t.add('pc', 0, 0).device as Pc;
   choosePcSystem(pc, 'linux');
-  assert.deepEqual([pc.os, deviceApps(pc)], ['linux', ['ip', 'browser', 'ssh', 'explorer', 'linux']]);
+  assert.deepEqual([pc.os, deviceApps(pc)], ['linux', ['ip', 'explorer', 'browser', 'linux']]);
   choosePcSystem(pc, 'both');
-  assert.deepEqual([pc.os, deviceApps(pc)], ['windows', ['ip', 'browser', 'ssh', 'explorer', 'linux', 'windows']]);
+  assert.deepEqual([pc.os, deviceApps(pc)], ['windows', ['ip', 'explorer', 'browser', 'linux', 'windows']]);
   choosePcSystem(pc, 'windows');
   assert.deepEqual([pc.os, customApps(pc)], ['windows', undefined]);
 });

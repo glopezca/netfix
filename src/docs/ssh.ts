@@ -95,7 +95,7 @@ export const SSH_DOCS: readonly DocPage[] = [
   {
     id: 'srv-sftp',
     title: 'SFTP y scp',
-    summary: 'Copiar ficheros por SSH: sftp interactivo y por lotes, scp, y las apps Cliente SSH y Archivos (FTP/SFTP) del PC.',
+    summary: 'Copiar ficheros por SSH: sftp interactivo y por lotes, scp, y las apps Cliente SSH y Transferencia de archivos del PC.',
     markdownBase: MD,
     blocks: [
       p('**sftp** y **scp** copian ficheros por la misma conexión cifrada de SSH (contraseña o par de claves), a través del subsistema «Subsystem sftp …» de sshd_config. Cada operación se hace con los permisos del usuario en el servidor: sin permiso de escritura, «Permission denied».'),

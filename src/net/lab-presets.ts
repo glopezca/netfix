@@ -15,7 +15,7 @@ import { Server } from '../devices/server.ts';
 const EXTRA: Readonly<Record<string, Readonly<Record<string, readonly FeatureId[]>>>> = {
   internet: { 'SRV-SEDE2': ['ssh'] },
   'vpn-wireguard': { CENTRAL: ['vpn'], SUCURSAL: ['vpn'] },
-  'ssh-sftp': { PC1: ['sftp'] },
+  'ssh-sftp': { PC1: ['sftp', 'ssh'] },
   ftp: { PC1: ['sftp'] },
 };
 

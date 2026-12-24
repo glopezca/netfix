@@ -49,3 +49,15 @@ test('restored topology files cannot touch system areas, follow links or keep se
   assert.equal(fs.stat('/home/a/s').mode & 0o7777, 0o755);
   assert.equal(fs.usedBytes, '#!/bin/sh'.length);
 });
+
+test('0.134.0: a folder cannot be moved into itself through a link (it would vanish into a loop)', () => {
+  const fs = new Vfs();
+  fs.mkdir('/a');
+  fs.mkdir('/a/b');
+  fs.symlink('/a', '/l');
+  assert.throws(() => fs.rename('/a', '/l/a'), /EINVAL|Invalid argument/);
+  assert.throws(() => fs.rename('/a', '/l/b/a'), /EINVAL|Invalid argument/);
+  assert.deepEqual(fs.readdir('/').sort(), ['a', 'l']);
+  fs.rename('/a/b', '/b');
+  assert.deepEqual(fs.readdir('/b'), []);
+});

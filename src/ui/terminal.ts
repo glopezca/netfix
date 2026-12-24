@@ -258,6 +258,11 @@ export class Terminal {
     if (!this.full) this.ctrlKey('c');
   }
 
+  /** 0.134.0: at its prompt: no full-screen program and no password being asked (a typed line would become it). */
+  atPrompt(): boolean {
+    return !this.full && !(this.backend.secret?.() ?? false);
+  }
+
   /** A line run as if typed and Enter pressed (a host page's Run button); ignored while a full-screen program is open. */
   type(line: string): void {
     if (this.full) return;

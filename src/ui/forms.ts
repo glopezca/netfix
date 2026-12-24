@@ -38,6 +38,11 @@ export const GLYPHS = {
   rename: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   remove: 'M6 6l12 12M18 6L6 18',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6',
+  fileNew: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6',
+  copy: 'M8 8h12v12H8zM4 16V4h12',
+  move: 'M4 12h14M13 7l5 5-5 5M4 5v14',
+  paste: 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 13h6M9 17h6',
+  network: 'M4 4h16v8H4zM12 12v4M4 20h16M12 16v4',
 } as const;
 
 /** A button with an outline glyph before its label (`danger`: the glyph red, the label the usual colour). */

@@ -9,7 +9,7 @@ import { routerInterfaces } from './router-ip.ts';
 import { el } from './dom.ts';
 import { Terminal } from './terminal.ts';
 import type { ConsoleBackend } from './terminal.ts';
-import type { WindowManager } from './windows.ts';
+import type { WindowHandle, WindowManager } from './windows.ts';
 import { Session } from '../ios/session.ts';
 import type { IosDevice } from '../ios/device.ts';
 import { Host } from '../devices/host.ts';
@@ -39,7 +39,9 @@ import { deviceUi } from './device-kind-ui.ts';
 import { promptToggle } from './prompt-toggle.ts';
 import { onTimestampPrompt } from './preferences.ts';
 import { featureOn, SERVICE_IDS } from '../net/lab-features.ts';
-import { appAvailable, onAppsChange } from '../net/device-apps.ts';
+import { appAvailable, deviceApps, onAppsChange, PC_PANELS } from '../net/device-apps.ts';
+import { editCommand } from '../shells/programs.ts';
+import { shownPath } from '../clients/smb-mount.ts';
 import { deviceConfig } from './device-config.ts';
 import type { FeatureId } from '../net/lab-features.ts';
 import type { PromptToggle } from './prompt-toggle.ts';
@@ -208,24 +210,52 @@ function openHostWindow(placed: Placed, h: Host, app: WindowHost, again?: { init
   const peer = (port: string): string | undefined => app.peerLabel?.(h.id, port);
   const ipTab: Tab = { id: 'ip', label: t('win.ip'), render: view(() => hostIpConfig(h, app)) };
   const order: HostOs[] = h.os === 'linux' ? ['linux', 'windows'] : ['windows', 'linux'];
-  let handle: { setTitle(t: string): void } | undefined;
+  let handle: WindowHandle | undefined;
   const settingsTab: Tab = { id: 'host', label: t('win.host'), render: view(() => hostSettings(placed, h, { afterCommand: () => app.afterCommand(), retitle: (name) => handle?.setTitle(deviceTitle(name, h)) })) };
   // «Equipo», «Interfaces» and «Configuración» always; the rest as the lab allows and the device's own tab says.
   const has = (id: FeatureId): boolean => appAvailable(h, id);
   const ifTab: Tab = { id: 'ifaces', label: t('win.ifaces'), render: view(() => (h instanceof LinuxRouter ? routerInterfaces(h, app, peer) : hostInterfaces(h, app, peer))) };
   // A Server: the panels the lab leaves on, and what apt added (samba). A GNU/Linux PC: what its packages bring.
-  const panels = h instanceof Server ? [...PANEL_IDS.filter(has), ...hostPanels(h)] : hostPanels(h);
+  const found = h instanceof Server ? [...PANEL_IDS.filter(has), ...hostPanels(h)] : hostPanels(h);
+  // 0.134.0: a PC's kernel parameters, firewall, configuration files and logs show when their box is ticked.
+  const panels = h instanceof Pc ? found.filter((p) => !PC_PANELS.some((id) => id === p) || deviceApps(h).some((id) => id === p)) : found;
   const svcTab = (render: () => HTMLElement): Tab[] => (panels.length ? [{ id: 'svc', label: t('win.services'), render }] : []);
   const svc: Tab[] = h instanceof Server ? svcTab(() => servicesTab(h, app, panels)) : svcTab(() => pcServicesTab(h, app, panels));
-  const pcApps: Tab[] = h instanceof Pc ? [{ id: 'web', label: t('win.browser'), render: () => browserApp(h, app) }, { id: 'mail', label: t('win.mail'), render: () => mailApp(h, app) },
-    { id: 'ssh', label: t('ssh.tab'), render: () => sshApp(h, app) }, { id: 'sftp', label: t('sftp.tab'), render: () => sftpApp(h, app) },
-    { id: 'explorer', label: t('exp.tab'), render: () => explorerApp(h, app) }].filter((tab) => has(tab.id === 'web' ? 'browser' : tab.id as FeatureId)) : [];
+  const edit = (path: string): void => editInTerminal(placed, h, app, () => handle, path);
+  const pcTab = (id: string, label: string, render: () => HTMLElement): Tab[] => (h instanceof Pc && has(id === 'web' ? 'browser' : id as FeatureId) ? [{ id, label, render }] : []);
+  const pc = h instanceof Pc ? h : null;
+  const files = pc ? [...pcTab('explorer', t('exp.tab'), () => explorerApp(pc, app, edit)), ...pcTab('sftp', t('sftp.tab'), () => sftpApp(pc, app, edit))] : [];
+  const web = pc ? [...pcTab('web', t('win.browser'), () => browserApp(pc, app)), ...pcTab('mail', t('win.mail'), () => mailApp(pc, app))] : [];
+  const ssh = pc ? pcTab('ssh', t('ssh.tab'), () => sshApp(pc, app)) : [];
   const config: Tab = { id: 'apps', label: t('dev.tab'), render: () => deviceConfig(h, () => app.afterCommand()) };
-  const tabs: Tab[] = [settingsTab, ifTab, ...(h instanceof LinuxRouter ? svc : [...svc, ...(has('ip') ? [ipTab] : []), ...pcApps]), ...order.filter(has).map(terminal), config];
+  const terminals = order.filter(has).map(terminal);
+  const ip = has('ip') ? [ipTab] : [];
+  // 0.134.0: a PC as its user meets it: the device, its network, its files, the web, the terminals, then the rest.
+  const tabs: Tab[] = h instanceof LinuxRouter ? [settingsTab, ifTab, ...svc, ...terminals, config]
+    : pc ? [settingsTab, ifTab, ...ip, ...files, ...web, ...terminals, ...ssh, ...svc, config]
+      : [settingsTab, ifTab, ...svc, ...ip, ...terminals, config];
   openHosts.set(h.id, { placed, app });
   handle = app.windows.show(h.id, deviceTitle(placed.label, h), allowed(app, h.kind, tabs), () => { openHosts.delete(h.id); disposers.forEach((f) => f()); }, again ?? {});
   // hostnamectl set-hostname renames the device from its terminal: the title follows at once.
   disposers.push(h.onChange(() => handle?.setTitle(deviceTitle(placed.label, h))));
+}
+
+/**
+ * 0.134.0: a file opened from the explorer or File transfer: the terminal of the PC's own system (else its other one)
+ * comes to the front and runs its editor on it (editCommand: the editor program, nano or edit).
+ */
+function editInTerminal(placed: Placed, h: Host, app: WindowHost, win: () => WindowHandle | undefined, path: string): void {
+  const tabOf = (os: HostOs): HTMLElement | null | undefined => (appAvailable(h, os) ? win()?.root.querySelector<HTMLElement>(`.win-tab[data-tab="${os}"]`) : null);
+  const os = ([h.os, h.os === 'linux' ? 'windows' : 'linux'] as const).find((o) => tabOf(o));
+  const tab = os && tabOf(os);
+  if (!os || !tab) { globalThis.alert(t('exp.noTerminal')); return; }
+  const line = editCommand(h, os, os === 'windows' ? shownPath('windows', path, 0) : path);
+  if (line === null) { globalThis.alert(t('exp.badName')); return; }
+  // Only at its own prompt: not inside a command (ssh to another host, a program reading its input) or an editor.
+  const term = shellTerminal(placed, h, os, app);
+  if (!term.atPrompt() || runs.get(`${h.id}:${os}`)?.state()) { tab.click(); globalThis.alert(t('exp.busy')); return; }
+  tab.click();
+  term.type(line);
 }
 
 /** Host windows open now, to redraw them when their boxes change. */

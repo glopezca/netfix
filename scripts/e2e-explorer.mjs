@@ -1,5 +1,6 @@
 // End-to-end check (v0.133.0) of the PCs' File explorer with SMB: on PC1 (GNU/Linux) smb://srv/publico mounts the share
 // under /run/user/1000/gvfs as Ubuntu's Files does; on PC0 (Windows) \\srv\publico takes a drive letter that net use lists.
+// 0.134.0: the PC's tab order, the Services panels behind their boxes, New file, Copy/Paste and a double click in nano.
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
@@ -20,7 +21,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 950 }, locale: 'es-ES' });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept('docs') : d.accept()));
+  let answer = 'docs';
+  page.on('dialog', (d) => (d.type() === 'prompt' ? d.accept(answer) : d.accept()));
   await page.goto(`http://localhost:${port}/`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
@@ -34,6 +36,18 @@ try {
 
   // PC1, GNU/Linux: the home, a Windows address is refused with the right form, then smb:// mounts the share.
   await page.dblclick('g.device:has-text("PC1")');
+  const tabs = await win.locator('.win-tab').allInnerTexts();
+  const at = (name) => tabs.indexOf(name);
+  assert.ok(at('Equipo') === 0 && at('Interfaces') === 1 && at('TCP/IP') === 2, `the device and its network first: ${tabs}`);
+  assert.ok(at('Explorador de archivos') === 3 && at('Navegador') > 3 && at('Terminal GNU/Linux') > at('Navegador') && at('Configuración') === tabs.length - 1, `${tabs}`);
+  assert.ok(at('Cliente SSH') < 0 && at('Transferencia de archivos') < 0, `SSH and File transfer hidden until ticked: ${tabs}`);
+  // The configuration files panel shows once its box is ticked.
+  await win.locator('.win-tab:has-text("Configuración")').click();
+  await win.locator('input[name="dev-files"]').check();
+  await page.waitForTimeout(400);
+  await win.locator('.win-tab:has-text("Servicios")').click();
+  await page.waitForTimeout(200);
+  assert.match(await win.innerText(), /Configuración/);
   await tab();
   assert.equal(await address.inputValue(), '/home/alumno');
   await go('\\\\srv\\publico');
@@ -47,6 +61,23 @@ try {
   await win.locator('.ft-actions button:has-text("Nueva carpeta")').click();
   await page.waitForTimeout(300);
   assert.match(await win.locator('.ft-list').innerText(), /docs/);
+  // New file on the share, copied to the home; a double click opens it in nano in the terminal.
+  answer = 'nota.txt';
+  await win.locator('.ft-actions button:has-text("Nuevo archivo")').click();
+  await page.waitForTimeout(300);
+  await win.locator('.ft-list tr:has-text("nota.txt")').click();
+  await win.locator('.ft-actions button:text-is("Copiar")').click();
+  await win.locator('.exp-places button:text-is("Carpeta personal")').click();
+  await page.waitForTimeout(200);
+  await win.locator('.ft-actions button:text-is("Pegar")').click();
+  await page.waitForTimeout(300);
+  assert.equal(await address.inputValue(), '/home/alumno');
+  await win.locator('.ft-list tr:has-text("nota.txt")').dblclick();
+  await page.waitForTimeout(500);
+  assert.equal(await win.locator('.win-tab[data-tab="linux"]').getAttribute('aria-selected'), 'true');
+  assert.match(await win.innerText(), /GNU nano[\s\S]*nota\.txt/);
+  await page.keyboard.press('Control+x');
+  await page.waitForTimeout(200);
   await win.locator('.win-close').click();
 
   // PC0, Windows: \\srv\publico on Y:, the folder made from PC1 is there and net use lists the drive.

@@ -5,7 +5,7 @@ import { Topology } from '../../src/net/topology.ts';
 import type { Pc } from '../../src/devices/pc.ts';
 import type { Host } from '../../src/devices/host.ts';
 import { createShell } from '../../src/shells/factory.ts';
-import { registerProgram, type ProgramCall } from '../../src/shells/programs.ts';
+import { editCommand, registerProgram, type ProgramCall } from '../../src/shells/programs.ts';
 import { hostFiles } from '../../src/shells/host-files.ts';
 import { utilDocs } from '../../src/docs/index.ts';
 
@@ -139,4 +139,14 @@ test('0.106.0: a program that reads its input: the terminal\'s lines with its pr
   assert.deepEqual(sh.run('xprog-read < /dev/null; echo $?').map(plain), ['0 líneas', '3']);
   const win = createShell(a, 'windows');
   assert.deepEqual(win.run('xprog-read').map(plain).filter(Boolean), ['0 líneas'], 'Windows: its input at its end');
+});
+
+test('0.134.0: a file manager opens a file with the host\'s editor program, else nano or edit', () => {
+  const { a, b } = twoPcs();
+  registerProgram({ name: 'xprog-ide', systems: ['linux', 'windows'], editor: true, doc: doc('xprog-ide'), applies: (h) => h === a, run: () => 0 });
+  assert.equal(editCommand(a, 'linux', '/home/alumno/a.txt'), "xprog-ide '/home/alumno/a.txt'");
+  assert.equal(editCommand(b, 'linux', "/home/alumno/it's.txt"), "nano '/home/alumno/it'\\''s.txt'", 'a quote cannot end the argument');
+  assert.equal(editCommand(b, 'windows', 'C:\\Users\\user\\my notes.txt'), 'edit "C:\\Users\\user\\my notes.txt"');
+  for (const bad of ['C:\\x" & del *', 'C:\\%PATH%.txt', 'C:\\a^b']) assert.equal(editCommand(b, 'windows', bad), null, bad);
+  assert.equal(editCommand(b, 'linux', '/tmp/a\nrm -rf ~'), null, 'a newline would end the line');
 });

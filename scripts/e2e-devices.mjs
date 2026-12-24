@@ -33,13 +33,15 @@ try {
 
   // PC0 (Windows, with a mail account): no SFTP, a single terminal; its Configuración tab adds SFTP and drops the browser.
   await page.dblclick('g.device:has-text("PC0")');
-  assert.deepEqual(await tabs(), ['Equipo', 'Interfaces', 'TCP/IP', 'Navegador', 'Correo', 'Cliente SSH', 'Explorador de archivos', 'Terminal Windows', 'Configuración']);
+  // 0.134.0: the device and its network, the files, the web, the terminal, then what is ticked (SSH, Servicios) and Configuración.
+  assert.deepEqual(await tabs(), ['Equipo', 'Interfaces', 'TCP/IP', 'Explorador de archivos', 'Navegador', 'Correo', 'Terminal Windows', 'Configuración']);
   await win.locator('.win-tab:text-is("Configuración")').click();
   await win.locator('input[name="dev-sftp"]').check();
+  await win.locator('input[name="dev-ssh"]').check();
   await win.locator('input[name="dev-browser"]').uncheck();
   // The window is redrawn after the change (deferred): wait for the new tabs.
   await page.waitForFunction(() => ![...document.querySelectorAll('.window .win-tab')].some((b) => b.textContent === 'Navegador'));
-  assert.deepEqual(await tabs(), ['Equipo', 'Interfaces', 'TCP/IP', 'Correo', 'Cliente SSH', 'Archivos (FTP/SFTP)', 'Explorador de archivos', 'Terminal Windows', 'Configuración']);
+  assert.deepEqual(await tabs(), ['Equipo', 'Interfaces', 'TCP/IP', 'Explorador de archivos', 'Transferencia de archivos', 'Correo', 'Terminal Windows', 'Cliente SSH', 'Configuración']);
   assert.equal(await win.locator('.win-tab[aria-selected="true"]').innerText(), 'Configuración', 'the window reopens on the tab');
   if (shots) await page.screenshot({ path: `${shots}/device-config.png` });
   await win.locator('.win-close').click();
