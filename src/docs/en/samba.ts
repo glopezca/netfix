@@ -101,6 +101,7 @@ export const SAMBA_DOCS: readonly DocPage[] = [
         ['Log in', 'User and password of a Samba account, or an empty user to connect as the **guest**. On Windows, choose the drive letter too.'],
         ['Connect', 'The share appears under **Other Locations** (GNU/Linux) or **Network drives** (Windows), with **Unmount** or **Disconnect**.'],
       ),
+      shot('explorer-smb', 'PC1’s explorer with SRV’s [publico] open as the guest (smb://srv/publico/, under Other Locations) and the reports folder just made: drwx------, because the mount belongs to that user only.'),
       h('Buttons and double click'),
       table(['Button', 'What it does'], [
         ['Connect to server', 'Opens the connection form with its own address (the same as typing it in the bar).'],

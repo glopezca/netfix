@@ -1,5 +1,5 @@
 // Captures the help screenshots (local panel and WebGUI of each service) as WebP into assets/docs/<id>.<es|en>.webp.
-// Usage: node scripts/shots.mjs [ftp]   (ftp: only the PC's FTP clients; then npm run build embeds them through scripts/gen-shots.mjs)
+// Usage: node scripts/shots.mjs [ftp|explorer]   (only the PC's FTP clients, or only its File explorer; then npm run build embeds them through scripts/gen-shots.mjs)
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
@@ -94,7 +94,7 @@ try {
       await save(s.id, await win.screenshot());
     };
 
-    for (const [labId, lab] of Object.entries(process.argv[2] === 'ftp' ? {} : LABS)) {
+    for (const [labId, lab] of Object.entries(['ftp', 'explorer'].includes(process.argv[2]) ? {} : LABS)) {
       const mine = (x) => (x.lab ?? 'servidores') === labId;
       await page.locator('select.select').first().selectOption(labId);
       await page.waitForTimeout(300);
@@ -159,45 +159,63 @@ try {
       await win.locator('.win-close').click();
     }
 
-    // 0.132.0: the PC's FTP clients in the «ftp» lab: the Files app logged in as ana after an upload, and mc's FTP link.
-    await page.locator('select.select').first().selectOption('ftp');
-    await page.waitForTimeout(400);
-    const term = async (cmd) => { await page.locator('.terminal:visible input.term-input').fill(cmd); await page.keyboard.press('Enter'); await page.waitForTimeout(300); };
-    // The server as the mission leaves it: uploads allowed and passive mode on (the lab starts with both off).
-    await page.dblclick('g.device:has-text("SRV")');
-    await win.locator('.win-tab:has-text("GNU/Linux")').click();
-    for (const cmd of ['sudo -i', 'netfix', "sed -i 's/^#write_enable=YES/write_enable=YES/; /^pasv_enable=NO/d' /etc/vsftpd.conf", 'systemctl restart vsftpd']) await term(cmd);
-    await win.locator('.win-close').click();
-    await page.dblclick('g.device:has-text("PC1")');
-    await win.locator('.win-tab:has-text("GNU/Linux")').click();
-    await term('echo "Informe de la práctica" > informe.txt');
-    await win.locator(`.win-tab:has-text("${L.files}")`).click();
-    await win.locator('.ft-bar select').first().selectOption('ftp');
-    await win.locator('.ft-bar input').nth(0).fill('172.20.0.10');
-    await win.locator('.ft-bar input').nth(1).fill('ana');
-    await win.locator('.ft-bar input[type="password"]').fill('ana1');
-    await win.locator('.ft-bar button').first().click();
-    await page.waitForTimeout(700);
-    await win.locator('.ft-pane').nth(0).locator('tr', { hasText: 'informe.txt' }).click();
-    await win.locator('.ft-actions button').first().click();
-    await page.waitForTimeout(700);
-    await win.locator('.ft-pane').nth(1).click({ position: { x: 4, y: 4 } });
-    await page.waitForTimeout(300);
-    await save('files-ftp', await win.screenshot());
-    await win.locator('.win-tab:has-text("GNU/Linux")').click();
-    await term('mc ~ ~');
-    await page.waitForTimeout(500);
-    for (const k of ['F9', 'ArrowDown', 'p']) { await page.keyboard.press(k); await page.waitForTimeout(200); }
-    await save('mc-ftp-link', await win.screenshot());
-    await page.keyboard.type('ana@172.20.0.10');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
-    await page.keyboard.type('ana1');
-    await page.keyboard.press('Enter');
-    await page.waitForTimeout(700);
-    await save('mc-ftp-panel', await win.screenshot());
-    await page.keyboard.press('F10');
-    await win.locator('.win-close').click();
+    if (process.argv[2] !== 'explorer') {
+      // 0.132.0: the PC's FTP clients in the «ftp» lab: the Files app logged in as ana after an upload, and mc's FTP link.
+      await page.locator('select.select').first().selectOption('ftp');
+      await page.waitForTimeout(400);
+      const term = async (cmd) => { await page.locator('.terminal:visible input.term-input').fill(cmd); await page.keyboard.press('Enter'); await page.waitForTimeout(300); };
+      // The server as the mission leaves it: uploads allowed and passive mode on (the lab starts with both off).
+      await page.dblclick('g.device:has-text("SRV")');
+      await win.locator('.win-tab:has-text("GNU/Linux")').click();
+      for (const cmd of ['sudo -i', 'netfix', "sed -i 's/^#write_enable=YES/write_enable=YES/; /^pasv_enable=NO/d' /etc/vsftpd.conf", 'systemctl restart vsftpd']) await term(cmd);
+      await win.locator('.win-close').click();
+      await page.dblclick('g.device:has-text("PC1")');
+      await win.locator('.win-tab:has-text("GNU/Linux")').click();
+      await term('echo "Informe de la práctica" > informe.txt');
+      await win.locator(`.win-tab:has-text("${L.files}")`).click();
+      await win.locator('.ft-bar select').first().selectOption('ftp');
+      await win.locator('.ft-bar input').nth(0).fill('172.20.0.10');
+      await win.locator('.ft-bar input').nth(1).fill('ana');
+      await win.locator('.ft-bar input[type="password"]').fill('ana1');
+      await win.locator('.ft-bar button').first().click();
+      await page.waitForTimeout(700);
+      await win.locator('.ft-pane').nth(0).locator('tr', { hasText: 'informe.txt' }).click();
+      await win.locator('.ft-actions button').first().click();
+      await page.waitForTimeout(700);
+      await win.locator('.ft-pane').nth(1).click({ position: { x: 4, y: 4 } });
+      await page.waitForTimeout(300);
+      await save('files-ftp', await win.screenshot());
+      await win.locator('.win-tab:has-text("GNU/Linux")').click();
+      await term('mc ~ ~');
+      await page.waitForTimeout(500);
+      for (const k of ['F9', 'ArrowDown', 'p']) { await page.keyboard.press(k); await page.waitForTimeout(200); }
+      await save('mc-ftp-link', await win.screenshot());
+      await page.keyboard.type('ana@172.20.0.10');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(300);
+      await page.keyboard.type('ana1');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(700);
+      await save('mc-ftp-panel', await win.screenshot());
+      await page.keyboard.press('F10');
+      await win.locator('.win-close').click();
+    }
+    // 0.134.2: the File explorer of PC1 in the «samba» lab with [publico] open as the guest (smb://, under gvfs) and a new folder.
+    if (process.argv[2] !== 'ftp') {
+      await page.locator('select.select').first().selectOption('samba');
+      await page.waitForTimeout(400);
+      await page.dblclick('g.device:has-text("PC1")');
+      await win.locator('.win-tab[data-tab="explorer"]').click();
+      await win.locator('input.exp-address').fill('smb://srv/publico');
+      await win.locator('input.exp-address').press('Enter');
+      await win.locator('.exp-connect button').first().click();
+      await page.waitForTimeout(500);
+      page.once('dialog', (d) => d.accept(lang === 'es' ? 'informes' : 'reports'));
+      await win.locator('.ft-actions button').nth(1).click();
+      await page.waitForTimeout(400);
+      await save('explorer-smb', await win.screenshot());
+      await win.locator('.win-close').click();
+    }
 
     await page.close();
   }
