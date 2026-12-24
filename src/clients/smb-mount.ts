@@ -145,7 +145,9 @@ export function parseAddress(os: 'linux' | 'windows', text: string, home: string
   if (unc) {
     const [server = '', share = ''] = [unc[1], unc[2]];
     if (!SAFE.test(server) || !SAFE.test(share)) return { kind: 'bad' };
-    return { kind: 'share', server, share, rest: (unc[3] ?? '').split(/[\\/]/).filter(Boolean).join('/') };
+    const parts = (unc[3] ?? '').split(/[\\/]/).filter(Boolean);
+    if (parts.some((p) => p === '.' || p === '..')) return { kind: 'bad' }; // a folder in the share, never above it
+    return { kind: 'share', server, share, rest: parts.join('/') };
   }
   if (os === 'windows') {
     const d = /^([a-z]):(\\.*)?$/i.exec(s);

@@ -88,6 +88,9 @@ test('the address bar: // and smb:// on GNU/Linux, \\\\ on Windows; and how a fo
   assert.deepEqual(parseAddress('windows', '//srv/publico', ''), { kind: 'bad' });
   assert.deepEqual(parseAddress('windows', 'z:\\docs', ''), { kind: 'path', path: '/mnt/z/docs' });
   assert.deepEqual(parseAddress('linux', 'smb://../etc', '/h'), { kind: 'bad' });
+  assert.deepEqual(parseAddress('linux', 'smb://srv/publico/../../../../etc', '/h'), { kind: 'bad' }, 'never above the share');
+  assert.deepEqual(parseAddress('linux', '//srv/publico/./docs', '/h'), { kind: 'bad' });
+  assert.deepEqual(parseAddress('windows', '\\\\srv\\publico\\..\\x', ''), { kind: 'bad' });
   assert.equal(shownPath('windows', '/mnt/z/docs/a', 1000), 'Z:\\docs\\a');
   assert.equal(shownPath('windows', '/mnt/c', 1000), 'C:\\');
   assert.equal(shownPath('linux', '/run/user/1000/gvfs/smb-share:server=srv,share=publico/docs', 1000), 'smb://srv/publico/docs');
