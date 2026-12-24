@@ -101,6 +101,7 @@ export const SAMBA_DOCS: readonly DocPage[] = [
         ['Inicia sesión', 'Usuario y contraseña de una cuenta de Samba, o el usuario vacío para entrar como **invitado**. En Windows, elige también la letra de unidad.'],
         ['Conecta', 'El recurso aparece en **Otras ubicaciones** (GNU/Linux) o en **Unidades de red** (Windows), con **Desmontar** o **Desconectar**.'],
       ),
+      shot('explorer-smb', 'El explorador de PC1 con [publico] de SRV abierto como invitado (smb://srv/publico/, en Otras ubicaciones) y la carpeta informes recién creada: drwx------, porque el montaje es solo de ese usuario.'),
       h('Botones y doble clic'),
       table(['Botón', 'Qué hace'], [
         ['Conectar a servidor', 'Abre el formulario de conexión con su propia dirección (lo mismo que escribirla en la barra).'],
