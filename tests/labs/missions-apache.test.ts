@@ -50,7 +50,7 @@ test('apache-errores: reservas.txt is a white 403 until the Alias, the CSS and E
   assert.deepEqual(pc.run('curl -s -o /dev/null -w "%{http_code}" http://pit.dwf/reservas.txt'), ['403']);
   assert.match(pc.run('curl -s http://pit.dwf/no-existe.html').join('\n'), /Not Found/);
   admin(t, `cp -r /home/admin/web-pit/error /var/www/error && cp /var/www/pit/css/pit.css /var/www/error/pit.css
-${conf('/etc/apache2/conf-available/errores-pit.conf', 'Alias /error /var/www/error\n<Directory /var/www/error>\n    Require all granted\n</Directory>\nErrorDocument 404 /error/404.html\nErrorDocument 403 /error/403.html')}
+${conf('/etc/apache2/conf-available/errores-pit.conf', 'Alias /error /var/www/error\n<Directory /var/www/error>\n    Require all granted\n</Directory>\nErrorDocument 404 /error/404.html\nErrorDocument 403 /error/403.html\nErrorDocument 401 /error/401.html')}
 a2enconf errores-pit; systemctl reload apache2`);
   assert.deepEqual(failing('apache-errores', t), []);
   assert.match(pc.run('curl -s http://pit.dwf/reservas.txt').join('\n'), /Paso cerrado \(403\)/);
@@ -88,10 +88,10 @@ a2ensite wiki-pit; systemctl reload apache2`);
 
 test('apache-userdir: the mine’s 403 page while /home/thorin is 750; 711 lets Apache through and keeps it unlistable', () => {
   const t = missionStart('apache-userdir');
-  admin(t, 'a2enmod userdir; systemctl restart apache2; sudo -u thorin mkdir /home/thorin/public_html; sudo -u thorin cp /home/thorin/biografia.html /home/thorin/public_html/index.html');
+  admin(t, 'a2enmod userdir; systemctl restart apache2; sudo -u thorin cp -r /home/thorin/borrador /home/thorin/public_html');
   const pc = client(t);
   assert.match(pc.run('curl -s -w "%{http_code}" http://pit.dwf/~thorin/').join('\n'), /Paso cerrado[\s\S]*403$/);
-  assert.deepEqual(failing('apache-userdir', t).map((f) => f.split(':')[0]), ['public']);
+  assert.deepEqual(failing('apache-userdir', t).map((f) => f.split(':')[0]), ['public', 'img']);
   admin(t, 'chmod 711 /home/thorin');
   assert.deepEqual(failing('apache-userdir', t), []);
   assert.match(admin(t, 'ls -l /home/thorin/public_html/index.html').join(''), /thorin thorin/);
