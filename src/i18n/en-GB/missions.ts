@@ -42,7 +42,7 @@ export const MISSIONS_EN: Readonly<Record<MissionsKey, string>> = {
   'mission.chapter.security': 'Chapter 6 · Closing doors',
   'mission.chapter.security.intro': 'Firewalls, a DMZ and access lists: only those who should get in, get in.',
   'mission.doc.introTitle': 'How missions work',
-  'mission.doc.introSummary': 'The story of Soporte Netfix, the steps of a mission and the six chapters.',
+  'mission.doc.introSummary': 'The story of Soporte Netfix, the steps of a mission and the seven chapters.',
   'mission.doc.how': 'A mission, step by step',
   'mission.doc.step.1.title': 'Open a lab',
   'mission.doc.step.1.text': 'From the Labs menu. It loads broken or half done, and the Mission panel appears beside the canvas.',

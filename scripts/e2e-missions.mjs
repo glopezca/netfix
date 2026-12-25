@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { MISSION_PLANS } from '../src/labs/mission-plans.ts';
-import { MISSIONS_ES } from '../src/i18n/es-ES/missions.ts';
+import { CATALOGS } from '../src/i18n/catalog.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -57,7 +57,7 @@ try {
   for (const { id } of MISSION_PLANS) {
     await page.locator('select.select').first().selectOption(id);
     await page.waitForSelector('.mission:not([hidden])', { timeout: 10000 });
-    const task = MISSIONS_ES[`mission.${id}.task.1`];
+    const task = CATALOGS['es-ES'][`mission.${id}.task.1`];
     await page.waitForFunction((text) => document.querySelector('.mission')?.textContent?.includes(text), task, { timeout: 10000 });
   }
   await page.locator('select.select').first().selectOption('vlans');

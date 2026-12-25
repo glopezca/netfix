@@ -14,6 +14,7 @@ import { IosDevice } from '../ios/device.ts';
 import { parseIp, formatIp } from '../core/ip.ts';
 import { runPing } from '../net/ping.ts';
 import { resolveHost, httpRequest } from '../shells/net-tools.ts';
+import { basicHeader } from '../web/http.ts';
 import { ftpBrowseSteps } from '../clients/browser-ftp.ts';
 import { runSteps } from '../net/live-wait.ts';
 import { hostSystem } from '../shells/host-system.ts';
@@ -181,7 +182,7 @@ function httpCheck(t: Topology, c: Extract<Check, { type: 'http' }>): Outcome {
   const h = host(t, c.from);
   if (!(h instanceof Host)) return h;
   if (/^ftp:\/\//i.test(c.url)) return ftpCheck(h, c);
-  const r = httpRequest(h, c.url);
+  const r = httpRequest(h, c.url, c.user === undefined ? {} : { headers: { authorization: basicHeader(c.user, c.password ?? '') } });
   if (r.kind !== 'ok') return fail(`«${c.from}» no obtiene ${c.url}: ${r.message}`);
   const st = r.response.status;
   if (c.status !== undefined ? st !== c.status : st >= HTTP_ERROR) return fail(`${c.url} responde ${st} ${r.response.reason}.`);

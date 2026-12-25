@@ -130,7 +130,7 @@ que `mission` es informativo, no una prueba.
 | `ip` | `device`, `mode?`, `ip?`, `network?` (red/prefijo), `gateway?`, `dns?` | la configuración IP del PC o servidor coincide |
 | `ping` | `from`, `to` (IP o nombre), `expect?` (`success`/`fail`) | llega alguno de 3 pings; con `fail`, salen y no llega ninguno (sin dirección, ruta o nombre no cuenta como bloqueo) |
 | `dns` | `from`, `name` (no una IP), `ip?` | el equipo resuelve el nombre **por DNS** (una entrada de /etc/hosts no cuenta) |
-| `http` | `from`, `url` (http://), `status?`, `contains?` | la respuesta tiene ese código (o no es error) y contiene el texto |
+| `http` | `from`, `url` (http://), `status?`, `contains?`, `user?`, `password?` | la respuesta tiene ese código (o no es error) y contiene el texto; con `user` (y `password`) la petición va con autenticación Basic |
 | `file` | `device`, `path`, `contains?` | existe el archivo en el sistema Linux del equipo y contiene el texto |
 | `config` | `device`, `section?`, `lines` | cada línea está en la configuración en ejecución del router o switch (dentro de `section`, p. ej. `interface GigabitEthernet0/0`, si se indica); se ignoran los espacios de los extremos |
 
