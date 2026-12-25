@@ -3,7 +3,8 @@
  * per technology on the same network: the main site (apache-sitio), the error pages under an Alias (apache-errores), an
  * administration site on port 8080 with htpasswd (apache-admin), the wiki on its own name (apache-wiki) and Thorin's
  * public_html (apache-userdir). Each lab starts where the one before ends: lab k is the base plus the first k-1 stages,
- * and its mission's solution is stage k (labs/missions.ts). The pages are in labs-pit-pages.ts.
+ * and its mission's solution is stage k (labs/missions.ts). The pages are in labs-pit-pages.ts and labs-pit-wiki.ts; every
+ * site falls back to the error pages of /error (ErrorDocument 404, 403 and 401 for the whole server, stage 2).
  */
 import { LABS_ES } from '../i18n/es-ES/labs.ts';
 import type { Example } from './examples.ts';
@@ -18,7 +19,8 @@ import { setAptInstalled } from '../shells/apt-install.ts';
 import { createShell } from '../shells/factory.ts';
 import { zonesFromLegacy } from '../services/dns-zones.ts';
 import type { DnsRecord } from '../services/config.ts';
-import { PIT_ADMIN, PIT_ERRORS, PIT_SITE, PIT_WIKI, THORIN_BIO } from './labs-pit-pages.ts';
+import { PIT_ADMIN, PIT_ERRORS, PIT_SITE } from './labs-pit-pages.ts';
+import { PIT_WIKI, THORIN_SITE } from './labs-pit-wiki.ts';
 
 const ip = (x: string): number => parseIp(x) ?? 0;
 export const PIT_IP = { srv: '192.168.70.10', pc0: '192.168.70.20', pc1: '192.168.70.21' } as const;
@@ -45,8 +47,7 @@ const BASE = [
   writePages(`${DESIGN}/error`, PIT_ERRORS, 'admin'),
   writePages(`${DESIGN}/admin`, PIT_ADMIN, 'admin'),
   writePages(`${DESIGN}/wiki`, PIT_WIKI, 'admin'),
-  fileCmd('/home/thorin/biografia.html', THORIN_BIO),
-  'chown thorin:thorin /home/thorin/biografia.html',
+  writePages('/home/thorin/borrador', THORIN_SITE, 'thorin'),
 ].join('\n');
 
 const SITE_CONF = `<VirtualHost *:80>
@@ -61,7 +62,8 @@ const ERRORS_CONF = `Alias /error /var/www/error
     Require all granted
 </Directory>
 ErrorDocument 404 /error/404.html
-ErrorDocument 403 /error/403.html`;
+ErrorDocument 403 /error/403.html
+ErrorDocument 401 /error/401.html`;
 
 const ADMIN_CONF = `<VirtualHost *:8080>
     ServerName pit.dwf
@@ -124,7 +126,7 @@ systemctl reload apache2`,
   after: (t) => { addWikiRecord(t); pcShell(t, 'PC1').run('curl -s http://wiki.pit.dwf/ >/dev/null'); } },
   { root: `a2enmod userdir
 systemctl restart apache2
-mkdir -p /home/thorin/public_html && cp /home/thorin/biografia.html /home/thorin/public_html/index.html
+cp -r /home/thorin/borrador /home/thorin/public_html
 chown -R thorin:thorin /home/thorin/public_html
 chmod 711 /home/thorin` },
 ];

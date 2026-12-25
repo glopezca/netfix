@@ -2374,3 +2374,20 @@ Petición: laboratorios nuevos de Apache con misiones, clasificados por RA en Fi
   laboratorio conserva lo del anterior; la zona pit.dwf pasa named-checkconf -z (registro ns).
 - Web de Netfix: el capítulo 7 con sus cinco laboratorios, 27 laboratorios, «siete capítulos».
 - FixIT Classroom: LAB_RAS de los cinco en 0227-RA5 y 0375-RA3.
+
+### Fase: las webs de la mina, con estilo, imágenes y páginas de error para todos (v0.136.0)
+
+Petición: que todos los sitios del capítulo 7 tengan páginas de ejemplo HTML5 con CSS, texto e imágenes del tema, y que
+todos recurran a las páginas de /error cuando hay un error.
+
+- labs-pit-pages.ts (sitio, errores, administración) y labs-pit-wiki.ts (wiki y página de Thorin): `pitPage` da a todas
+  la misma estructura HTML5 (doctype, lang, charset, viewport, header con emblema y nav, main, footer); cada sitio tiene
+  su hoja de estilos sobre la paleta común y sus dibujos SVG con título (labs-pit-art.ts: emblema, galerías, vagoneta,
+  derrumbe, reja, libro de cuentas, veta, entibado, farol, balanza, contrato, yunque). El navegador simulado no aplica
+  CSS (seguridad), pero sí muestra las imágenes.
+- apache-errores: ErrorDocument 401 además de 404 y 403, en conf-available (vale para todos los sitios): la wiki, el
+  sitio de administración (401 «Acceso restringido» sin clave) y /~thorin recurren a las páginas de /error.
+- Thorin deja su página en /home/thorin/borrador (index.html, estilo.css, img): `cp -r` a public_html.
+- Comprobaciones nuevas: img (sitio y userdir), e401 (errores), e404 de la wiki; locked espera la página de la mina.
+- Pruebas: tests/labs/pit-pages.test.ts (HTML5, enlaces a ficheros del propio sitio, SVG con título, recurso a /error en
+  todos los sitios y SVG servidos como image/svg+xml).

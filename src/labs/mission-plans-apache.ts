@@ -24,11 +24,13 @@ const site: MissionPlan = {
     { id: 'browser', task: 2, weight: 2, check: get('PC1', 'http://pit.dwf/', 'Compañía Minera Hondaroca') },
     { id: 'www', task: 3, check: get('PC0', 'http://www.pit.dwf/galerias.html', 'Galería 4') },
     { id: 'css', task: 3, check: get('PC1', 'http://pit.dwf/css/pit.css', '--veta') },
+    { id: 'img', task: 3, check: get('PC1', 'http://pit.dwf/img/galerias.svg', 'Galería 4') },
     { id: 'default', task: 3, check: get('PC1', `http://${SRV_IP}/`, 'Compañía Minera Hondaroca') },
   ],
 };
 
-/** apache-errores: /var/www/error with the site's CSS, an Alias in conf-available enabled with a2enconf, ErrorDocument. */
+/** apache-errores: /var/www/error with the site's CSS, an Alias in conf-available enabled with a2enconf, ErrorDocument
+ * 404/403/401 for every site of the server (the later labs' sites fall back to them too). */
 const errors: MissionPlan = {
   id: 'apache-errores',
   tasks: 3,
@@ -40,6 +42,7 @@ const errors: MissionPlan = {
     { id: 'alias', task: 2, check: get('PC1', 'http://pit.dwf/error/pit.css', '--veta') },
     { id: 'e404', task: 3, weight: 2, check: get('PC1', 'http://pit.dwf/no-existe.html', 'Derrumbe', 404) },
     { id: 'e403', task: 3, weight: 2, check: get('PC0', 'http://pit.dwf/reservas.txt', 'Paso cerrado', 403) },
+    { id: 'e401', task: 3, check: file('/etc/apache2/conf-enabled/errores-pit.conf', '/error/401.html') },
   ],
 };
 
@@ -51,7 +54,7 @@ const admin: MissionPlan = {
   items: [
     { id: 'port', task: 1, check: { type: 'tcp', from: 'PC1', to: SRV_IP, port: 8080, expect: 'success' } },
     { id: 'vhost', task: 1, check: file('/etc/apache2/sites-enabled/admin-pit.conf', ':8080>') },
-    { id: 'locked', task: 2, weight: 2, check: get('PC1', 'http://pit.dwf:8080/', 'Unauthorized', 401) },
+    { id: 'locked', task: 2, weight: 2, check: get('PC1', 'http://pit.dwf:8080/', 'Acceso restringido', 401) },
     { id: 'htpasswd', task: 2, check: file('/etc/apache2/.htpasswd-pit', 'balin:') },
     { id: 'login', task: 3, weight: 2, check: asBalin },
     { id: 'main', task: 3, check: get('PC0', 'http://pit.dwf/', 'Compañía Minera Hondaroca') },
@@ -67,6 +70,7 @@ const wiki: MissionPlan = {
     { id: 'dns', task: 1, weight: 2, check: { type: 'dns', from: 'PC1', name: 'wiki.pit.dwf', ip: SRV_IP } },
     { id: 'wiki', task: 2, weight: 2, check: get('PC1', 'http://wiki.pit.dwf/', 'Wiki de la mina') },
     { id: 'page', task: 2, check: get('PC0', 'http://wiki.pit.dwf/grisu.html', 'farol cerrado') },
+    { id: 'e404', task: 2, check: get('PC1', 'http://wiki.pit.dwf/no-existe.html', 'Derrumbe', 404) },
     { id: 'main', task: 2, check: get('PC1', 'http://pit.dwf/', 'Compañía Minera Hondaroca') },
     { id: 'logs', task: 3, check: file('/var/log/apache2/wiki-access.log', 'GET / HTTP/1.1') },
   ],
@@ -80,7 +84,8 @@ const userdir: MissionPlan = {
   items: [
     { id: 'module', task: 1, check: file('/etc/apache2/mods-enabled/userdir.load', 'userdir_module') },
     { id: 'page', task: 2, check: file('/home/thorin/public_html/index.html', 'Thorin') },
-    { id: 'public', task: 3, weight: 3, check: get('PC1', 'http://pit.dwf/~thorin/', 'maestro forjador') },
+    { id: 'public', task: 3, weight: 2, check: get('PC1', 'http://pit.dwf/~thorin/', 'maestro forjador') },
+    { id: 'img', task: 3, check: get('PC1', 'http://pit.dwf/~thorin/img/yunque.svg', 'Yunque') },
   ],
 };
 
