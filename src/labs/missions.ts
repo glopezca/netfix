@@ -22,6 +22,7 @@ import { MISSION_PLANS } from './mission-plans.ts';
 import { FileTransfer } from '../clients/file-transfer.ts';
 import { hostSystem, hostUsers } from '../shells/host-system.ts';
 import { FTP_LAB_IP } from '../net/labs-ftp.ts';
+import { PIT_LAB_IDS, runPitStage } from '../net/labs-pit.ts';
 import type { MissionPlan } from './mission-plans.ts';
 
 export interface Mission extends MissionPlan {
@@ -212,6 +213,8 @@ const CHANGES: Readonly<Record<string, Changes>> = {
   'nombres-resolved': { solve: solveNamesResolved },
   'dns-reenvio': { start: breakForwarders, solve: solveDnsForward },
   'nombres-redes': { solve: (t) => addDnsRecord(t, 'SRV', 'aula.lab', { name: 'win-b2', type: 'A', value: '192.168.20.12', ttl: 86400 }) },
+  // The Apache chapter: each lab's solution is its stage (net/labs-pit.ts).
+  ...Object.fromEntries(PIT_LAB_IDS.map((id, i) => [id, { solve: (t: Topology) => runPitStage(t, i + 1) }])),
 };
 
 /** The missions, in the order of the Labs menu. */

@@ -44,7 +44,7 @@ export const MISSIONS_ES = {
   'mission.chapter.security': 'Capítulo 6 · Cerrar puertas',
   'mission.chapter.security.intro': 'Cortafuegos, DMZ y listas de acceso: que entre solo quien tiene que entrar.',
   'mission.doc.introTitle': 'Cómo funcionan las misiones',
-  'mission.doc.introSummary': 'La historia de Soporte Netfix, los pasos de una misión y los seis capítulos.',
+  'mission.doc.introSummary': 'La historia de Soporte Netfix, los pasos de una misión y los siete capítulos.',
   'mission.doc.how': 'Una misión, paso a paso',
   'mission.doc.step.1.title': 'Abre un laboratorio',
   'mission.doc.step.1.text': 'En el menú Laboratorios. Se carga averiado o a medio hacer, y el panel Misión aparece junto al lienzo.',

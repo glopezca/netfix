@@ -2353,3 +2353,24 @@ tenga los mismos editores que GNU/Linux.
   de ayuda con los editores (edit, nano.exe, vim.exe en %PATH%); `help` los lista como nano.exe|vim.exe.
 - Ayuda (clients, es/en): las cuentas detrás de cada usuario de Windows (user → alumno, Administrator → admin, ambas en
   sudo = Administradores) y las órdenes nano.exe / vim.exe.
+
+### Fase: capítulo 7, la web de la mina con Apache (v0.135.0)
+
+Petición: laboratorios nuevos de Apache con misiones, clasificados por RA en FixIT Classroom. La Compañía Minera Hondaroca
+(los enanos de la montaña) quiere su web; cada laboratorio es una tecnología y empieza donde acaba el anterior.
+
+| Laboratorio | Parte de | El alumno hace | Se comprueba |
+|---|---|---|---|
+| apache-sitio | Apache recién instalado; la web del diseñador en /home/admin/web-pit/sitio | DocumentRoot /var/www/pit, sitio pit.conf con ServerAlias www, a2ensite, a2dissite 000-default | La web, su CSS, www.pit.dwf y la dirección IP |
+| apache-errores | lo anterior resuelto; reservas.txt de root (600) | /var/www/error con pit.css, errores-pit.conf (Alias, Directory, ErrorDocument) y a2enconf | 404 y 403 con las páginas de la mina |
+| apache-admin | lo anterior | Listen 8080, VirtualHost *:8080, Basic con htpasswd (balin) | Puerto abierto, 401 sin clave, balin en other_vhosts_access.log |
+| apache-wiki | lo anterior | wiki en el DNS (CNAME), VirtualHost por nombre con ErrorLog/CustomLog propios | Nombre, wiki, web principal intacta, wiki-access.log |
+| apache-userdir | lo anterior; /home/thorin en 750 | a2enmod userdir, public_html, chmod 711 /home/thorin | La biografía en /~thorin/ (antes, el 403 de la mina) |
+
+- net/labs-pit.ts: una topología (SRV con Apache y DNS pit.dwf, PC0 Windows, PC1 GNU/Linux), cinco etapas (PIT_STAGES):
+  el laboratorio k aplica las k-1 primeras y la solución de su misión es la etapa k. Páginas en labs-pit-pages.ts.
+- Misiones en labs/mission-plans-apache.ts; textos es/en en i18n/*/missions-apache.ts; grupo «web» (capítulo 7).
+- Pruebas: tests/labs/missions-apache.test.ts resuelve cada misión con las órdenes de las pistas y comprueba que cada
+  laboratorio conserva lo del anterior; la zona pit.dwf pasa named-checkconf -z (registro ns).
+- Web de Netfix: el capítulo 7 con sus cinco laboratorios, 27 laboratorios, «siete capítulos».
+- FixIT Classroom: LAB_RAS de los cinco en 0227-RA5 y 0375-RA3.

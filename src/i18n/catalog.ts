@@ -27,6 +27,8 @@ import { LABS_ES } from './es-ES/labs.ts';
 import { LABS_EN } from './en-GB/labs.ts';
 import { MISSIONS_ES } from './es-ES/missions.ts';
 import { MISSIONS_EN } from './en-GB/missions.ts';
+import { MISSIONS_APACHE_ES } from './es-ES/missions-apache.ts';
+import { MISSIONS_APACHE_EN } from './en-GB/missions-apache.ts';
 import { CLOUD_ES } from './es-ES/cloud.ts';
 import { CLOUD_EN } from './en-GB/cloud.ts';
 import { UI_ES } from './es-ES/ui.ts';
@@ -52,13 +54,13 @@ import { SETTINGS_ES } from './es-ES/settings.ts';
 import { SETTINGS_EN } from './en-GB/settings.ts';
 import { SAMBA_ES } from './es-ES/samba.ts';
 import { SAMBA_EN } from './en-GB/samba.ts';
-const ES = { ...APP_ES, ...CANVAS_ES, ...PAGES_ES, ...MC_ES, ...HOST_ES, ...DNS_ES, ...ROUTER_ES, ...FIREWALL_ES, ...VPN_ES, ...APPS_ES, ...LABS_ES, ...MISSIONS_ES, ...UI_ES, ...CLOUD_ES, ...SRV_ES, ...WEB_ES, ...LOAD_ES, ...IFACES_ES, ...DRAW_ES, ...UNDO_ES, ...ZONES_ES, ...DNSUI_ES, ...SETTINGS_ES, ...SAMBA_ES };
+const ES = { ...APP_ES, ...CANVAS_ES, ...PAGES_ES, ...MC_ES, ...HOST_ES, ...DNS_ES, ...ROUTER_ES, ...FIREWALL_ES, ...VPN_ES, ...APPS_ES, ...LABS_ES, ...MISSIONS_ES, ...MISSIONS_APACHE_ES, ...UI_ES, ...CLOUD_ES, ...SRV_ES, ...WEB_ES, ...LOAD_ES, ...IFACES_ES, ...DRAW_ES, ...UNDO_ES, ...ZONES_ES, ...DNSUI_ES, ...SETTINGS_ES, ...SAMBA_ES };
 
 export type MessageKey = keyof typeof ES;
 
 export const CATALOGS: Readonly<Record<Locale, Readonly<Record<MessageKey, string>>>> = {
   'es-ES': ES,
-  'en-GB': { ...APP_EN, ...CANVAS_EN, ...PAGES_EN, ...MC_EN, ...HOST_EN, ...DNS_EN, ...ROUTER_EN, ...FIREWALL_EN, ...VPN_EN, ...APPS_EN, ...LABS_EN, ...MISSIONS_EN, ...UI_EN, ...CLOUD_EN, ...SRV_EN, ...WEB_EN, ...LOAD_EN, ...IFACES_EN, ...DRAW_EN, ...UNDO_EN, ...ZONES_EN, ...DNSUI_EN, ...SETTINGS_EN, ...SAMBA_EN },
+  'en-GB': { ...APP_EN, ...CANVAS_EN, ...PAGES_EN, ...MC_EN, ...HOST_EN, ...DNS_EN, ...ROUTER_EN, ...FIREWALL_EN, ...VPN_EN, ...APPS_EN, ...LABS_EN, ...MISSIONS_EN, ...MISSIONS_APACHE_EN, ...UI_EN, ...CLOUD_EN, ...SRV_EN, ...WEB_EN, ...LOAD_EN, ...IFACES_EN, ...DRAW_EN, ...UNDO_EN, ...ZONES_EN, ...DNSUI_EN, ...SETTINGS_EN, ...SAMBA_EN },
 };
 
 /** An extension's messages (labs/extension-labs.ts registerLab): new keys only, Netfix's own are never replaced. */

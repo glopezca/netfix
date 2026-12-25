@@ -4,6 +4,7 @@
  * missions.ts. No imports of the simulator, so the documentation can build its lab pages from here.
  */
 import type { Check, ExtensionCheck } from '../classroom/checklist.ts';
+import { APACHE_PLANS } from './mission-plans-apache.ts';
 
 /** Hints per task, from the most general to the most specific. */
 export const HINT_LEVELS = 3;
@@ -168,7 +169,7 @@ const ftp: MissionPlan = {
 };
 
 /** The missions, in the order of the Labs menu. */
-const plans: MissionPlan[] = [basico, basicoLinux, reservas, reservasLinux, relay, cliente, ftp, namesLan, namesNets, namesResolved, dnsForward];
+const plans: MissionPlan[] = [basico, basicoLinux, reservas, reservasLinux, relay, cliente, ftp, namesLan, namesNets, namesResolved, dnsForward, ...APACHE_PLANS];
 export const MISSION_PLANS: readonly MissionPlan[] = plans;
 
 /** An extension's mission plan (labs/extension-labs.ts registerLab). */

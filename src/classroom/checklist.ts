@@ -17,7 +17,8 @@ export type Check =
   | { readonly type: 'tcp'; readonly from: string; readonly to: string; readonly port: number; readonly expect: 'success' | 'fail' }
   /** A read-only `show …` command run on an IOS device: its output must contain the text. */
   | { readonly type: 'output'; readonly device: string; readonly command: string; readonly contains: string }
-  | { readonly type: 'http'; readonly from: string; readonly url: string; readonly status?: number; readonly contains?: string }
+  /** `user` and `password`: sent with HTTP Basic authentication (0.135.0). */
+  | { readonly type: 'http'; readonly from: string; readonly url: string; readonly status?: number; readonly contains?: string; readonly user?: string; readonly password?: string }
   | { readonly type: 'file'; readonly device: string; readonly path: string; readonly contains?: string }
   /** `section`: the lines must be inside it (the indented lines under that unindented line, e.g. an interface). */
   | { readonly type: 'config'; readonly device: string; readonly section?: string; readonly lines: readonly string[] };
@@ -46,6 +47,8 @@ const ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 const VISIBLE = '[^\\p{Cc}\\p{Cf}\\u2028\\u2029]';
 const LABEL_RE = new RegExp(`^${VISIBLE}{1,64}$`, 'u');
 const LINE_RE = new RegExp(`^${VISIBLE}+$`, 'u');
+/** A Basic authentication user: no colon (it ends the user in the header) and no spaces. */
+const BASIC_USER_RE = /^[^\s:]+$/u;
 const NAME_RE = /^[A-Za-z0-9.-]{1,253}$/;
 
 /** Validates one field of a check (`at` names it in the error) and returns its value; throws when it is not valid. */
@@ -117,7 +120,7 @@ const SCHEMAS: Readonly<Record<Check['type'], Readonly<Record<string, Field>>>> 
   dns: { from: label, name: dnsName, 'ip?': ipText, 'expect?': expect },
   tcp: { from: label, to: text(NAME_RE), port, 'expect?': expect },
   output: { device: label, command: showCommand, contains: text(null) },
-  http: { from: label, url: httpUrl, 'status?': status, 'contains?': text(null) },
+  http: { from: label, url: httpUrl, 'status?': status, 'contains?': text(null), 'user?': text(BASIC_USER_RE, 64), 'password?': text(LINE_RE, 128) },
   file: { device: label, path, 'contains?': text(null) },
   config: { device: label, 'section?': configLine, lines },
 };

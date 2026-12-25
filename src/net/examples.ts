@@ -17,6 +17,7 @@ import { dmzLab, dnsForwardLab } from './labs-linux.ts';
 import { hardeningLab, sshLab } from './labs-security.ts';
 import { sambaLab } from './labs-samba.ts';
 import { ftpLab } from './labs-ftp.ts';
+import { pitLabs } from './labs-pit.ts';
 import { namesLanLab, namesNetsLab } from './labs-names.ts';
 import { resolvedLab } from './labs-resolved.ts';
 import { basicoLinuxLab, clienteLinuxLab, relayLinuxLab, reservasLinuxLab } from './labs-dhcp-linux.ts';
@@ -256,6 +257,7 @@ interface GigabitEthernet0/0
   sshLab,
   ftpLab,
   sambaLab,
+  ...pitLabs,
   hardeningLab,
   namesLanLab,
   namesNetsLab,
