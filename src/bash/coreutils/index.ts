@@ -16,8 +16,14 @@ import { EXTRA } from './extra.ts';
 import { HOSTNAME_TOOLS } from './hostnamectl.ts';
 import { BAT_TOOLS } from './bat.ts';
 import { MC_TOOLS } from './mc.ts';
+import { GZIP_TOOLS } from './gzip.ts';
+import { tar } from './tar.ts';
+import { zip } from './zip.ts';
+import { unzip } from './unzip.ts';
+import { mount } from './mount.ts';
 
 export const COREUTILS: ReadonlyMap<string, CommandFn> = new Map<string, CommandFn>([
-  ...FILES, ...FILEINFO, ...TEXT, ...SYSINFO, ...TOOLS, ...SHELLPROG, ...EDITORS, ...EXTRA, ...HOSTNAME_TOOLS, ...BAT_TOOLS, ...MC_TOOLS,
+  ...FILES, ...FILEINFO, ...TEXT, ...SYSINFO, ...TOOLS, ...SHELLPROG, ...EDITORS, ...EXTRA, ...HOSTNAME_TOOLS, ...BAT_TOOLS, ...MC_TOOLS, ...GZIP_TOOLS,
   ['ls', ls], ['dir', ls], ['grep', grep], ['egrep', grep], ['fgrep', grep], ['sed', sed], ['awk', awk], ['mawk', awk], ['find', find],
+  ['tar', tar], ['zip', zip], ['unzip', unzip], ['mount', mount],
 ]);

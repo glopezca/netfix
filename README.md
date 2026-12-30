@@ -129,7 +129,8 @@ través de un relay (`ip helper-address` apuntando al servidor).
 - Sistema de ficheros por equipo con permisos, `sudo` (pide la contraseña de la cuenta y la recuerda 15 min),
   `su`, usuarios y grupos; scripts con `#!/bin/bash`. Lo que escribas se guarda con la topología.
 - Utilidades: `ls cat cp mv rm mkdir chmod chown ln find stat tree du df file head tail wc sort uniq cut tr
-  grep sed awk diff xargs tee seq expr base64 date id ps…` y `man`, `help`, `less`.
+  grep sed awk diff xargs tee seq expr base64 date id ps…` y `man`, `help`, `less`. Archivos de verdad con
+  `tar` (también `-z`), `gzip`/`gunzip`/`zcat` y `zip`/`unzip`; `mount` lista lo montado.
 - Editores **nano 8.4** y **vim 9.1** a pantalla completa y **Midnight Commander** (`mc`), también dentro de una sesión SSH;
   `batcat` con resaltado de sintaxis y `whereis`.
 - `hostnamectl` (nombre estático persistente en `/etc/hostname`, transitorio y descriptivo) y `hostname`.
