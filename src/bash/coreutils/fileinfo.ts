@@ -1,5 +1,7 @@
 /** stat realpath readlink basename dirname mktemp du df file tree. */
 import type { CommandFn, Ctx } from '../types.ts';
+import { fromBytes, toBytes } from '../../core/bytes.ts';
+import { isGzip } from '../../core/gzip.ts';
 import type { StatInfo } from '../vfs.ts';
 import { normalize, basename as base, dirname as dir } from '../vfs.ts';
 import { gnuOpts, usageError, q, errMsg } from './common.ts';
@@ -9,7 +11,7 @@ import { SYSTEM_USERS } from './files.ts';
 
 const KIND: Readonly<Record<string, string>> = { file: 'regular file', dir: 'directory', link: 'symbolic link', dev: 'character special file' };
 
-function userName(ctx: Ctx, uid: number): string {
+export function userName(ctx: Ctx, uid: number): string {
   return ctx.sh.env.users().find((u) => u.uid === uid)?.name ?? Object.entries(SYSTEM_USERS).find(([, s]) => s.uid === uid)?.[0] ?? 'UNKNOWN';
 }
 
@@ -169,6 +171,18 @@ function df(ctx: Ctx): number {
   return 0;
 }
 
+/** What `file` says of an archive. */
+function archiveKind(text: string): string | undefined {
+  if (text.startsWith('PK\u0003\u0004')) return `Zip archive data, at least v${text.charCodeAt(4) >= 20 ? '2.0' : '1.0'} to extract, compression method=${text.charCodeAt(8) === 8 ? 'deflate' : 'store'}`;
+  if (text.slice(257, 262) === 'ustar') return 'POSIX tar archive (GNU)';
+  const bytes = text.startsWith('\u001f') ? toBytes(text) : undefined;
+  if (!bytes || !isGzip(bytes)) return undefined;
+  const size = new DataView(bytes.buffer).getUint32(bytes.length - 4, true);
+  const seconds = new DataView(bytes.buffer).getUint32(4, true);
+  const name = (bytes[3] ?? 0) & 8 ? `, was "${fromBytes(bytes.subarray(10, bytes.indexOf(0, 10)))}"` : '';
+  return `gzip compressed data${name}${seconds ? `, last modified: ${strftime('%a %b %e %H:%M:%S %Y', seconds * 1000)}` : ''}, from Unix, original size modulo 2^32 ${size}`;
+}
+
 function file(ctx: Ctx): number {
   let status = 0;
   for (const f of ctx.argv.slice(1).filter((a) => !a.startsWith('-'))) {
@@ -178,10 +192,10 @@ function file(ctx: Ctx): number {
     if (node.kind === 'link') { ctx.out(`${f}: symbolic link to ${node.target}\n`); continue; }
     if (node.kind === 'dev') { ctx.out(`${f}: character special\n`); continue; }
     const text = ctx.sh.env.fs.readFile(ctx.resolve(f), ctx.cred);
-    const kind = text.startsWith('\u007fELF') ? 'ELF 64-bit LSB pie executable, x86-64, dynamically linked, stripped'
+    const kind = archiveKind(text) ?? (text.startsWith('\u007fELF') ? 'ELF 64-bit LSB pie executable, x86-64, dynamically linked, stripped'
       : text === '' ? 'empty' : /^#!.*\b(ba)?sh\b/.test(text) ? 'Bourne-Again shell script, ASCII text executable'
         : /^\s*<(!doctype html|html)/i.test(text) ? 'HTML document, ASCII text' : /^\s*[{[]/.test(text) ? 'JSON text data'
-          : /[^\x00-\x7f]/.test(text) ? 'Unicode text, UTF-8 text' : 'ASCII text';
+          : /[\udc80-\udcff]/u.test(text) ? 'data' : /[^\x00-\x7f]/.test(text) ? 'Unicode text, UTF-8 text' : 'ASCII text');
     const noEol = / text/.test(kind) && !text.endsWith('\n') ? ', with no line terminators' : '';
     ctx.out(`${f}: ${kind}${noEol}\n`);
   }

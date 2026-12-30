@@ -1,0 +1,408 @@
+== tar
+$ tar -cvf t.tar a.txt d/e s.sh n.txt
+a.txt
+d/e/
+d/e/vacio
+s.sh
+n.txt
+[0]
+$ tar tf t.tar
+a.txt
+d/e/
+d/e/vacio
+s.sh
+n.txt
+[0]
+$ tar xvf t.tar -C nodir
+tar: nodir: Cannot open: No such file or directory
+tar: Error is not recoverable: exiting now
+[2]
+$ tar xvf t.tar -C o
+a.txt
+d/e/
+d/e/vacio
+s.sh
+n.txt
+[0]
+hola
+644 5 o/a.txt
+750 10 o/s.sh
+755 4096 o/d/e
+10261
+$ tar -xf t.tar -O a.txt
+hola
+[0]
+$ tar tf t.tar nope
+tar: nope: Not found in archive
+tar: Exiting with failure status due to previous errors
+[2]
+$ tar cf u.tar nope a.txt
+tar: nope: Cannot stat: No such file or directory
+tar: Exiting with failure status due to previous errors
+[2]
+$ tar tf u.tar
+a.txt
+[0]
+$ tar cf x.tar
+tar: Cowardly refusing to create an empty archive
+Try 'tar --help' or 'tar --usage' for more information.
+[2]
+$ tar
+tar: You must specify one of the '-Acdtrux', '--delete' or '--test-label' options
+Try 'tar --help' or 'tar --usage' for more information.
+[2]
+$ tar -cx
+tar: You may not specify more than one '-Acdtrux', '--delete' or  '--test-label' option
+Try 'tar --help' or 'tar --usage' for more information.
+[2]
+$ tar -Q
+tar: invalid option -- 'Q'
+Try 'tar --help' or 'tar --usage' for more information.
+[64]
+$ tar --foo
+tar: unrecognized option '--foo'
+Try 'tar --help' or 'tar --usage' for more information.
+[64]
+$ tar xf no.tar
+tar: no.tar: Cannot open: No such file or directory
+tar: Error is not recoverable: exiting now
+[2]
+$ tar xzf no.tgz
+tar (child): no.tgz: Cannot open: No such file or directory
+tar (child): Error is not recoverable: exiting now
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+[2]
+$ tar tf a.txt
+tar: This does not look like a tar archive
+tar: Exiting with failure status due to previous errors
+[2]
+$ tar tzf a.txt
+
+gzip: stdin: not in gzip format
+tar: Child returned status 1
+tar: Error is not recoverable: exiting now
+[2]
+$ tar czf z.tgz d/e a.txt
+[0]
+$ tar tzf z.tgz
+d/e/
+d/e/vacio
+a.txt
+[0]
+$ tar tf z.tgz
+d/e/
+d/e/vacio
+a.txt
+[0]
+$ tar -rf z.tgz n.txt
+tar: Cannot update compressed archives
+tar: Error is not recoverable: exiting now
+[2]
+$ tar xkvf z.tgz -C o
+d/e/
+d/e/vacio
+tar: d/e/vacio: Cannot open: File exists
+a.txt
+tar: a.txt: Cannot open: File exists
+tar: Exiting with failure status due to previous errors
+[2]
+$ tar rvf t.tar d/l
+d/l
+[0]
+$ tar uvf t.tar a.txt
+[0]
+$ tar tf t.tar
+a.txt
+d/e/
+d/e/vacio
+s.sh
+n.txt
+d/l
+[0]
+$ tar cvf e.tar --exclude=*.txt --exclude=e d a.txt s.sh
+d/
+d/l
+s.sh
+[0]
+$ tar xvf t.tar --strip-components=1 -C s
+d/e/
+d/e/vacio
+d/l
+[0]
+e
+l
+$ tar tf l.tar
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+[0]
+== gzip
+$ gzip g.txt
+[0]
+g.txt.gz
+$ gzip g.txt.gz
+gzip: g.txt.gz already has .gz suffix -- unchanged
+[0]
+$ gunzip -k g.txt.gz
+[0]
+hola
+$ gzip -t g.txt.gz
+[0]
+$ zcat g.txt.gz
+hola
+[0]
+$ gunzip g.txt.gz
+gzip: g.txt already exists;	not overwritten
+[2]
+$ gzip d
+gzip: d is a directory -- ignored
+[2]
+$ gzip nope
+gzip: nope: No such file or directory
+[1]
+$ gunzip a.txt
+gzip: a.txt: unknown suffix -- ignored
+[2]
+$ gunzip nope
+gzip: nope.gz: No such file or directory
+[1]
+$ gzip -Z a.txt
+gzip: -Z not supported in this version
+Try `gzip --help' for more information.
+[1]
+$ gunzip q.gz
+
+gzip: q.gz: not in gzip format
+[1]
+$ gzip -l q.gz
+
+gzip: q.gz: not in gzip format
+[1]
+$ zcat
+
+gzip: stdin: not in gzip format
+[1]
+hola
+$ gzip -tv g.txt.gz
+g.txt.gz:	 OK
+[0]
+$ gzip ln
+gzip: ln: Too many levels of symbolic links
+[1]
+25
+31
+H4sIAAAAAAAAA8vIz0nkAgB4rdvRBQAAAA==
+hola
+$ zcat a.txt
+
+gzip: a.txt: not in gzip format
+[1]
+== zip
+$ zip z.zip a.txt nope
+	zip warning: name not matched: nope
+  adding: a.txt (stored 0%)
+[0]
+$ zip z.zip a.txt s.sh
+updating: a.txt (stored 0%)
+  adding: s.sh (stored 0%)
+[0]
+$ zip -r z d/e
+  adding: d/e/ (stored 0%)
+  adding: d/e/vacio (stored 0%)
+[0]
+$ zip -q z.zip d/b.txt
+[0]
+$ zip -d z.zip nope
+	zip warning: name not matched: nope
+
+zip error: Nothing to do! (z.zip)
+[12]
+$ zip -d z.zip s.sh
+deleting: s.sh
+[0]
+$ zip -T z.zip
+test of z.zip OK
+[0]
+$ zip -j j.zip d/b.txt
+  adding: b.txt (stored 0%)
+[0]
+$ zip -y y.zip d/l d
+  adding: d/l (stored 0%)
+  adding: d/ (stored 0%)
+[0]
+$ zip k
+
+zip error: Nothing to do! (k.zip)
+[12]
+$ zip --foo k a.txt
+
+zip error: Invalid command arguments (long option 'foo' not supported)
+[16]
+$ zip -Q k a.txt
+
+zip error: Invalid command arguments (short option 'Q' not supported)
+[16]
+$ zip nodir/z.zip a.txt
+zip I/O error: No such file or directory
+zip error: Could not create output file (nodir/z.zip)
+[15]
+$ zip q.gz a.txt
+	zip warning: missing end signature--probably not a zip file (did you
+	zip warning: remember to use binary mode when you transferred it?)
+	zip warning: (if you are trying to read a damaged archive try -F)
+
+zip error: Zip file structure invalid (q.gz)
+[3]
+$ zip bad.zip a.txt
+	zip warning: missing end signature--probably not a zip file (did you
+	zip warning: remember to use binary mode when you transferred it?)
+	zip warning: (if you are trying to read a damaged archive try -F)
+
+zip error: Zip file structure invalid (bad.zip)
+[3]
+$ zip -u z.zip a.txt
+[12]
+$ zip -r w.zip d/e -x *vac*
+  adding: d/e/ (stored 0%)
+[0]
+$ zip -m m.zip g.txt
+  adding: g.txt (stored 0%)
+[0]
+ls: cannot access 'g.txt': No such file or directory
+$ zip -d m.zip g.txt
+deleting: g.txt
+	zip warning: zip file empty
+[0]
+$ zip -r no.zip nope
+	zip warning: name not matched: nope
+
+zip error: Nothing to do! (try: zip -r no.zip . -i nope)
+[12]
+$ zip -v v.zip a.txt
+  adding: a.txt	(in=5) (out=5) (stored 0%)
+total bytes=5, compressed=5 -> 0% savings
+[0]
+$ unzip -Z1 z.zip
+a.txt
+d/e/
+d/e/vacio
+d/b.txt
+[0]
+$ unzip -l z.zip
+Archive:  z.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        5  DATE   a.txt
+        0  DATE   d/e/
+        0  DATE   d/e/vacio
+        2  DATE   d/b.txt
+---------                     -------
+        7                     4 files
+[0]
+$ unzip -v z.zip
+Archive:  z.zip
+ Length   Method    Size  Cmpr    Date    Time   CRC-32   Name
+--------  ------  ------- ---- ---------- ----- --------  ----
+       5  Stored        5   0% DATE d1dbad78  a.txt
+       0  Stored        0   0% DATE 00000000  d/e/
+       0  Stored        0   0% DATE 00000000  d/e/vacio
+       2  Stored        2   0% DATE f6c7f2c4  d/b.txt
+--------          -------  ---                            -------
+       7                7   0%                            4 files
+[0]
+$ unzip -lq z.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        5  DATE   a.txt
+        0  DATE   d/e/
+        0  DATE   d/e/vacio
+        2  DATE   d/b.txt
+---------                     -------
+        7                     4 files
+[0]
+$ unzip -l z.zip nono
+Archive:  z.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+---------                     -------
+        0                     0 files
+[11]
+$ unzip -t z.zip
+Archive:  z.zip
+    testing: a.txt                    OK
+    testing: d/e/                     OK
+    testing: d/e/vacio                OK
+    testing: d/b.txt                  OK
+No errors detected in compressed data of z.zip.
+[0]
+$ unzip -tq z.zip
+No errors detected in compressed data of z.zip.
+[0]
+$ unzip z.zip -d u1
+Archive:  z.zip
+ extracting: u1/a.txt                
+   creating: u1/d/e/
+ extracting: u1/d/e/vacio            
+ extracting: u1/d/b.txt              
+[0]
+hola
+644 u1/a.txt
+$ unzip z.zip -d u1
+Archive:  z.zip
+replace u1/a.txt? [y]es, [n]o, [A]ll, [N]one, [r]ename:  NULL
+(EOF or read error, treating as "[N]one" ...)
+[1]
+$ unzip -n z.zip -d u1
+Archive:  z.zip
+[0]
+$ unzip -o z a.txt -d u1
+Archive:  z.zip
+ extracting: u1/a.txt                
+[0]
+$ unzip z.zip nono -d u1
+Archive:  z.zip
+caution: filename not matched:  nono
+[11]
+$ unzip -p z.zip a.txt
+hola
+[0]
+$ unzip y.zip -d u2
+Archive:  y.zip
+    linking: u2/d/l                  -> ../a.txt 
+finishing deferred symbolic links:
+  u2/d/l                 -> ../a.txt
+[0]
+../a.txt
+$ unzip nope
+unzip:  cannot find or open nope, nope.zip or nope.ZIP.
+[9]
+$ unzip a.txt
+Archive:  a.txt
+  End-of-central-directory signature not found.  Either this file is not
+  a zipfile, or it constitutes one disk of a multi-part archive.  In the
+  latter case the central directory and zipfile comment will be found on
+  the last disk(s) of this archive.
+unzip:  cannot find zipfile directory in one of a.txt or
+        a.txt.zip, and cannot find a.txt.ZIP, period.
+[9]
+$ unzip z.zip -d no/dir
+Archive:  z.zip
+checkdir:  cannot create extraction directory: no/dir
+           No such file or directory
+[2]
+$ unzip -qo z.zip -x d/* -d u3
+[0]
+a.txt
+$ unzip -oj z.zip d/* -d u4
+Archive:  z.zip
+ extracting: u4/vacio                
+ extracting: u4/b.txt                
+[0]
+$ unzip -l y.zip d/l
+Archive:  y.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        8  DATE   d/l
+---------                     -------
+        8                     1 file
+[0]
+[status 0]

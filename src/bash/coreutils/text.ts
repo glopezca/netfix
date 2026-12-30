@@ -1,4 +1,5 @@
 /** Text filters: head tail wc sort uniq cut tr nl rev tac paste fold tee comm. */
+import { byteSize } from '../../core/bytes.ts';
 import type { CommandFn, Ctx, Gen } from '../types.ts';
 import { gnuOpts, usageError, readInputs, lines, joinLines, num, q, errMsg } from './common.ts';
 import type { Input } from './common.ts';
@@ -53,13 +54,13 @@ function* wc(ctx: Ctx): Gen<number> {
   const want = ['l', 'w', 'm', 'c', 'L'].filter((c) => p.opts.has(c));
   const keys = want.length ? want : ['l', 'w', 'c'];
   const count = (t: string): Record<string, number> => ({
-    l: (t.match(/\n/g) ?? []).length, w: t.split(/\s+/).filter(Boolean).length, c: new TextEncoder().encode(t).length, m: Array.from(t).length,
+    l: (t.match(/\n/g) ?? []).length, w: t.split(/\s+/).filter(Boolean).length, c: byteSize(t), m: Array.from(t).length,
     L: Math.max(0, ...t.split('\n').map((x) => Array.from(x).length)),
   });
   const rows = inputs.map((i) => ({ name: i.name === '-' && !p.operands.length ? '' : i.name, c: count(i.text) }));
   if (rows.length > 1) rows.push({ name: 'total', c: Object.fromEntries(keys.map((k) => [k, rows.reduce((s, r) => s + (r.c[k] ?? 0), 0)])) });
   const fromStdin = inputs.some((i) => i.name === '-');
-  const totalBytes = inputs.reduce((s, i) => s + new TextEncoder().encode(i.text).length, 0);
+  const totalBytes = inputs.reduce((s, i) => s + byteSize(i.text), 0);
   const width = keys.length === 1 && rows.length === 1 ? 1 : Math.max(fromStdin ? 7 : 1, String(totalBytes).length);
   for (const r of rows) ctx.out(`${keys.map((k) => String(r.c[k] ?? 0).padStart(width)).join(' ')}${r.name ? ` ${r.name}` : ''}\n`);
   return failed ? 1 : 0;

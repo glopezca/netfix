@@ -2391,3 +2391,18 @@ todos recurran a las páginas de /error cuando hay un error.
 - Comprobaciones nuevas: img (sitio y userdir), e401 (errores), e404 de la wiki; locked espera la página de la mina.
 - Pruebas: tests/labs/pit-pages.test.ts (HTML5, enlaces a ficheros del propio sitio, SVG con título, recurso a /error en
   todos los sitios y SVG servidos como image/svg+xml).
+
+### Fase: tar, gzip, zip/unzip y mount en la Terminal GNU/Linux (v0.137.0)
+
+- core/bytes.ts: el contenido de un fichero sigue siendo texto; el byte que no es UTF-8 se guarda como un sustituto suelto
+  (U+DC80-U+DCFF, como `surrogateescape`), así un archivo comprimido pasa intacto por tuberías, copias, base64 y la topología
+  guardada. Los tamaños (stat, wc -c, HTTP, curl) cuentan esos bytes.
+- core/deflate.ts y core/gzip.ts: DEFLATE propio y síncrono, sin dependencias, comparado con zlib en las pruebas. Al
+  comprimir usa los códigos fijos: el tamaño puede ser algo mayor que el del gzip real.
+- tar (-c -x -t -r -u, -z, -C, --exclude, --strip-components…), gzip/gunzip/zcat, zip y unzip con los mensajes de GNU tar
+  1.35, gzip, Info-ZIP 3.0 y UnZip 6.00: el caso 21-archives del corpus compara la salida con los programas reales. Los
+  archivos se intercambian con ellos en los dos sentidos.
+- Seguridad: nada se extrae fuera del directorio (`/` y `../` se quitan), todo se escribe con los permisos del usuario,
+  los enlaces de un zip se crean al final y un archivo no puede ocupar más del doble del disco al descomprimirse.
+- mount: lista los dispositivos montados (`-t`, `-l`), también los recursos compartidos abiertos; no monta nada.
+- Fuera: bzip2, xz, cifrado de zip y la tabla de `unzip -Z`.

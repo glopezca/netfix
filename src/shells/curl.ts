@@ -1,4 +1,5 @@
 /** curl for the Ubuntu terminal: methods, data, headers, cookies, Basic auth, redirects (-L) and verbose output. */
+import { byteSize } from '../core/bytes.ts';
 import type { CommandFn, Ctx, Gen } from '../bash/types.ts';
 import type { Host } from '../devices/host.ts';
 import { httpSteps } from './net-tools.ts';
@@ -77,7 +78,7 @@ function parse(args: readonly string[]): CurlOpts {
 type Response = Extract<HttpOutcome, { kind: 'ok' }>['response'];
 
 /** Content-Length as the server sent it (a HEAD answer gives the size of the page it did not send). */
-const contentLength = (res: Response): number => Number(res.headers?.['content-length'] ?? new TextEncoder().encode(res.body).length);
+const contentLength = (res: Response): number => Number(res.headers?.['content-length'] ?? byteSize(res.body));
 
 function headerBlock(res: Response, date: string): string {
   const extra = Object.entries(res.headers ?? {}).filter(([k]) => k !== 'content-length')
@@ -91,7 +92,7 @@ const ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\' 
 function writeOutText(format: string, res: Response | undefined, url: string): string {
   const vars: Record<string, string> = {
     http_code: String(res?.status ?? 0).padStart(3, '0'), response_code: String(res?.status ?? 0),
-    size_download: String(res ? new TextEncoder().encode(res.body).length : 0), content_type: res?.contentType ?? '', url_effective: url,
+    size_download: String(res ? byteSize(res.body) : 0), content_type: res?.contentType ?? '', url_effective: url,
     redirect_url: res && [301, 302, 303, 307, 308].includes(res.status) && res.headers?.location ? resolveLink(url, res.headers.location) : '',
   };
   return format.replace(/%\{(\w+)\}|%%|\\([nrt\\])/g, (m, k: string | undefined, e: string | undefined) =>

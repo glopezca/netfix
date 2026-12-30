@@ -1,4 +1,5 @@
 /** seq expr xargs base64 diff cmp yes sleep. */
+import { fromBytes, toBytes } from '../../core/bytes.ts';
 import type { CommandFn, Ctx, Gen } from '../types.ts';
 import { gnuOpts, usageError, lines, errMsg, readInputs } from './common.ts';
 import { formatPrintf } from '../builtins/printf.ts';
@@ -120,11 +121,11 @@ function* base64(ctx: Ctx): Gen<number> {
   if (p.error) return usageError(ctx, p.error);
   const { inputs, failed } = yield* readInputs(ctx, p.operands);
   const text = inputs.map((i) => i.text).join('');
-  const bytes = new TextEncoder().encode(text);
+  const bytes = toBytes(text);
   if (p.opts.has('d')) {
     try {
       const bin = atob(text.replace(/\s+/g, ''));
-      ctx.out(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+      ctx.out(fromBytes(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
     } catch { ctx.err('base64: invalid input\n'); return 1; }
     return 0;
   }

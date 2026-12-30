@@ -1,4 +1,5 @@
 /** HTTP helpers for the simulated web applications: requests, forms, cookies, Basic auth and responses. */
+import { byteSize } from '../core/bytes.ts';
 import type { AppPayload, HttpHeaders } from '../net/packets.ts';
 import { isBinaryType } from './mime.ts';
 
@@ -86,7 +87,7 @@ export function unauthorized(server: string, realm: string, body: string): HttpR
 
 /** Bytes of a body, as Content-Length counts them: UTF-8 text, or a byte string (an image, mime.ts). */
 export function byteLength(body: string, contentType = ''): number {
-  return isBinaryType(contentType) ? body.length : new TextEncoder().encode(body).length;
+  return isBinaryType(contentType) ? body.length : byteSize(body);
 }
 
 /** Strips the body of a HEAD answer; its Content-Length still tells the size of the GET answer, as a real server's. */

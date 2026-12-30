@@ -3,6 +3,7 @@
  * owner/group/mode permissions. Generated files are read-only mounts; a directory can be backed
  * by a service (e.g. /var/www/html ↔ HTTP files). Nodes written by the user are marked dirty.
  */
+import { byteSize } from '../core/bytes.ts';
 
 export interface Cred { readonly uid: number; readonly gid: number; readonly groups?: readonly number[] }
 
@@ -154,7 +155,7 @@ export class Vfs {
   exists(path: string): boolean { return this.tryLookup(path) !== undefined; }
   stat(path: string, cred: Cred = ROOT, follow = true): StatInfo {
     const n = this.lookup(path, cred, follow);
-    const size = n.kind === 'file' ? new TextEncoder().encode(this.contentOf(n)).length : n.kind === 'dir' ? 4096 : n.kind === 'link' ? n.target.length : 0;
+    const size = n.kind === 'file' ? byteSize(this.contentOf(n)) : n.kind === 'dir' ? 4096 : n.kind === 'link' ? n.target.length : 0;
     return { kind: n.kind, mode: n.mode, uid: n.uid, gid: n.gid, size, mtime: n.mtime, generated: n.kind === 'file' && Boolean(n.generated) && !n.writeBack };
   }
 
