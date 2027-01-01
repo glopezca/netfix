@@ -2406,3 +2406,8 @@ todos recurran a las páginas de /error cuando hay un error.
   los enlaces de un zip se crean al final y un archivo no puede ocupar más del doble del disco al descomprimirse.
 - mount: lista los dispositivos montados (`-t`, `-l`), también los recursos compartidos abiertos; no monta nada.
 - Fuera: bzip2, xz, cifrado de zip y la tabla de `unzip -Z`.
+
+### Fase: el navegador dice qué acepta (v0.137.1)
+
+- clients/browser.ts envía la cabecera `Accept` de un navegador (HTML primero). Sin ella, un servidor que elige el formato de la
+  respuesta contestaba con JSON u otro formato en lugar de la página.
