@@ -132,7 +132,7 @@ export class BrowserEngine {
   }
 
   private fetchSteps(url: string, method: HttpMethod, body: string | undefined, credentials: boolean): Steps<HttpOutcome> {
-    const headers: Record<string, string> = { 'user-agent': 'Mozilla/5.0 (Netfix)', 'accept-language': `${getLocale()},${getLocale().slice(0, 2)};q=0.9` };
+    const headers: Record<string, string> = { 'user-agent': 'Mozilla/5.0 (Netfix)', accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'accept-language': `${getLocale()},${getLocale().slice(0, 2)};q=0.9` };
     const cookie = credentials ? this.cookieHeader(url) : '';
     if (cookie) headers.cookie = cookie;
     const auth = credentials ? this.credentials.get(originOf(url)) : undefined;
