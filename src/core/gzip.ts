@@ -1,6 +1,6 @@
 /** The gzip format (RFC 1952). */
 import { concatBytes, crc32, fromBytes, toBytes } from './bytes.ts';
-import { InflateError, deflate, inflate } from './deflate.ts';
+import { DEFAULT_LEVEL, InflateError, deflate, inflate } from './deflate.ts';
 
 const [FHCRC, FEXTRA, FNAME, FCOMMENT] = [2, 4, 8, 16];
 const HEADER = 10;
@@ -10,10 +10,10 @@ export const isGzip = (b: Uint8Array): boolean => b[0] === 0x1f && b[1] === 0x8b
 const le32 = (n: number): Uint8Array => Uint8Array.of(n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255);
 
 /** `name` and `seconds`: the original file's, which gzip keeps (none from standard input). */
-export function gzip(data: Uint8Array, name = '', seconds = 0): Uint8Array {
+export function gzip(data: Uint8Array, name = '', seconds = 0, level = DEFAULT_LEVEL): Uint8Array {
   return concatBytes([
-    Uint8Array.of(0x1f, 0x8b, 8, name ? FNAME : 0), le32(seconds), Uint8Array.of(0, 3), ...(name ? [toBytes(name), Uint8Array.of(0)] : []),
-    deflate(data), le32(crc32(data)), le32(data.length),
+    Uint8Array.of(0x1f, 0x8b, 8, name ? FNAME : 0), le32(seconds), Uint8Array.of(level === 9 ? 2 : level === 1 ? 4 : 0, 3), ...(name ? [toBytes(name), Uint8Array.of(0)] : []),
+    deflate(data, level), le32(crc32(data)), le32(data.length),
   ]);
 }
 

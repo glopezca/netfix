@@ -3,7 +3,7 @@ import type { CommandFn, Ctx, Gen } from '../types.ts';
 import type { StatInfo } from '../vfs.ts';
 import { dirname, normalize } from '../vfs.ts';
 import { fromBytes, toBytes } from '../../core/bytes.ts';
-import { InflateError } from '../../core/deflate.ts';
+import { DEFAULT_LEVEL, InflateError } from '../../core/deflate.ts';
 import { gunzip, gzip, isGzip, type Gunzipped } from '../../core/gzip.ts';
 import { isTty } from '../io.ts';
 import { strftime } from '../prompt.ts';
@@ -48,6 +48,8 @@ class Run {
     this.toStdout = p.opts.has('c') || /zcat$/.test(name);
     this.decompress = p.opts.has('d') || /(gunzip|zcat)$/.test(name);
   }
+  /** The last of -1…-9 given. */
+  private get level(): number { return Number([...this.p.opts.keys()].filter((k) => /^[1-9]$/.test(k)).at(-1) ?? DEFAULT_LEVEL); }
   private has(o: string): boolean { return this.p.opts.has(o); }
   /** gzip's status: 1 an error, 2 a warning (an error is never forgotten). */
   private say(text: string, status: 1 | 2, blank = false): void {
@@ -68,7 +70,7 @@ class Run {
       return;
     }
     const bytes = toBytes(yield* this.ctx.readAll());
-    if (!this.decompress && !this.has('t') && !this.has('l')) { this.ctx.out(fromBytes(gzip(bytes))); return; }
+    if (!this.decompress && !this.has('t') && !this.has('l')) { this.ctx.out(fromBytes(gzip(bytes, '', 0, this.level))); return; }
     const r = this.open('stdin', bytes);
     if (r && this.has('l')) this.list('stdout', bytes.length, r);
     else if (r && !this.has('t')) this.ctx.out(fromBytes(r.data));
@@ -95,7 +97,7 @@ class Run {
     if (reading) yield* this.unpack(name, stat, bytes); else yield* this.pack(name, stat, bytes);
   }
   private *pack(name: string, stat: StatInfo, bytes: Uint8Array): Gen<void> {
-    const packed = gzip(bytes, this.has('n') ? '' : name.slice(name.lastIndexOf('/') + 1), this.has('n') ? 0 : Math.floor(stat.mtime / 1000));
+    const packed = gzip(bytes, this.has('n') ? '' : name.slice(name.lastIndexOf('/') + 1), this.has('n') ? 0 : Math.floor(stat.mtime / 1000), this.level);
     if (this.toStdout) {
       if (isTty(this.ctx.fds.get(1)) && !this.has('f')) this.say('compressed data not written to a terminal. Use -f to force compression.\nFor help, type: gzip -h', 1);
       else this.ctx.out(fromBytes(packed));
