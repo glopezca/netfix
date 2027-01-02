@@ -1,12 +1,14 @@
-/** tar, with GNU tar 1.35's messages: create, list, extract, append and update, and -z. */
+/** tar, with GNU tar 1.35's messages: create, list, extract, append and update, -z and -j. */
 import type { Ctx, Gen } from '../types.ts';
 import { FsError, normalize } from '../vfs.ts';
 import { fromBytes, toBytes } from '../../core/bytes.ts';
+import { Bzip2Error, bunzip2, bzip2, isBzip2 } from '../../core/bzip2.ts';
 import { InflateError } from '../../core/deflate.ts';
 import { gunzip, gzip, isGzip } from '../../core/gzip.ts';
 import { isTty } from '../io.ts';
 import { strftime } from '../prompt.ts';
 import { MAX_UNPACKED, isFolder, place, readBytes, settle, walk, writeBytes, type Member } from './archive.ts';
+import { bzip2Failure } from './bzip2.ts';
 import { errMsg } from './common.ts';
 import { modeString } from './ls.ts';
 import { readTar, writeTar } from './tar-format.ts';
@@ -31,6 +33,7 @@ Examples:
   -u, --update               only append files newer than copy in archive
   -f, --file=ARCHIVE         use archive file or device ARCHIVE
   -z, --gzip                 filter the archive through gzip
+  -j, --bzip2                filter the archive through bzip2
   -a, --auto-compress        use archive suffix to determine the compression program
   -v, --verbose              verbosely list files processed
   -C, --directory=DIR        change to directory DIR
@@ -106,14 +109,15 @@ class Tar {
   private filterFor(): TarOptions['filter'] {
     return this.o.filter ?? (this.o.autoFilter ? BY_SUFFIX.find(([re]) => re.test(this.o.file))?.[1] : undefined);
   }
-  /** shortcut: only gzip packs; bzip2, xz and zstd answer as on a machine without them. Upgrade if a lab needs one. */
-  private noFilter(filter: string): never {
+  /** shortcut: only gzip and bzip2 pack; xz and zstd answer as on a machine without them. Upgrade if a lab needs one. */
+  private supported(filter: TarOptions['filter']): void {
+    if (!filter || filter === 'gzip' || filter === 'bzip2') return;
     this.ctx.err(`tar (child): ${filter}: Cannot exec: No such file or directory\ntar (child): Error is not recoverable: exiting now\n`);
     throw new TarFatal('Child returned status 2');
   }
   private save(members: readonly Member[], filter: TarOptions['filter']): void {
     const tar = writeTar(members);
-    const bytes = filter ? gzip(tar) : tar;
+    const bytes = filter === 'bzip2' ? bzip2(tar) : filter ? gzip(tar) : tar;
     if (this.stdio) { this.ctx.out(fromBytes(bytes)); return; }
     const failed = writeBytes(this.ctx, this.ctx.resolve(this.o.file), bytes);
     if (failed) throw new TarFatal(`${this.o.file}: Cannot ${/large|space/.test(failed) ? 'write' : 'open'}: ${failed}`);
@@ -124,7 +128,7 @@ class Tar {
     const archive = this.stdio ? undefined : this.ctx.resolve(this.o.file);
     if (archive !== undefined && isFolder(this.ctx, archive)) throw new TarFatal(`${this.o.file}: Cannot open: Is a directory`);
     const filter = this.filterFor();
-    if (filter && filter !== 'gzip') this.noFilter(filter);
+    this.supported(filter);
     this.save(this.collect(archive), filter);
     if (this.o.flags.has('remove-files') && !this.failed) this.removeSources();
   }
@@ -147,15 +151,17 @@ class Tar {
   private *load(): Gen<Member[]> {
     const { ctx, o } = this;
     if (this.stdio && ctx.fds.get(0)?.read?.kind === 'tty') throw new TarFatal('Refusing to read archive contents from terminal (missing -f option?)');
-    if (o.filter && o.filter !== 'gzip') this.noFilter(o.filter);
+    this.supported(o.filter);
     let bytes: Uint8Array;
     try { bytes = this.stdio ? toBytes(yield* ctx.readAll()) : readBytes(ctx, o.file); } catch (e) {
       const what = e instanceof FsError && e.code === 'EISDIR' ? 'read' : 'open';
       if (o.filter) { ctx.err(`tar (child): ${o.file}: Cannot ${what}: ${errMsg(e)}\ntar (child): Error is not recoverable: exiting now\n`); throw new TarFatal('Child returned status 2'); }
       throw new TarFatal(`${o.file}: Cannot ${what}: ${errMsg(e)}`);
     }
-    if (isGzip(bytes) && (o.mode === 'r' || o.mode === 'u')) throw new TarFatal('Cannot update compressed archives');
-    if (o.filter || isGzip(bytes)) bytes = this.unzipped(bytes);
+    const packed = isGzip(bytes) ? 'gzip' : isBzip2(bytes) ? 'bzip2' : undefined;
+    if (packed && (o.mode === 'r' || o.mode === 'u')) throw new TarFatal('Cannot update compressed archives');
+    const filter = o.filter ?? packed;
+    if (filter) bytes = filter === 'bzip2' ? this.unbzipped(bytes) : this.unzipped(bytes);
     const r = readTar(bytes);
     if (!r && bytes.length && !bytes.every((b) => b === 0)) { this.problem('This does not look like a tar archive'); if (bytes.length > 512) this.warn('Skipping to next header'); }
     else if (r && !r.whole) throw new TarFatal('Unexpected EOF in archive');
@@ -166,6 +172,13 @@ class Tar {
       if (!(e instanceof InflateError)) throw e;
       this.ctx.err(`\ngzip: stdin: ${e.message}\n`);
       throw new TarFatal('Child returned status 1');
+    }
+  }
+  private unbzipped(bytes: Uint8Array): Uint8Array {
+    try { return bunzip2(bytes, MAX_UNPACKED).data; } catch (e) {
+      if (!(e instanceof Bzip2Error)) throw e;
+      this.ctx.err(bzip2Failure('bzip2', e));
+      throw new TarFatal('Child returned status 2');
     }
   }
   *read(): Gen<void> {

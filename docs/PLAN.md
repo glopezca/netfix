@@ -2411,3 +2411,13 @@ todos recurran a las páginas de /error cuando hay un error.
 
 - clients/browser.ts envía la cabecera `Accept` de un navegador (HTML primero). Sin ella, un servidor que elige el formato de la
   respuesta contestaba con JSON u otro formato en lugar de la página.
+
+### Fase: zlib y bzip2 en la Terminal GNU/Linux (v0.138.0)
+
+- core/deflate.ts y core/deflate-trees.ts: la compresión decide como zlib (búsqueda con espera, códigos propios de cada bloque) y admite sus niveles.
+  Con la misma entrada, los niveles 1 a 9 dan los mismos bytes que zlib 1.3 y que gzip 1.12; antes salía algo mayor. El nivel 0 reparte los bloques de otro modo.
+- core/zlib.ts (RFC 1950) y la orden `zlib-flate` de qpdf. `gzip` atiende a -1…-9.
+- core/bzip2*.ts: bzip2 propio y síncrono; `bzip2`, `bunzip2`, `bzcat` y `tar -j`, con los mensajes de bzip2 1.0.8. Da los mismos bytes que el real, salvo
+  en un texto que es todo él una repetición exacta (mismo tamaño, otro comienzo anotado). El caso 22-bzip2 del corpus compara la salida con los programas reales.
+- Seguridad: mismo límite al descomprimir que gzip y zip; un archivo cortado o cambiado en cualquier sitio da un error y no bloquea.
+- Fuera: xz, zstd, `bzip2recover`, `bzgrep`, la variable BZIP2 y los bloques «randomised» de bzip2 0.9.0.

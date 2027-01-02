@@ -1,16 +1,13 @@
 /** DEFLATE (RFC 1951), synchronous because the simulated terminal is: what gzip, tar -z and zip share. */
-import { concatBytes } from './bytes.ts';
+import { BitWriter, Block, CODE_ORDER, DIST_BASE, DIST_EXTRA, FIXED_DISTS, FIXED_LENGTHS, LENGTH_BASE, LENGTH_EXTRA, stored } from './deflate-trees.ts';
 
-export class InflateError extends Error {}
+/** `partial`: what was read before the data ended too soon. */
+export class InflateError extends Error {
+  readonly partial: Uint8Array | undefined;
+  constructor(message: string, partial?: Uint8Array) { super(message); this.partial = partial; }
+}
 
-const LENGTH_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
-const LENGTH_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
-const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
-const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
-const CODE_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 const MAX_BITS = 15;
-const FIXED_LENGTHS = Array.from({ length: 288 }, (_, i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8));
-const FIXED_DISTS = new Array<number>(30).fill(5);
 
 /** A canonical Huffman code: how many codes of each length, and the symbols in order. */
 interface Huffman { readonly counts: number[]; readonly symbols: number[] }
@@ -97,6 +94,7 @@ class Inflater {
       for (let i = 0; i < length; i++) this.push(this.out[this.size - distance] ?? 0);
     }
   }
+  get soFar(): Uint8Array { return this.out.slice(0, this.size); }
   run(): Uint8Array {
     for (let last = 0; !last;) {
       last = this.bits(1);
@@ -105,91 +103,137 @@ class Inflater {
       if (type === 0) this.stored(); else this.block(type === 1 ? FIXED : this.tables());
     }
     this.pos -= this.bitCount >> 3; // whole bytes read ahead go back
-    return this.out.slice(0, this.size);
+    return this.soFar;
   }
 }
 /** Decompresses, up to `limit` bytes (a small archive may hold a huge file); `used`: how much of the input it was. */
 export function inflate(input: Uint8Array, limit: number): { data: Uint8Array; used: number } {
   const i = new Inflater(input, limit);
-  const data = i.run();
-  return { data, used: i.pos };
+  try { return { data: i.run(), used: i.pos }; } catch (e) {
+    if (e instanceof InflateError && e.message === 'unexpected end of file') throw new InflateError(e.message, i.soFar);
+    throw e;
+  }
 }
-
-const FIXED_CODES = ((): number[] => { // each symbol's fixed code, its bits reversed as the stream wants them
-  const next = [0, 0, 0, 0, 0, 0, 0, 0, 0x30, 0x190]; // 7 bits: 0; 8: 00110000; 9: 110010000
-  return FIXED_LENGTHS.map((len, s) => {
-    const code = s >= 280 ? 0xc0 + (s - 280) : (next[len] ?? 0);
-    if (s < 280) next[len] = code + 1;
-    return reversed(code, len);
-  });
-})();
-function reversed(code: number, bits: number): number {
-  let r = 0;
-  for (let i = 0; i < bits; i++) r |= ((code >> i) & 1) << (bits - 1 - i);
-  return r;
-}
-const baseIndex = (bases: readonly number[], v: number): number => { let i = bases.length - 1; while ((bases[i] ?? 0) > v) i--; return i; };
 
 const WINDOW = 32_768;
-const MAX_MATCH = 258;
-const MAX_CHAIN = 64;
+const [MIN_MATCH, MAX_MATCH] = [3, 258];
+const MIN_LOOKAHEAD = MAX_MATCH + MIN_MATCH + 1;
+const MAX_DISTANCE = WINDOW - MIN_LOOKAHEAD;
+/** A copy of three bytes from farther than this takes more than the three. */
+const TOO_FAR = 4096;
+const HASH_MASK = 0x7fff;
+const STORED_MAX = 0xffff;
 
+/** How hard each level looks: fewer tries after a `good` match, no waiting for a better one after a `lazy` one, enough with a `nice` one, and the `chain` of places tried. */
+interface Effort { readonly good: number; readonly lazy: number; readonly nice: number; readonly chain: number }
+const effort = (good: number, lazy: number, nice: number, chain: number): Effort => ({ good, lazy, nice, chain });
+const EFFORTS: readonly Effort[] = [
+  effort(0, 0, 0, 0), effort(4, 4, 8, 4), effort(4, 5, 16, 8), effort(4, 6, 32, 32), effort(4, 4, 16, 16), effort(8, 16, 32, 32),
+  effort(8, 16, 128, 128), effort(8, 32, 128, 256), effort(32, 128, 258, 1024), effort(32, 258, 258, 4096),
+];
+/** The last level that takes the first match it finds. */
+const FASTEST = 3;
+export const DEFAULT_LEVEL = 6;
+
+/** zlib's search for repeated text, step by step: the same input and level give the same bytes. */
 class Deflater {
   private readonly input: Uint8Array;
-  private readonly out: number[] = [];
-  private bitBuffer = 0;
-  private bitCount = 0;
-  constructor(input: Uint8Array) { this.input = input; }
-  private bits(v: number, n: number): void {
-    this.bitBuffer |= v << this.bitCount;
-    this.bitCount += n;
-    while (this.bitCount >= 8) { this.out.push(this.bitBuffer & 255); this.bitBuffer >>>= 8; this.bitCount -= 8; }
-  }
-  private symbol(s: number): void { this.bits(FIXED_CODES[s] ?? 0, FIXED_LENGTHS[s] ?? 0); }
-  private copy(length: number, distance: number): void {
-    const l = baseIndex(LENGTH_BASE, length);
-    this.symbol(257 + l);
-    this.bits(length - (LENGTH_BASE[l] ?? 0), LENGTH_EXTRA[l] ?? 0);
-    const d = baseIndex(DIST_BASE, distance);
-    this.bits(reversed(d, 5), 5);
-    this.bits(distance - (DIST_BASE[d] ?? 0), DIST_EXTRA[d] ?? 0);
-  }
-  /** shortcut: one block with the fixed codes, a few % larger than zlib's; upgrade to dynamic codes if a lab compares sizes. */
-  run(): Uint8Array {
+  private readonly effort: Effort;
+  private readonly head = new Int32Array(HASH_MASK + 1).fill(-1);
+  private readonly prev: Int32Array;
+  private readonly block = new Block();
+  private readonly to = new BitWriter();
+  private blockStart = 0;
+  /** Where zlib's buffer begins: what is there or before does not count as a match. */
+  private base = 0;
+  private from = 0;
+  constructor(input: Uint8Array, level: number) { this.input = input; this.effort = EFFORTS[level] ?? effort(8, 16, 128, 128); this.prev = new Int32Array(input.length); }
+
+  /** Notes the three bytes at `i`; the last place they (or others with their hash) were, -1 if none. */
+  private insert(i: number): number {
     const { input } = this;
-    const head = new Map<number, number>();
-    const prev = new Int32Array(input.length).fill(-1);
-    const key = (i: number): number => ((input[i] ?? 0) << 16) | ((input[i + 1] ?? 0) << 8) | (input[i + 2] ?? 0);
-    const remember = (i: number): void => { if (i + 2 < input.length) { const k = key(i); prev[i] = head.get(k) ?? -1; head.set(k, i); } };
-    this.bits(1, 1); // the last block
-    this.bits(1, 2); // fixed codes
-    for (let i = 0; i < input.length;) {
-      let [best, from] = [0, 0];
-      let at = i + 2 < input.length ? head.get(key(i)) ?? -1 : -1;
-      for (let tries = 0; at >= 0 && i - at <= WINDOW && tries < MAX_CHAIN && best < MAX_MATCH; tries++, at = prev[at] ?? -1) {
+    if (i + MIN_MATCH > input.length) return -1;
+    const h = (((input[i] ?? 0) << 10) ^ ((input[i + 1] ?? 0) << 5) ^ (input[i + 2] ?? 0)) & HASH_MASK;
+    const last = this.head[h] ?? -1;
+    this.prev[i] = last;
+    this.head[h] = i;
+    return last > this.base && i - last <= MAX_DISTANCE ? last : -1;
+  }
+  /** The longest match at `i` that is longer than `than` (else `than`); `from` says where. */
+  private longest(i: number, first: number, than: number): number {
+    const { input, prev } = this;
+    const left = input.length - i;
+    const nice = Math.min(this.effort.nice, left);
+    const most = Math.min(MAX_MATCH, left);
+    const limit = Math.max(this.base, i - MAX_DISTANCE);
+    let tries = than >= this.effort.good ? this.effort.chain >> 2 : this.effort.chain;
+    let best = than;
+    for (let at = first; ;) {
+      if (input[at + best] === input[i + best]) {
         let n = 0;
-        while (n < MAX_MATCH && i + n < input.length && input[at + n] === input[i + n]) n++;
-        if (n > best) [best, from] = [n, at];
+        while (n < most && input[at + n] === input[i + n]) n++;
+        if (n > best) { best = n; this.from = at; if (n >= nice) break; }
       }
-      if (best >= 3) this.copy(best, i - from); else this.symbol(input[i] ?? 0);
-      for (const end = i + Math.max(best >= 3 ? best : 1, 1); i < end; i++) remember(i);
+      at = prev[at] ?? -1;
+      if (at <= limit || --tries === 0) break;
     }
-    this.symbol(256);
-    if (this.bitCount) this.bits(0, 8 - this.bitCount);
-    return Uint8Array.from(this.out);
+    return Math.min(best, left);
+  }
+  private slide(i: number): void { if (Math.min(this.base + 2 * WINDOW, this.input.length) - i < MIN_LOOKAHEAD && i - this.base >= WINDOW + MAX_DISTANCE) this.base += WINDOW; }
+  private flush(end: number, last: boolean): void { this.block.flush(this.to, this.input.subarray(this.blockStart, end), last); this.blockStart = end; }
+
+  private fast(): void {
+    const { input } = this;
+    for (let i = 0; i < input.length;) {
+      this.slide(i);
+      const near = this.insert(i);
+      const n = near < 0 ? 0 : this.longest(i, near, MIN_MATCH - 1);
+      const full = n >= MIN_MATCH ? this.block.add(i - this.from, n) : this.block.add(0, input[i] ?? 0);
+      if (n >= MIN_MATCH && n <= this.effort.lazy && input.length - i - n >= MIN_MATCH) for (let k = 1; k < n; k++) this.insert(i + k);
+      i += Math.max(n >= MIN_MATCH ? n : 1, 1);
+      if (full) this.flush(i, false);
+    }
+  }
+  /** Before taking a match, looks whether the next byte begins a longer one. */
+  private lazy(): void {
+    const { input } = this;
+    let [length, waiting] = [MIN_MATCH - 1, false];
+    let i = 0;
+    while (i < input.length) {
+      this.slide(i);
+      const near = this.insert(i);
+      const [before, beforeFrom] = [length, this.from];
+      length = MIN_MATCH - 1;
+      if (near >= 0 && before < this.effort.lazy) {
+        length = this.longest(i, near, before);
+        if (length === MIN_MATCH && i - this.from > TOO_FAR) length = MIN_MATCH - 1;
+      }
+      if (before >= MIN_MATCH && length <= before) {
+        const full = this.block.add(i - 1 - beforeFrom, before);
+        for (const end = i + before - 1; ++i < end;) this.insert(i);
+        [length, waiting] = [MIN_MATCH - 1, false];
+        if (full) this.flush(i, false);
+        continue;
+      }
+      if (waiting && this.block.add(0, input[i - 1] ?? 0)) this.flush(i, false);
+      waiting = true;
+      i++;
+    }
+    if (waiting) this.block.add(0, input[i - 1] ?? 0);
+  }
+  run(fast: boolean): Uint8Array {
+    if (fast) this.fast(); else this.lazy();
+    this.flush(this.input.length, true);
+    return this.to.done();
   }
 }
-/** Blocks with the bytes as they are. */
 function storedBlocks(input: Uint8Array): Uint8Array {
-  const parts: Uint8Array[] = [];
-  for (let i = 0; i === 0 || i < input.length; i += 0xffff) {
-    const part = input.subarray(i, i + 0xffff);
-    const n = part.length;
-    parts.push(Uint8Array.of(i + 0xffff >= input.length ? 1 : 0, n & 255, n >> 8, ~n & 255, (~n >> 8) & 255), part);
-  }
-  return concatBytes(parts);
+  const to = new BitWriter();
+  let i = 0;
+  do stored(to, input.subarray(i, i + STORED_MAX), (i += STORED_MAX) >= input.length); while (i < input.length);
+  return to.done();
 }
-export function deflate(input: Uint8Array): Uint8Array {
-  const packed = new Deflater(input).run();
-  return packed.length > input.length + 5 * Math.ceil((input.length + 1) / 0xffff) ? storedBlocks(input) : packed;
+/** `level`: 0 as it is, 1 fast … 9 smallest. */
+export function deflate(input: Uint8Array, level = DEFAULT_LEVEL): Uint8Array {
+  return level === 0 ? storedBlocks(input) : new Deflater(input, level).run(level <= FASTEST);
 }

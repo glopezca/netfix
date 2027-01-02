@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deflateRawSync, gzipSync } from 'node:zlib';
 import { fromBytes, toBytes } from '../../src/core/bytes.ts';
+import { bzip2 } from '../../src/core/bzip2.ts';
 import { ROOT, type Vfs } from '../../src/bash/vfs.ts';
 import { writeTar } from '../../src/bash/coreutils/tar-format.ts';
 import { readZip, writeZip, zipEntry } from '../../src/bash/coreutils/zip-format.ts';
@@ -59,4 +60,23 @@ test('mount lists the devices, filters by type and mounts nothing', () => {
   const env = makeEnv();
   env.fs.mkdir('/run/user/1000/gvfs', ROOT, true, 0o755);
   assert.match(runScript('mount', { env }).out, /gvfsd-fuse on \/run\/user\/1000\/gvfs type fuse\.gvfsd-fuse/);
+});
+
+/** What the real zlib-flate (qpdf 11.9) answers; it is not in the corpus because few machines have it. */
+test('zlib-flate, and what file says of it', () => {
+  const run = (s: string): string => runScript(s).out;
+  assert.equal(run('echo hola | zlib-flate -compress | base64; echo hola | zlib-flate -compress=9 | base64; echo hola | zlib-flate -compress=1 | base64'), 'eJzLyM9J5AIABdkBrw==\neNrLyM9J5AIABdkBrw==\neAHLyM9J5AIABdkBrw==\n');
+  assert.equal(run('echo hola | zlib-flate -compress > h.z; file h.z; zlib-flate -uncompress < h.z; echo $?'), 'h.z: zlib compressed data\nhola\n0\n');
+  assert.equal(run('echo hola | zlib-flate -uncompress; echo $?'), 'zlib-flate: flate: inflate: data: incorrect header check\n2\n');
+  assert.equal(run('echo hola | zlib-flate -compress | head -c 9 | zlib-flate -uncompress; echo $?'), 'hola\nzlib-flate: WARNING: zlib code -5, msg = input stream is complete but output may still be valid\n3\n');
+  assert.equal(run('zlib-flate -uncompress < /dev/null; echo $?; echo a | zlib-flate -compress=10; echo $?'), '0\nzlib-flate: flate: deflate: Init: zlib stream error\n2\n');
+  assert.match(run('zlib-flate -compress x; echo $?'), /^Usage: zlib-flate \{ -uncompress \| -compress\[=n\] \}\n[\s\S]*\n2\n$/);
+  assert.equal(run('echo x marca el sitio > a; file a'), 'a: ASCII text\n');
+});
+
+test('bzip2: a bomb stops, and nothing binary goes to the terminal', () => {
+  const env = makeEnv();
+  seed(env.fs, '/tmp/b.bz2', bzip2(new Uint8Array(20_000_000)));
+  assert.match(runScript('bunzip2 b.bz2; echo $?; tar xf b.bz2; echo $?; ls', { env }).out, /bunzip2: File too large\n[\s\S]*Deleting output file b, if it exists\.\n1\n[\s\S]*Child returned status 2[\s\S]*\n2\nb\.bz2\n$/);
+  assert.equal(runScript('echo a | bzip2; echo $?', { tty: true }).out, "bzip2: I won't write compressed data to a terminal.\nbzip2: For help, type: `bzip2 --help'.\n1\n");
 });

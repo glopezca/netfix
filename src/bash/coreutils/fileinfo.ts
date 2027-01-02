@@ -1,7 +1,9 @@
 /** stat realpath readlink basename dirname mktemp du df file tree. */
 import type { CommandFn, Ctx } from '../types.ts';
 import { fromBytes, toBytes } from '../../core/bytes.ts';
+import { isBzip2 } from '../../core/bzip2.ts';
 import { isGzip } from '../../core/gzip.ts';
+import { isZlib } from '../../core/zlib.ts';
 import type { StatInfo } from '../vfs.ts';
 import { normalize, basename as base, dirname as dir } from '../vfs.ts';
 import { gnuOpts, usageError, q, errMsg } from './common.ts';
@@ -175,7 +177,9 @@ function df(ctx: Ctx): number {
 function archiveKind(text: string): string | undefined {
   if (text.startsWith('PK\u0003\u0004')) return `Zip archive data, at least v${text.charCodeAt(4) >= 20 ? '2.0' : '1.0'} to extract, compression method=${text.charCodeAt(8) === 8 ? 'deflate' : 'store'}`;
   if (text.slice(257, 262) === 'ustar') return 'POSIX tar archive (GNU)';
-  const bytes = text.startsWith('\u001f') ? toBytes(text) : undefined;
+  const bytes = /^(?:\u001f|BZh|x)/.test(text) ? toBytes(text) : undefined;
+  if (bytes && isBzip2(bytes)) return `bzip2 compressed data, block size = ${String.fromCharCode(bytes[3] ?? 0)}00k`;
+  if (bytes && isZlib(bytes) && /[^\t\n\r\x20-\x7e]/.test(text)) return 'zlib compressed data';
   if (!bytes || !isGzip(bytes)) return undefined;
   const size = new DataView(bytes.buffer).getUint32(bytes.length - 4, true);
   const seconds = new DataView(bytes.buffer).getUint32(4, true);

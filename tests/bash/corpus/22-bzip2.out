@@ -1,0 +1,419 @@
+== bytes
+QlpoOTFBWSZTWfrU2zUAAAFBAAAQIESgACGDQZoJqHF3JFOFCQ+tTbNQ
+iSkiSMUBGIMmJKIyYxgjJERhMQREFFJJiMlGKCIpmKMEUYjGMQmKKTBGDGKCSjERjERRRkyUZNFE
+mKNBiTERYoDERSUaTJRRk0UUGKLIYojEaKMmNGhKIojFiHOrZHQpH6FI2FI8FI8FI8CkeCkcCkf0
+UjQKRqKR8CkbikbCkfApHuKRuKRsKR/hSOhSP+LuSKcKEhKZ+BTg
+2775
+QlpoORdyRThQkAAAAAA=
+kxRoMSYiLFAYiKSjSZKKMmiigxRZDFEYjRRkxo0JRFEZhYwxjHUUjcXYdBSPoUjQUjgUjgUjgKRw
+KRyFI8xSMBSMhSPApGgpGYpHgUjuKRoKRmKR/CkewpH+LuSKcKEg+pWtEg==
+Le/czW9CkvshqCb1k5SEfmq/499JSTgqeOvATkpCo5tvbgRVfBoNKrpn8pQnbQl1W22cOdKWthNb
+bWxlacvpTKc3Kcm9tf1/lvwv4HRhoxRlAAA=
+Qbja0gjq7sByMUhcRX5YlJtB4mVxTVKuBklm7o7kcjdIDCquSUhJspt+3L5Vrgd5bSdabyv3g6Sb
+1i0fpCTv0fbfYfs/4HRhoxRlAAA=
+cfhbfK/GICH8jb9WZ5C5H3IntFqDxCMlIVdvkAie6nBXd5C4PIUiVnuQL+2ErYOv/iBRj5QPpCSf
+a/tv2f4N4HRhoxRlAAA=
+6k6QxU1dL0tBnvDFU8fKVpB1uAltZS3Iaprbs+wF+ebc2SMpl+7BvfhbFoPsyT3+LJtBXn3ISais
+BtmNJSHKbpC92epwynaQfZrtW2U9yGc7wfq17AfZ2Vg+lJL4/7WS/AfgdGGjFGUAAA==
+I4mLSZbuxV9aDLJN9/ibNoO8+lAnIVoNsgdLQtFukL211eHQdpB9hu1btB7ks53I+pX2g+weLB/r
+l1Xbv4bt/wDgdGGjFGUAAA==
+== bzip2
+$ bzip2 -k a.txt
+[0]
+$ bzip2 -k a.txt
+bzip2: Output file a.txt.bz2 already exists.
+[1]
+$ bzip2 -kf a.txt
+[0]
+$ bzip2 -kv n.txt
+  n.txt:    8.727:1,  0.917 bits/byte, 88.54% saved, 384 in, 44 out.
+[0]
+$ bzip2 -kv v
+  v:        no data compressed.
+[0]
+$ bzip2 a.txt.bz2
+bzip2: Input file a.txt.bz2 already has .bz2 suffix.
+[1]
+$ bzip2 -q a.txt.bz2
+[1]
+$ bzip2 d
+bzip2: Input file d is a directory.
+[1]
+$ bzip2 nope
+bzip2: Can't open input file nope: No such file or directory.
+[1]
+$ bzip2 -Z a.txt
+bzip2: Bad flag `-Z'
+bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019.
+
+   usage: bzip2 [flags and input files in any order]
+
+   -h --help           print this message
+   -d --decompress     force decompression
+   -z --compress       force compression
+   -k --keep           keep (don't delete) input files
+   -f --force          overwrite existing output files
+   -t --test           test compressed file integrity
+   -c --stdout         output to standard out
+   -q --quiet          suppress noncritical error messages
+   -v --verbose        be verbose (a 2nd -v gives more)
+   -L --license        display software version & license
+   -V --version        display software version & license
+   -s --small          use less memory (at most 2500k)
+   -1 .. -9            set block size to 100k .. 900k
+   --fast              alias for -1
+   --best              alias for -9
+
+   If invoked as `bzip2', default action is to compress.
+              as `bunzip2',  default action is to decompress.
+              as `bzcat', default action is to decompress to stdout.
+
+   If no file names are given, bzip2 compresses or decompresses
+   from standard input to standard output.  You can combine
+   short flags, so `-v -4' means the same as -v4 or -4v, &c.
+
+[1]
+$ bzip2 --foo
+bzip2: Bad flag `--foo'
+bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019.
+
+   usage: bzip2 [flags and input files in any order]
+
+   -h --help           print this message
+   -d --decompress     force decompression
+   -z --compress       force compression
+   -k --keep           keep (don't delete) input files
+   -f --force          overwrite existing output files
+   -t --test           test compressed file integrity
+   -c --stdout         output to standard out
+   -q --quiet          suppress noncritical error messages
+   -v --verbose        be verbose (a 2nd -v gives more)
+   -L --license        display software version & license
+   -V --version        display software version & license
+   -s --small          use less memory (at most 2500k)
+   -1 .. -9            set block size to 100k .. 900k
+   --fast              alias for -1
+   --best              alias for -9
+
+   If invoked as `bzip2', default action is to compress.
+              as `bunzip2',  default action is to decompress.
+              as `bzcat', default action is to decompress to stdout.
+
+   If no file names are given, bzip2 compresses or decompresses
+   from standard input to standard output.  You can combine
+   short flags, so `-v -4' means the same as -v4 or -4v, &c.
+
+[1]
+$ bzip2 -h
+bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019.
+
+   usage: bzip2 [flags and input files in any order]
+
+   -h --help           print this message
+   -d --decompress     force decompression
+   -z --compress       force compression
+   -k --keep           keep (don't delete) input files
+   -f --force          overwrite existing output files
+   -t --test           test compressed file integrity
+   -c --stdout         output to standard out
+   -q --quiet          suppress noncritical error messages
+   -v --verbose        be verbose (a 2nd -v gives more)
+   -L --license        display software version & license
+   -V --version        display software version & license
+   -s --small          use less memory (at most 2500k)
+   -1 .. -9            set block size to 100k .. 900k
+   --fast              alias for -1
+   --best              alias for -9
+
+   If invoked as `bzip2', default action is to compress.
+              as `bunzip2',  default action is to decompress.
+              as `bzcat', default action is to decompress to stdout.
+
+   If no file names are given, bzip2 compresses or decompresses
+   from standard input to standard output.  You can combine
+   short flags, so `-v -4' means the same as -v4 or -4v, &c.
+
+[0]
+$ bzip2 -- nope
+bzip2: Can't open input file nope: No such file or directory.
+[1]
+$ bzip2 -t a.txt
+bzip2: a.txt: bad magic number (file not created by bzip2)
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bzip2 -t a.txt.bz2
+[0]
+$ bzip2 -tv a.txt.bz2 n.txt.bz2
+  a.txt.bz2: ok
+  n.txt.bz2: ok
+[0]
+$ bzip2 -t d nope
+bzip2: Input file d is a directory.
+bzip2: Can't open input nope: No such file or directory.
+[1]
+$ bzip2 -d a.txt.bz2
+bzip2: Output file a.txt already exists.
+[1]
+$ bzip2 -dfkv n.txt.bz2
+  n.txt.bz2: done
+[0]
+$ bzip2 -dkfv a.txt.bz2 a.txt
+  a.txt.bz2: done
+bzip2: Can't guess original name for a.txt -- using a.txt.out
+  a.txt:     done
+[0]
+$ bzip2 -dcv a.txt.bz2
+  a.txt.bz2: hola
+done
+[0]
+hola
+b
+$ bunzip2 nope
+bunzip2: Can't open input file nope: No such file or directory.
+[1]
+$ bunzip2 b.txt
+bunzip2: Can't guess original name for b.txt -- using b.txt.out
+bunzip2: b.txt is not a bzip2 file.
+[2]
+$ bunzip2 x.bz2
+bunzip2: x.bz2 is not a bzip2 file.
+[2]
+$ bzcat x.bz2
+bzcat: x.bz2 is not a bzip2 file.
+[2]
+$ bzcat -f x.bz2
+hola
+[0]
+$ bunzip2 raro
+bunzip2: Can't guess original name for raro -- using raro.out
+[0]
+$ head -n 1 raro.out
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+[0]
+$ bunzip2 t.tbz2
+[0]
+a.txt.bz2
+n.txt.bz2
+raro.out
+t.tar
+v.bz2
+x.bz2
+hola
+$ bunzip2
+bunzip2: (stdin) is not a bzip2 file.
+[2]
+$ bzip2 -t
+bzip2: (stdin): bad magic number (file not created by bzip2)
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bzip2 -tv
+  (stdin): ok
+[0]
+$ bunzip2
+
+bunzip2: Compressed file ends unexpectedly;
+	perhaps it is corrupted?  *Possible* reason follows.
+bunzip2: Inappropriate ioctl for device
+	Input file = (stdin), output file = (stdout)
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bunzip2
+bunzip2: (stdin) is not a bzip2 file.
+[2]
+10
+$ bzip2 ln
+bzip2: Input file ln is not a normal file.
+[1]
+$ bzip2 -fk ln
+[0]
+$ bzip2 v
+[0]
+600 14
+== daños
+$ bunzip2 corto.bz2 a.txt.bz2
+
+bunzip2: Compressed file ends unexpectedly;
+	perhaps it is corrupted?  *Possible* reason follows.
+bunzip2: No such file or directory
+	Input file = corto.bz2, output file = corto
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+bunzip2: Deleting output file corto, if it exists.
+bunzip2: WARNING: some files have not been processed:
+bunzip2:    2 specified on command line, 1 not processed yet.
+
+[2]
+$ bzip2 -t corto.bz2
+bzip2: corto.bz2: file ends unexpectedly
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bzip2 -tv corto.bz2 a.txt
+  corto.bz2: file ends unexpectedly
+  a.txt:     bad magic number (file not created by bzip2)
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bunzip2
+
+bunzip2: Compressed file ends unexpectedly;
+	perhaps it is corrupted?  *Possible* reason follows.
+bunzip2: Inappropriate ioctl for device
+	Input file = (stdin), output file = (stdout)
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bunzip2 mal.bz2
+
+bunzip2: Data integrity error when decompressing.
+	Input file = mal.bz2, output file = mal
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+bunzip2: Deleting output file mal, if it exists.
+[2]
+$ bzip2 -t mal.bz2
+bzip2: mal.bz2: data integrity (CRC) error in data
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bzcat mal.bz2
+
+bzcat: Data integrity error when decompressing.
+	Input file = mal.bz2, output file = (stdout)
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+[2]
+$ bunzip2 -k cola.bz2
+
+bunzip2: cola.bz2: trailing garbage after EOF ignored
+[0]
+$ bzip2 -t cola.bz2
+bzip2: cola.bz2: trailing garbage after EOF ignored
+[0]
+$ bzip2 -tv cola.bz2
+  cola.bz2: trailing garbage after EOF ignored
+ok
+[0]
+== tar
+$ tar cjf t.tar.bz2 a.txt d
+[0]
+t.tar.bz2: bzip2 compressed data, block size = 900k
+$ tar tf t.tar.bz2
+a.txt
+d/
+[0]
+$ tar tjf t.tar.bz2
+a.txt
+d/
+[0]
+$ tar xjvf t.tar.bz2
+a.txt
+d/
+[0]
+$ tar caf u.tbz2 a.txt
+[0]
+u.tbz2: bzip2 compressed data, block size = 900k
+$ tar czf z.tgz a.txt
+[0]
+$ tar tjf z.tgz
+bzip2: (stdin) is not a bzip2 file.
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+[2]
+$ tar tzf u.tbz2
+
+gzip: stdin: not in gzip format
+tar: Child returned status 1
+tar: Error is not recoverable: exiting now
+[2]
+$ tar tjf a.txt
+bzip2: (stdin) is not a bzip2 file.
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+[2]
+$ tar tf corto.bz2
+
+bzip2: Compressed file ends unexpectedly;
+	perhaps it is corrupted?  *Possible* reason follows.
+bzip2: Inappropriate ioctl for device
+	Input file = (stdin), output file = (stdout)
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+[2]
+$ tar tf mal.bz2
+
+bzip2: Data integrity error when decompressing.
+	Input file = (stdin), output file = (stdout)
+
+It is possible that the compressed file(s) have become corrupted.
+You can use the -tvv option to test integrity of such files.
+
+You can use the `bzip2recover' program to attempt to recover
+data from undamaged sections of corrupted files.
+
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+[2]
+$ tar rf u.tbz2 a.txt
+tar: Cannot update compressed archives
+tar: Error is not recoverable: exiting now
+[2]
+$ tar xjf no.tbz
+tar (child): no.tbz: Cannot open: No such file or directory
+tar (child): Error is not recoverable: exiting now
+tar: Child returned status 2
+tar: Error is not recoverable: exiting now
+[2]
+$ tar --bzip2 -tf u.tbz2
+a.txt
+[0]
+$ tar tj
+a.txt
+[0]
+10240
+[status 0]
